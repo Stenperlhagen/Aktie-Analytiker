@@ -16,6 +16,26 @@ def load_function(name, namespace):
     return namespace[name]
 
 class QualityTests(unittest.TestCase):
+
+    def test_bank_pb_roe_requires_consecutive_matched_annual_balance_dates(self):
+        ns={"pd":pd,"math":math}
+        load_function("numeric",ns)
+        calc=load_function("matched_annual_bank_roe",ns)
+        p,q,r=map(pd.Timestamp,("2025-12-31","2024-12-31","2023-12-31"))
+        income=pd.DataFrame({p:[15.],q:[12.],r:[10.]},index=["Net Income Common Stockholders"])
+        balance=pd.DataFrame({p:[110.],q:[90.],r:[80.]},index=["Common Stock Equity"])
+        actual=calc(income,balance,"2026-11-28")
+        self.assertEqual(actual,{"period":"2025-12-31","equity":110.,"roe":0.15,"equity_label":"Common Stock Equity"})
+        self.assertIsNone(calc(income,balance.drop(columns=q),"2026-11-28"))
+        self.assertIsNone(calc(income,balance,"2025-12-30"))
+        self.assertIsNone(calc(income,balance.drop(columns=[q,r]),"2026-11-28"))
+        mixed=pd.DataFrame({p:[110.,None],q:[None,90.]},index=["Common Stock Equity","Stockholders Equity"])
+        self.assertIsNone(calc(income,mixed,"2026-11-28"))
+        self.assertIsNone(calc(income,balance.rename(index={"Common Stock Equity":"Total Assets"}),"2026-11-28"))
+        total=calc(income,balance.rename(index={"Common Stock Equity":"Stockholders Equity"}),"2026-11-28")
+        self.assertEqual(total["equity_label"],"Stockholders Equity")
+        self.assertIsNone(calc(income.rename(index={"Net Income Common Stockholders":"Operating Income"}),balance,"2026-11-28"))
+
     def test_dometic_reported_ebita_and_cash_flow_exclude_double_interest_and_impairment_addback(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
