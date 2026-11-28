@@ -465,6 +465,26 @@ class QualityTests(unittest.TestCase):
             self.assertIsNone(calc("ARJO-B.ST",{**record,field:value},end))
         self.assertIsNone(calc("ARJO-B.ST",record,"2025-12-31"))
 
+    def test_r12_complementary_primary_cash_components_require_reconciliation(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("yahoo_r12_bridge",ns)
+        end=pd.Timestamp("2026-09-30")
+        income=pd.DataFrame({end:[1000e6,100e6,8e6]},index=["Total Revenue","Operating Income","Amortization Of Intangibles"])
+        cash=pd.DataFrame({end:[120e6,-24e6,-4e6]},index=["Operating Cash Flow","Capital Expenditure","Change In Working Capital"])
+        record={"revenues":1000,"operating_Income":100,"cash_Flow_From_Operating_Activities":120,
+                "depreciation_And_Amortization":20}
+        self.assertAlmostEqual(calc(income,cash,record,end,trailing=True)["fcff"],71.4e6)
+        self.assertNotIn("fcff",calc(income,cash,{**record,"depreciation_And_Amortization":None},end,trailing=True))
+        self.assertNotIn("fcff",calc(income,cash,{**record,"depreciation_And_Amortization":-20},end,trailing=True))
+        self.assertNotIn("fcff",calc(income,cash,{**record,"capital_Expenditure":40},end,trailing=True))
+        self.assertNotIn("fcff",calc(income,cash,{**record,"change_In_Working_Capital":4},end,trailing=True))
+        self.assertNotIn("fcff",calc(income,cash,{**record,"cash_Flow_From_Operating_Activities":100},end,trailing=True))
+        self.assertEqual(calc(income,cash,record,end-pd.offsets.MonthEnd(3),trailing=True),{})
+        self.assertAlmostEqual(calc(income,cash.drop(index="Capital Expenditure"),{**record,"capital_Expenditure":24},end,trailing=True)["fcff"],71.4e6)
+        self.assertAlmostEqual(calc(income,cash,{**record,"capital_Expenditure":-24},end,trailing=True)["fcff"],71.4e6)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
