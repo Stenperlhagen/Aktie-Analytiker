@@ -16,6 +16,30 @@ def load_function(name, namespace):
     return namespace[name]
 
 class QualityTests(unittest.TestCase):
+    def test_dometic_reported_ebita_and_cash_flow_exclude_double_interest_and_impairment_addback(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        period="2026-09-30"
+        record={"currency":"SEK","net_Sales":20382,"revenues":20382,
+                "operating_Income":-2874,"cash_Flow_From_Operating_Activities":1945,
+                "net_Debt":9428}
+        result=calc("DOM.ST",record,period)
+        self.assertEqual(result["value"],1859e6)
+        self.assertEqual(result["net_debt"],11574e6)
+        self.assertAlmostEqual(result["fcff"],(1602-739*0.206)*1e6)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertIn("4 229",result["ebita_note"])
+        for key,value in (("currency","EUR"),("revenues",21000),("net_Sales",21000),
+                          ("operating_Income",1859)):
+            self.assertIsNone(calc("DOM.ST",{**record,key:value},period))
+        for key,value in (("net_Debt",None),("net_Debt",8000),
+                          ("cash_Flow_From_Operating_Activities",None),
+                          ("cash_Flow_From_Operating_Activities",545)):
+            self.assertNotIn("fcff",calc("DOM.ST",{**record,key:value},period))
+        self.assertIsNone(calc("DOM.ST",record,"2025-12-31"))
+
     def test_holmen_r12_fcff_reverses_biological_gain_and_deducts_new_lease_investment(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
