@@ -3123,6 +3123,31 @@ def render_biotech_scenario(ticker,category,valuation):
             st.caption('Manuellt scenario, inte en automatisk fundamental riktkurs. Nettolikvid ska inte dubbelräknas i nettokassan.')
         except (ValueError,TypeError,OverflowError) as exc: st.error(str(exc))
 
+def matched_annual_bank_roe(fin, balance, as_of=None):
+    """ROE used for P/B must use one annual profit and consecutive balance dates.
+    An undated vendor ROE is display information, not a valuation input.
+    """
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.today(),errors='coerce')
+    if pd.isna(today): return None
+    dates=sorted(set(fin.columns)&set(balance.columns),reverse=True)
+    if len(dates)<2: return None
+    p,q=dates[:2]
+    pdate,qdate=pd.Timestamp(p),pd.Timestamp(q)
+    if pdate>today.normalize() or not 350<=(pdate-qdate).days<=380:
+        return None
+    # Prefer explicitly common equity. Do not mix common and total equity
+    # definitions across the two balance dates.
+    def amount(frame,label,period):
+        if label not in frame.index: return None
+        return numeric(frame.at[label,period])
+    profit=next((v for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares')
+                 if (v:=amount(fin,label,p)) is not None),None)
+    for label in ('Common Stock Equity','Stockholders Equity'):
+        e1,e0=amount(balance,label,p),amount(balance,label,q)
+        if e1 is not None and e0 is not None and min(e1,e0)>0 and profit is not None:
+            return {'period':str(pdate.date()),'equity':e1,'roe':profit/((e1+e0)/2),'equity_label':label}
+    return None
+
 def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     # fetch() is the sole annual-statement adapter. Its Börsdata-first frames
     # already contain only date/currency/financial-anchor matched Yahoo supplements.
@@ -3461,25 +3486,20 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         out['reverse_growth']=(lo+hi)*50
             else: out['missing'].append('DCF/Reverse DCF: jämförbart positivt FCFF och kapitalstruktur')
     elif category=='Bank / finansiella tjänster':
-        equity=latest(balance,['Common Stock Equity','Stockholders Equity'])
-        roe=None
-        periods=sorted(set(fin.columns)&set(balance.columns),reverse=True)
-        if len(periods)>=2:
-            p,q=periods[:2]
-            profit=row(fin,['Net Income Common Stockholders','Net Income Applicable To Common Shares'],p)
-            e1=row(balance,['Common Stock Equity','Stockholders Equity'],p)
-            e0=row(balance,['Common Stock Equity','Stockholders Equity'],q)
-            if profit is not None and e1 is not None and e0 is not None and min(e1,e0)>0:
-                roe=profit/((e1+e0)/2)
-                equity=e1
-                out['period']=str(p)[:10]
-                out['roe_source']='Årsresultat till stamaktieägare / genomsnittligt eget kapital'
-        if roe is None:
-            roe=val(info,'returnOnEquity')
-            out['roe_source']='Börsdata/Avanza rapporterad ROE'
+        bank_basis=matched_annual_bank_roe(fin,balance)
+        equity=bank_basis['equity'] if bank_basis else None
+        roe=bank_basis['roe'] if bank_basis else None
+        if bank_basis:
+            out['period']=bank_basis['period']
+            out['roe_source']='Årsresultat / genomsnittligt eget kapital, matchade balansperioder'
+            if bank_basis['equity_label']=='Stockholders Equity':
+                out.setdefault('audit',[]).append('P/B: kontrollera att rapporterat eget kapital och resultat avser samma ägarkrets, inklusive eventuellt AT1-kapital och minoritetsintressen.')
+        else:
+            out['missing'].append('P/B: två på varandra följande årsbalanser och matchat årsresultat krävs; odaterad leverantörs-ROE används inte i modellen.')
         ke=0.10
         growth=0.02
-        out['roe']=roe
+        out['roe']=roe if bank_basis else val(info,'returnOnEquity')
+        if not bank_basis and out['roe'] is not None: out['roe_source']='Rapporterad ROE (endast referens; period ej avstämd)'
         out['cost_of_equity_pct']=ke*100
         out['assumptions']={'Avkastningskrav (%)':ke*100,'Tillväxt (%)':growth*100}
         if equity is not None and equity>0 and shares and shares>0 and fx and fx>0 and roe is not None:
