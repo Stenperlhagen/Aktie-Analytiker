@@ -2120,6 +2120,28 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='SINCH.ST':
+        # Sinch Q3 2026 pp. 11, 19: consolidated R12, SEK m.
+        # Operational EBITA (2,987) includes 207 of EBITDA adjustments.
+        # Retain those costs and add only the explicitly reconciled
+        # acquisition-related amortization/impairment amount (1,647).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        # IFRS statement separately lists other income and own work capitalized.
+        revenue_variants=(27199,27199+355,27199+355+472)
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in revenue_variants)>1.5) or
+            (net_sales is not None and abs(net_sales-27199)>1.5) or
+            ebit is None or abs(ebit-1133)>1.5):
+            return None
+        return {'value':(1133+1647)*1e6,
+                'sources':('https://www.group.sinch.com/files/Main/22250/4420391/sinch-third-quarter-2026-result.pdf',),
+                'ebita_note':('Sinch R12: rapporterat EBIT plus separat redovisad förvärvsrelaterad '
+                              'avskrivning/nedskrivning enligt not 3; övriga jämförelsestörande poster '
+                              'kvarstår. Ej bolagets justerade Operational EBITA.')}
     if symbol=='DOM.ST':
         # Dometic Q3 2026 pp. 1, 10, 12, 17 and 19. Consolidated SEK m.
         # The expressly reported EBITA retains comparability items but,
