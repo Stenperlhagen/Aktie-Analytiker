@@ -1792,6 +1792,46 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='HOLM-B.ST':
+        # Holmen Q3 2026, pp. 9, 11 and 15; original consolidated SEK m.
+        # R12 = FY 2025 + 9M 2026 - 9M 2025. Explicitly reverse the
+        # biological-asset fair-value gain and deduct new lease investment,
+        # since the reported net debt includes the outstanding lease debt.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        expected_sales=22056+16049-16873
+        other_income=2003+1321-1316
+        expected_ebit=3270+2066-2531
+        expected_ocf=3851+2422-2590
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-expected_sales),abs(sales-expected_sales-other_income))>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5 or
+            ocf is None or abs(ocf-expected_ocf)>1.5 or
+            debt is None or abs(debt-5810)>1.5):
+            return None
+        tax=0.206
+        da=1464+1070-1102
+        biological=895+796-747
+        other_noncash=227-79-37
+        wc=(3851-3901)+(2422-1980)-(2590-2585)
+        net_capex=(2139+764-1556)-(24+14-22)
+        lease_investment=132+82-101
+        return {'fcff':(expected_ebit*(1-tax)+da-biological+other_noncash+wc-net_capex-lease_investment)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/308/4413424/4331006.pdf',),
+                'fcff_note':('Holmen R12: historisk FCFF-indikation med rapporterat EBIT och modellskatt 20,6 %, '
+                             'återförd icke kassaflödespåverkande värdeförändring av biologiska tillgångar, '
+                             'avskrivningar, övriga rapporterade ej kassaflödespåverkande poster (även finansiella), '
+                             'rörelsekapital, nettoinvesteringar och nya nyttjanderättsavtal. Nettoskuld inklusive '
+                             'leasing och pensioner avstämd. Skogstillgångarnas värde, återinvesteringar, '
+                             'cykliska kassaflöden och faktisk skatt måste normaliseras separat; ej rapporterat FCFF.')}
+
     if symbol=='ARJO-B.ST':
         # Arjo Q3 2026, pp. 1, 9, 12 and 16: consolidated SEK millions.
         # R12 = FY 2025 + 9M 2026 - 9M 2025. Use reported R12 totals
