@@ -61,6 +61,36 @@ class QualityTests(unittest.TestCase):
                 self.assertIsNone(calc(symbol,record,"2025-12-31"))
                 self.assertIsNone(calc(symbol,{"currency":"SEK","operating_Income":ebit},period))
 
+    def test_r12_fiscal_year_alias_requires_full_public_filing_reconciliation(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        load_function("abb_r12_ebita",ns)
+        calc=load_function("verified_r12_periods",ns)
+        record={"report_End_Date":"2027-07-31","currency":"SEK",
+                "net_Sales":12913,"revenues":13165,"operating_Income":1002,
+                "cash_Flow_From_Operating_Activities":1949,"net_Debt":4819}
+        as_of="2026-11-28"
+        prior={"report_End_Date":"2026-04-30","currency":"SEK"}
+        actual=calc("RUSTA.ST",[prior,record],as_of)
+        self.assertEqual([r["report_End_Date"] for r in actual],["2026-07-31","2026-04-30"])
+        self.assertEqual(actual[0]["_provider_report_end_date"],"2027-07-31")
+        self.assertTrue(actual[0]["_period_verification_source"].startswith("https://"))
+        self.assertEqual(record["report_End_Date"],"2027-07-31")
+        self.assertEqual(calc("RUSTA.ST",[record],"2026-09-08"),[])
+        self.assertEqual(calc("OTHER.ST",[record],as_of),[])
+        for key,value in (("currency","EUR"),("net_Sales",None),("revenues",None),
+                          ("operating_Income",1004),("cash_Flow_From_Operating_Activities",None),
+                          ("net_Debt",4000),("report_End_Date","2027-10-31"),
+                          ("report_End_Date","not-a-date")):
+            self.assertEqual(calc("RUSTA.ST",[{**record,key:value}],as_of),[])
+        confirmed={**record,"report_End_Date":"2026-07-31"}
+        self.assertEqual(calc("RUSTA.ST",[record,confirmed],as_of),[confirmed])
+        alternate={**record,"reportEndDate":"2027-07-31"}
+        del alternate["report_End_Date"]
+        corrected=calc("RUSTA.ST",[alternate],as_of)[0]
+        self.assertEqual(corrected["reportEndDate"],"2026-07-31")
+
     def test_rusta_r12_fcff_requires_ifrs_cash_and_debt(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
