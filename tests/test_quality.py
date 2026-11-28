@@ -485,6 +485,25 @@ class QualityTests(unittest.TestCase):
         self.assertAlmostEqual(calc(income,cash.drop(index="Capital Expenditure"),{**record,"capital_Expenditure":24},end,trailing=True)["fcff"],71.4e6)
         self.assertAlmostEqual(calc(income,cash,{**record,"capital_Expenditure":-24},end,trailing=True)["fcff"],71.4e6)
 
+    def test_securitas_fcff_reconciles_ifrs_not_apm_cash_flow(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":151122,"net_Sales":151042,
+                "operating_Income":10938,"cash_Flow_From_Operating_Activities":10237,
+                "net_Debt":31511}
+        end="2026-09-30"
+        result=calc("SECU-B.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],(6926+1286*(1-0.206)-628)*1e6)
+        self.assertNotIn("ebita",result)
+        self.assertIsNotNone(calc("SECU-B.ST",{**record,"revenues":151042},end))
+        for key,value in (("currency","EUR"),("operating_Income",11507),
+                          ("net_Sales",150000),("cash_Flow_From_Operating_Activities",9939),
+                          ("net_Debt",None),("net_Debt",30000)):
+            self.assertIsNone(calc("SECU-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("SECU-B.ST",record,"2026-06-30"))
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
