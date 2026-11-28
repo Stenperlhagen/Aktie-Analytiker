@@ -1696,6 +1696,49 @@ def bd_field(record,key):
     fields={norm(k):v for k,v in record.items()}
     return numeric(fields.get(norm(key)))
 
+def verified_r12_periods(symbol, records, as_of=None):
+    """Reject future/invalid dates; correct only an independently reconciled provider date."""
+    today=pd.to_datetime(as_of if as_of is not None else dt.date.today(),errors='coerce',utc=True)
+    if pd.isna(today): return []
+    today=today.normalize()
+    valid=[]
+    for original in records:
+        if not isinstance(original,dict): continue
+        raw=original.get('report_End_Date') or original.get('reportEndDate')
+        date=pd.to_datetime(raw,errors='coerce',utc=True)
+        if pd.isna(date): continue
+        date=date.normalize()
+        record=original
+        if date>today:
+            # Live Rusta R12 payload uses fiscal YEAR 2027 as calendar year
+            # for Q1 ending 31 July 2026. Only this exact observed alias is
+            # accepted, after all five public filing anchors and currency match.
+            # The report was published 9 September 2026.
+            if (symbol!='RUSTA.ST' or date.date().isoformat()!='2027-07-31'
+                    or today<pd.Timestamp('2026-09-09',tz='UTC')):
+                continue
+            evidence=abb_r12_ebita(symbol,original,'2026-07-31')
+            if (not evidence or evidence.get('fcff') is None
+                    or bd_field(original,'net_Sales') is None
+                    or bd_field(original,'revenues') is None):
+                continue
+            record=dict(original)
+            record['_provider_report_end_date']=str(raw)
+            record['_period_verification_source']=evidence['sources'][0]
+            record['report_End_Date']='2026-07-31'
+            if 'reportEndDate' in record: record['reportEndDate']='2026-07-31'
+            date=pd.Timestamp('2026-07-31',tz='UTC')
+        valid.append((date,record))
+    # Prefer an uncorrected provider record if the same period is supplied twice.
+    valid.sort(key=lambda pair:(pair[0],not bool(pair[1].get('_provider_report_end_date'))),reverse=True)
+    seen=set()
+    result=[]
+    for date,record in valid:
+        if date in seen: continue
+        seen.add(date)
+        result.append(record)
+    return result
+
 @st.cache_data(ttl=1800,show_spinner=False)
 def borsapi_r12_response(symbol,api_key):
     data,error=borsapi_instrument(symbol,api_key)
@@ -1707,8 +1750,8 @@ def borsapi_r12_response(symbol,api_key):
         if not response.ok: return [],'Börsdata HTTP '+str(response.status_code)
         records=response.json().get('reports')
         if not isinstance(records,list): return [],'Oväntat svarsformat från Börsdata.'
-        valid=[r for r in records if isinstance(r,dict) and (r.get('report_End_Date') or r.get('reportEndDate'))]
-        return sorted(valid,key=lambda r:str(r.get('report_End_Date') or r.get('reportEndDate')),reverse=True),''
+        valid=verified_r12_periods(symbol,records)
+        return valid,'' if valid else 'Inga verifierbara historiska R12-perioder.'
     except (requests.RequestException,ValueError):
         return [],'Börsdata kunde inte nås eller tolkas.'
 
