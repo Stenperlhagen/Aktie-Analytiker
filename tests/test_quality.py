@@ -251,6 +251,27 @@ class QualityTests(unittest.TestCase):
         self.assertNotIn("fcff",calc(income,cash,{**record,"cash_Flow_From_Operating_Activities":200},end,trailing=True))
         self.assertNotIn("ebita",calc(income.rename(index={"Amortization Of Intangibles Income Statement":"Amortization Cash Flow"}),cash,record,end,trailing=True))
 
+    def test_reported_capex_alias_requires_each_exact_cash_flow_identity(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("yahoo_r12_bridge",ns)
+        periods=pd.to_datetime(["2026-09-30","2026-06-30","2026-03-31","2025-12-31"])
+        income=pd.DataFrame([[250e6]*4,[25e6]*4,[2e6]*4],index=["Total Revenue","Operating Income","Amortization Of Intangibles"],columns=periods)
+        cash=pd.DataFrame([[30e6]*4,[5e6]*4,[-6e6]*4,[-1e6]*4,[24e6]*4],index=["Operating Cash Flow","Depreciation And Amortization","Capital Expenditure Reported","Change In Working Capital","Free Cash Flow"],columns=periods)
+        record={"revenues":1000,"operating_Income":100,"cash_Flow_From_Operating_Activities":120}
+        self.assertAlmostEqual(calc(income,cash,record,periods[0])["fcff"],71.4e6)
+        bad=cash.copy()
+        bad.loc["Free Cash Flow",periods[0]]=22e6
+        bad.loc["Free Cash Flow",periods[1]]=26e6
+        self.assertNotIn("fcff",calc(income,bad,record,periods[0]))
+        self.assertNotIn("fcff",calc(income,cash.drop(index="Free Cash Flow"),record,periods[0]))
+        self.assertNotIn("fcff",calc(income,cash,{**record,"cash_Flow_From_Operating_Activities":200},periods[0]))
+        ttm_income=income.sum(axis=1).to_frame(periods[0])
+        ttm_cash=cash.sum(axis=1).to_frame(periods[0])
+        self.assertAlmostEqual(calc(ttm_income,ttm_cash,record,periods[0],trailing=True)["fcff"],71.4e6)
+        self.assertNotIn("fcff",calc(ttm_income,ttm_cash,record,periods[1],trailing=True))
+
     def test_yahoo_reconciles_net_sales_without_overwriting_revenue(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
