@@ -506,6 +506,17 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
             break
     da=total(cash,['Depreciation And Amortization','Depreciation Amortization Depletion'])
     cap=total(cash,['Capital Expenditure'])
+    if cap is None and dates.isin(cash.columns).all():
+        # The reported-capex alias is not necessarily Yahoo's standardized
+        # capex. Accept it only if every exact period independently ties
+        # to the provider's explicit operating and free cash flow.
+        required=('Capital Expenditure Reported','Operating Cash Flow','Free Cash Flow')
+        if all(label in cash.index for label in required):
+            triples=[tuple(numeric(cash.at[label,d]) for label in required) for d in dates]
+            if all(c is not None and o is not None and f is not None and
+                   abs((o-abs(c))-f)<=max(0.5e6,0.002*max(abs(o),abs(f),abs(c)))
+                   for c,o,f in triples):
+                cap=-sum(abs(c) for c,o,f in triples)
     wc=total(cash,['Change In Working Capital'])
     if all(x is not None for x in (da,cap,wc)):
         result['fcff']=bd_field(record,'operating_Income')*1e6*(1-0.206)+da-abs(cap)+wc
@@ -3081,9 +3092,14 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if symbol!='VOLO.ST':
                         if rfcff is None and all(v is not None for v in (rebit,rda,rcapex,rwc)):
                             rfcff=rebit*(1-0.206)+rda-abs(rcapex)+rwc
-                        if rfcff is None: rfcff=bridge.get('fcff')
+                    # Prefer a reconciled official report to a secondary-vendor
+                    # model-tax cash flow if primary R12 components are incomplete.
                     cash_filing=official_r12_fcff(symbol,rec,rdate) if rfcff is None else None
                     if cash_filing: rfcff=cash_filing['fcff']
+                    yahoo_fcff_used=False
+                    if rfcff is None and symbol!='VOLO.ST' and bridge.get('fcff') is not None:
+                        rfcff=bridge['fcff']
+                        yahoo_fcff_used=True
                     # A newer currency-matched R12 with reconciled revenue and EBIT
                     # takes precedence even if an input is missing. An older annual
                     # EBITA/FCFF/debt must not mask missing or adverse current data.
@@ -3100,7 +3116,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         r12_used=True
                         out['period']=str(rdate.date())
                         out['source']='Volati Q3 2026 · IFRS 5 omräknad kvarvarande verksamhet R12' if restated_scope else 'Börsdata Pro+ R12 · matchad valuta och period'
-                        if bridge:
+                        if yahoo_fcff_used or (bridge.get('ebita') is not None and rebita==bridge['ebita'] and not filing and ramount('ebita') is None and ramount('amortization_Of_Intangibles') is None):
                             out['source']+=' + Yahoo Finance (avstämd R12)'
                         if filing:
                             out['ebita_sources']=filing['sources']
