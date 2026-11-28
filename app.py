@@ -1812,6 +1812,44 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='SECU-B.ST':
+        # Securitas Q3 2026 pp. 11, 18-19; original consolidated MSEK.
+        # Anchor against IFRS cash from operations, NOT the APM called
+        # cash flow from operating activities (which already deducts capex).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        expected_sales=155113+112620-116691
+        other_income=76+61-57
+        expected_ebit=9073+8092-6227
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-expected_sales),abs(sales-expected_sales-other_income))>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5 or
+            ocf is None or abs(ocf-(9466+6521-5750))>1.5 or
+            debt is None or abs(debt-31511)>1.5):
+            return None
+        # APM FCF includes financial payments, cash tax and investments,
+        # including the company's lease investment convention. Restore
+        # net financial payments after model tax and retain IAC cash outflows.
+        # Financial payments are a proxy, not separately verified cash interest.
+        tax=0.206
+        fcf=6832+3887-3793
+        financial_payments=1782+1039-1535
+        iac_payments=1101+307-780
+        return {'fcff':(fcf+financial_payments*(1-tax)-iac_payments)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/1062/4414086/4334739.pdf',),
+                'fcff_note':('Securitas R12: historisk FCFF-indikation från bolagets fria kassaflöde, '
+                             'nettofinansiella betalningar som ränteproxy efter modellskatt 20,6 % '
+                             'och avdrag för faktiska utbetalningar av jämförelsestörande poster. '
+                             'IFRS kassaflöde och rapporterad nettoskuld avstämda; normalisera '
+                             'finansiella betalningar, kassaskatt, leasing och engångsposter i prognosen.')}
+
     if symbol=='HOLM-B.ST':
         # Holmen Q3 2026, pp. 9, 11 and 15; original consolidated SEK m.
         # R12 = FY 2025 + 9M 2026 - 9M 2025. Explicitly reverse the
