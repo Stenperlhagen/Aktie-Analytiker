@@ -1781,6 +1781,42 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='ARJO-B.ST':
+        # Arjo Q3 2026, pp. 1, 9, 12 and 16: consolidated SEK millions.
+        # R12 = FY 2025 + 9M 2026 - 9M 2025. Use reported R12 totals
+        # for rounded net sales/EBIT; total revenues may include other operating income.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-11119),abs(sales-(11119+12+14-10)))>1.5) or
+            (net_sales is not None and abs(net_sales-11119)>1.5) or
+            ebit is None or abs(ebit-783)>1.5 or
+            ocf is None or abs(ocf-1579)>1.5 or
+            debt is None or abs(debt-4240)>1.5):
+            return None
+        # Cash-flow statement adds back exceptional expenses and deducts
+        # actual exceptional payments separately. Retain their net effect.
+        tax=(132+132-98)/528
+        da=1136+813-817
+        other=-15+20+8
+        exceptional=(109+47-85)+(-105-57+80)
+        wc=1579-(1415+1176-1020)
+        net_capex=678+476-526
+        return {'fcff':(783*(1-tax)+da+other+exceptional+wc-net_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/12208/4413620/4331851.pdf',),
+                'fcff_note':('Arjo R12: rapporterat EBIT efter effektiv skatt, av- och nedskrivningar, '
+                             'övriga ej kassapåverkande poster, avstämda jämförelsestörande kostnader '
+                             'och betalningar, rörelsekapitalets kassaflödeseffekt och nettoinvesteringar. '
+                             'Nettoskuld inklusive leasing och pensionsnetto avstämd. Historiskt FCFF '
+                             'före leasingamortering; normalisera skatten, tullåterbetalning, framtida '
+                             'omstruktureringsutbetalningar och leasinginvesteringar.')}
+
     if symbol=='SINCH.ST':
         # Sinch Q3 2026 pp. 9, 11, 14, 19: consolidated original SEK m R12.
         # The cash-flow statement explicitly includes paid and received interest
