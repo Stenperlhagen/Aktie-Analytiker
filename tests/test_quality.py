@@ -16,6 +16,28 @@ def load_function(name, namespace):
     return namespace[name]
 
 class QualityTests(unittest.TestCase):
+    def test_holmen_r12_fcff_reverses_biological_gain_and_deducts_new_lease_investment(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","net_Sales":21232,"revenues":23240,
+                "operating_Income":2805,"cash_Flow_From_Operating_Activities":3683,
+                "net_Debt":5810}
+        period="2026-09-30"
+        result=calc("HOLM-B.ST",record,period)
+        self.assertAlmostEqual(result["fcff"],1769.17e6)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertNotIn("value",result)
+        self.assertEqual(result["sources"],("https://mb.cision.com/Main/308/4413424/4331006.pdf",))
+        self.assertAlmostEqual(calc("HOLM-B.ST",{**record,"revenues":21232},period)["fcff"],result["fcff"])
+        for key,value in (("currency","EUR"),("net_Sales",21000),("revenues",25000),
+                          ("operating_Income",3000),("cash_Flow_From_Operating_Activities",3901),
+                          ("net_Debt",6000),("net_Debt",None)):
+            self.assertIsNone(calc("HOLM-B.ST",{**record,key:value},period))
+        self.assertIsNone(calc("HOLM-B.ST",record,"2025-12-31"))
+        self.assertIsNone(calc("SCA-B.ST",record,period))
+
     def test_rusta_and_securitas_r12_reported_ebita(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
