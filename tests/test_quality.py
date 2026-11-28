@@ -17,6 +17,29 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_sinch_ebita_excludes_adjustments_and_requires_matching_report(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        period="2026-09-30"
+        record={"currency":"SEK","net_Sales":27199,"revenues":27554,
+                "operating_Income":1133}
+        result=calc("SINCH.ST",record,period)
+        self.assertEqual(result["value"],2780e6)
+        self.assertNotEqual(result["value"],2987e6)
+        self.assertNotIn("fcff",result)
+        self.assertIn("Operational EBITA",result["ebita_note"])
+        for revenue in (27199,27554,28026):
+            self.assertEqual(calc("SINCH.ST",{**record,"revenues":revenue},period)["value"],2780e6)
+        for key,value in (("currency","EUR"),("net_Sales",27000),
+                          ("revenues",29000),("operating_Income",2987),
+                          ("operating_Income",None)):
+            self.assertIsNone(calc("SINCH.ST",{**record,key:value},period))
+        self.assertIsNone(calc("SINCH.ST",{"currency":"SEK","operating_Income":1133},period))
+        self.assertIsNone(calc("SINCH.ST",record,"2026-06-30"))
+
+
     def test_bank_pb_roe_requires_consecutive_matched_annual_balance_dates(self):
         ns={"pd":pd,"math":math}
         load_function("numeric",ns)
