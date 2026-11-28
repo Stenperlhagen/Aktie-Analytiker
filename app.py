@@ -518,6 +518,26 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
                    for c,o,f in triples):
                 cap=-sum(abs(c) for c,o,f in triples)
     wc=total(cash,['Change In Working Capital'])
+    # The primary R12 provider may contain one or two explicit components
+    # even when Yahoo is missing those rows. Both statements have already
+    # been reconciled to the same R12 revenue, EBIT and operating cash flow.
+    # Fill only missing components from explicit primary values; do not
+    # combine contradictory values or derive D&A from an EBITDA proxy.
+    def reconcile_component(secondary,key,magnitude=False,nonnegative=False):
+        primary=bd_field(record,key)
+        primary=primary*1e6 if primary is not None else None
+        if magnitude:
+            primary=abs(primary) if primary is not None else None
+            secondary=abs(secondary) if secondary is not None else None
+        if nonnegative and any(v is not None and v<0 for v in (primary,secondary)):
+            return None
+        if primary is None: return secondary
+        if secondary is not None and abs(primary-secondary)>max(0.5e6,0.002*max(abs(primary),abs(secondary))):
+            return None
+        return primary
+    da=reconcile_component(da,'depreciation_And_Amortization',nonnegative=True)
+    cap=reconcile_component(cap,'capital_Expenditure',magnitude=True)
+    wc=reconcile_component(wc,'change_In_Working_Capital')
     if all(x is not None for x in (da,cap,wc)):
         result['fcff']=bd_field(record,'operating_Income')*1e6*(1-0.206)+da-abs(cap)+wc
     return result
