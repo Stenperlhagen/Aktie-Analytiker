@@ -403,6 +403,25 @@ class QualityTests(unittest.TestCase):
         av.return_value=({"verified":False,"isin":isin,"currency":"SEK","market":"XSTO"},"")
         self.assertFalse(matches(listing,profile,"ABC-B.ST",identity,"SEK","SEK"))
 
+    def test_arjo_fcff_reconciles_reported_operating_cash_flow(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":11135,"net_Sales":11119,
+                "operating_Income":783,"cash_Flow_From_Operating_Activities":1579,
+                "net_Debt":4240}
+        end="2026-09-30"
+        result=calc("ARJO-B.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],(783*(1-166/528)+1132+13-11+8-628)*1e6)
+        self.assertNotIn("ebita",result)
+        self.assertIsNotNone(calc("ARJO-B.ST",{**record,"revenues":11119},end))
+        for field,value in (("currency","EUR"),("net_Sales",11000),
+                            ("operating_Income",897),("cash_Flow_From_Operating_Activities",979),
+                            ("net_Debt",2946),("net_Debt",None)):
+            self.assertIsNone(calc("ARJO-B.ST",{**record,field:value},end))
+        self.assertIsNone(calc("ARJO-B.ST",record,"2025-12-31"))
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
