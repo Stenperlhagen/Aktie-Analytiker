@@ -2120,6 +2120,51 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='DOM.ST':
+        # Dometic Q3 2026 pp. 1, 10, 12, 17 and 19. Consolidated SEK m.
+        # The expressly reported EBITA retains comparability items but,
+        # by the company's definition, excludes acquisition impairment.
+        # Do not use adjusted EBITA (2,035) or confuse goodwill with amortization.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-20382)>1.5) or
+            (net_sales is not None and abs(net_sales-20382)>1.5) or
+            ebit is None or abs(ebit-(-2874))>1.5):
+            return None
+        result={'value':1859e6,
+                'sources':('https://www.dometicgroup.com/media/sich0dvz/q3-2026.pdf',),
+                'ebita_note':('Dometic: bolagets rapporterade EBITA R12 inkluderar jämförelsestörande poster, '
+                              'men exkluderar enligt bolagets definition nedskrivning av förvärvsrelaterade '
+                              'immateriella tillgångar (4 229 MSEK goodwill 2026). '
+                              'EBIT är -2 874 MSEK. Beakta definitionen och nedskrivningen vid multipeljämförelse.')}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Reconcile the disclosed headline debt or an exactly reconstructible
+        # balance-sheet variant, then use gross nominal debt incl. leases/pensions.
+        debt_variants=(9428,9381,9428+1759,9381+1759,
+                       9428+387,9381+387,9428+1759+387,9381+1759+387)
+        if debt is not None and min(abs(debt-d) for d in debt_variants)<=1.5:
+            result['net_debt']=(9428+1759+387)*1e6
+            result['debt_note']='Dometic: rapporterad nettoskuld 9 428 MSEK + leasing 1 759 + pensioner 387 MSEK.'
+            if ocf is not None and abs(ocf-(2839+1656-2550))<=1.5:
+                # Interest is classified in financing, not operating cash flow.
+                # Remove a model tax shield; do not add interest back twice.
+                tax=0.206
+                capex=362+273-292
+                net_interest=(933-206)+(734-127)-(744-149)
+                result.update(
+                    fcff=((2839+1656-2550)-capex-net_interest*tax)*1e6,
+                    fcff_tax_rate=tax,
+                    fcff_note=('Dometic R12: rapporterat IFRS-kassaflöde från rörelsen minus bruttoinvesteringar '
+                               'och antagen ränteskattesköld 20,6 %. Räntor ligger i finansieringsdelen; '
+                               'goodwillnedskrivningen är redan återförd i kassaflödet. Historisk FCFF-indikation '
+                               'före leasingamortering; framtida nyttjanderättsinvesteringar, skatt och omstrukturering '
+                               'måste normaliseras i prognosen.'))
+        return result
     if symbol=='RUSTA.ST':
         # Rusta Q1 2026/27 pp. 2, 14, 27: consolidated LTM Aug 2025-Jul 2026.
         # Report explicitly reconciles EBITA to EBIT with zero acquisition amortization.
@@ -3262,6 +3307,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         if filing:
                             out['ebita_sources']=filing['sources']
                             if filing.get('fcff_note'): out['fcff_note']=filing['fcff_note']
+                            if filing.get('ebita_note'): out['ebita_note']=filing['ebita_note']
                             if filing.get('debt_note'): out['debt_note']=filing['debt_note']
                             if filing.get('fcff_tax_rate') is not None: out['fcff_tax_rate']=filing['fcff_tax_rate']
                             if not restated_scope: out['source']+=' + bolagsrapport (avstämd EBITA)'
@@ -5800,6 +5846,7 @@ with four:
         st.dataframe(pd.DataFrame([{'Underlag':k,'Värde':show(x,'',2)} for k,x in valuation_result['pending_acquisition'].items()]),hide_index=True,use_container_width=True)
         st.caption(valuation_result['pending_acquisition_note'])
         st.markdown('[Förvärvsmeddelande](https://investors.boliden.com/en/press/boliden-acquire-controlling-stake-nexa-resources)')
+    if valuation_result.get('ebita_note'): st.caption(valuation_result['ebita_note'])
     if valuation_result.get('fcff_note'): st.caption(valuation_result['fcff_note'])
     if valuation_result.get('fcff_sources'):
         st.markdown(' · '.join(f'[FCFF-källrapport {i}]({url})' for i,url in enumerate(valuation_result['fcff_sources'],1)))
