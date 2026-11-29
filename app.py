@@ -1945,6 +1945,38 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='HM-B.ST':
+        # H&M consolidated original SEK m: Q3 2026 pp. 14, 17 and FY2025 p. 22.
+        # The fiscal year ends in November; R12 = FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-08-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        expected_sales=228285+161624-169064
+        expected_ebit=18395+13462-12031
+        expected_ocf=31120+26524-22714
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-expected_sales)>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5 or
+            ocf is None or abs(ocf-expected_ocf)>1.5):
+            return None
+        tax=(4117+2921-2622)/(16202+11686-10375)
+        noncash=21140+14648-15860
+        wc=(-3082+3785-3334)+(1707-3581+3468)-(-396+785-1180)
+        gross_capex=(73+1366+9240)+(617+4883)-(997+6248)
+        return {'fcff':(expected_ebit*(1-tax)+noncash+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://hmgroup.com/wp-content/uploads/2026/09/H-M-Hennes-Mauritz-AB-Nine-month-report-2026.pdf',
+                           'https://hmgroup.com/wp-content/uploads/2026/01/H-M-Hennes-Mauritz-AB-Full-year-report-2025.pdf'),
+                'fcff_note':('H&M R12: historisk FCFF-indikation från IFRS EBIT efter effektiv skatt, '
+                             'rapporterade av- och nedskrivningar, rörelsekapital och bruttoinvesteringar. '
+                             'Före leasingamortering och nya nyttjanderättsinvesteringar; '
+                             'ej normaliserad DCF-bas. Immateriella avskrivningar särredovisas inte i delårsnoten; '
+                             'ingen EBITA härleds från den kombinerade avskrivningsposten.')}
+
     if symbol=='DUNI.ST':
         # Duni Q3 2026 pp. 16, 21, 28; audited FY2025 p. 142.
         # Consolidated original SEK m; FY2025 + 9M2026 - 9M2025.
@@ -3981,6 +4013,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Beijer Alma: totala förvärvsåtaganden och överlapp med minoritetsintresse ej avstämda; riktkurs spärrad.')
             if symbol=='ANOD-B.ST':
                 audit.append('Addnode: pensionsåtaganden ej separat kvantifierade i delårsrapporten; riktkurs spärrad tills komplett EV-brygga verifierats.')
+            if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
+                audit.append('H&M: verifiera nya nyttjanderättsinvesteringar, leasingskulder och minoritetsintressen före värdering av historiskt FCFF.')
             if symbol=='KNOW.ST':
                 audit.append('Knowit: negativt bokfört minoritetsintresse är inte negativt marknadsvärde; verifiera minoritet, övriga skuldåtaganden och normaliserat kassaflöde före värdering.')
             if symbol=='OEM-B.ST' and r12_used:
@@ -4001,6 +4035,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             adjusted_debt=debt+preferred_market/fx if debt is not None and preferred_market is not None and fx and fx>0 else None
             if symbol=='ROKO-B.ST' and (not r12_used or not out.get('debt_note')):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
+            if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
+                adjusted_debt=None  # Historical FCFF excludes new right-of-use investment.
             if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'):
                 adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.
             if symbol=='OEM-B.ST':
