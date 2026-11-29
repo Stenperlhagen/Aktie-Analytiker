@@ -71,7 +71,31 @@ def avanza_market_snapshot(symbol):
     return {},'Offline audit'
 def verified_capitalization(symbol,info,quick,fin,history):
     return {'market_cap':None,'shares':None,'source':'Offline audit','warnings':[],'verified':False}
+def live_audit_adapters(adapters):
+    # Unlike Streamlit's data cache, functools.lru_cache requires hashable
+    # arguments. Reconciliation receives an entire R12 dict; capitalization
+    # receives DataFrames. Do not cache these by incomplete identity keys.
+    uncached={'verified_capitalization','borsapi_annual_frames','borsapi_quarter_components'}
+    return {name:adapter if name in uncached else lru_cache(maxsize=512)(adapter)
+            for name,adapter in adapters.items()}
+
 def tests():
+    # Exercise the actual live setup, not only the pure reconciliation function.
+    # Different records for the same instrument/period must not reuse a result.
+    calls=[]
+    def reconcile(symbol,key,record,period):
+        calls.append(record['revenues'])
+        return {'revenues':record['revenues']}
+    def lookup(symbol,key):
+        return symbol
+    adapters=live_audit_adapters({'borsapi_quarter_components':reconcile,
+                                  'borsapi_instrument':lookup})
+    for value in (100,200):
+        assert adapters['borsapi_quarter_components']('AAK.ST','test',{'revenues':value},'2026-09-30')=={'revenues':value}
+    assert calls==[100,200]
+    assert adapters['borsapi_instrument']('AAK.ST','test')=='AAK.ST'
+    assert adapters['borsapi_instrument']('AAK.ST','test')=='AAK.ST'
+    assert adapters['borsapi_instrument'].cache_info().hits==1
     # Filing-backed FCFF is independent of unavailable separate EBITA.
     true_record={'currency':'SEK','revenues':1706.674,'net_Sales':1669.792,'operating_Income':319.403,'cash_Flow_From_Operating_Activities':390.495}
     true_fcff=official_r12_fcff('TRUE-B.ST',true_record,'2026-09-30')
@@ -569,7 +593,7 @@ if __name__=='__main__':
     if not borsapi_key():
         print('Live coverage requires BORSAPI_API_KEY.',file=sys.stderr)
         sys.exit(2)
-    globals().update({name:lru_cache(maxsize=512)(adapter) if name not in ('verified_capitalization','borsapi_annual_frames') else adapter for name,adapter in production_adapters.items()})
+    globals().update(live_audit_adapters(production_adapters))
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
