@@ -2120,6 +2120,47 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='HMS.ST':
+        # HMS Networks Q3 2026, pp. 8, 13, 15, 16, 20; consolidated LTM SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (3937,3937+19))>1.5) or
+            (net_sales is not None and abs(net_sales-3937)>1.5) or
+            ebit is None or abs(ebit-964)>1.5):
+            return None
+        result={'value':1074e6,
+                'sources':('https://attachment.news.eu.nasdaq.com/ae086da81cfdcfe1b81f49ad3c7cf66b3',),
+                'ebita_note':'HMS: rapporterad EBITA R12, EBIT 964 plus förvärvsrelaterad avskrivning 110 MSEK; ej tidigare justerad EBIT.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # External loans 1742, option debt 119, acquisition debt 5,
+        # lease liabilities 239, cash 74. Reconcile only disclosed variants.
+        debt_variants=tuple(1742-74+option+acquisition+lease
+                            for option in (0,119) for acquisition in (0,5) for lease in (0,239))
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=1.5:
+            result['net_debt']=2031e6
+            result['debt_note']='HMS: nettoskuld inklusive leasing, optionsskuld och förvärvsrelaterad skuld.'
+            if ocf is not None and abs(ocf-1148)<=1.5:
+                # Operating-income method, not an assertion of reported FCFF.
+                # Remove disclosed disposal gain and exceptional 104 tax charge.
+                tax_rate=(271-104)/825
+                da_impairment=110+36+66+58+3
+                wc=92
+                capex=142+80
+                result.update(fcff=((964-6)*(1-tax_rate)+da_impairment+wc-capex)*1e6,
+                              fcff_tax_rate=tax_rate,
+                              fcff_note=('HMS R12: modellberäknat FCFF från rapporterat EBIT exklusive '
+                                         'avyttringsvinst 6 MSEK, effektiv skatt exklusive engångsskatt 104 MSEK, '
+                                         'specificerade avskrivningar/nedskrivningar, rapporterat rörelsekapital '
+                                         'och bruttoinvesteringar inklusive aktiverad utveckling. '
+                                         'Sammandraget specificerar inte samtliga övriga ej kassaflödespåverkande '
+                                         'poster; historisk modellindikator före leasingamortering, ej rapporterat FCFF. '
+                                         'Förvärvsrelaterade tillgångsinvesteringar och framtida leasing behöver normaliseras.'))
+        return result
     if symbol=='TREL-B.ST':
         # Trelleborg Q3 2026 pp. 9, 18, 22 and 26; consolidated R12, SEK m.
         if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
