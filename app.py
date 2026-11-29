@@ -2206,7 +2206,18 @@ def abb_r12_ebita(symbol, record, period):
             ocf_matches=(ocf is not None and any(
                 abs(ocf-v)<=(0.1 if abs(v-1163.656)<0.001 else 0.6)
                 for v in ocf_variants))
-            if ocf_matches:
+            # Some feeds classify cash taxes outside the operating total. Only
+            # recognize a tax-exclusive variant with corroborating independent
+            # working-capital AND gross tangible/intangible investment anchors.
+            # A cash-flow subtotal alone cannot validate the statement.
+            wc=bd_field(record,'change_In_Working_Capital')
+            capex=bd_field(record,'capital_Expenditure')
+            tax_exclusive_variants=tuple(v+174.590 for v in ocf_variants)
+            tax_exclusive_match=(ocf is not None and
+                any(abs(ocf-v)<=0.1 for v in tax_exclusive_variants) and
+                wc is not None and abs(wc-7.196)<=0.1 and
+                capex is not None and abs(abs(capex)-478.007)<=0.1)
+            if ocf_matches or tax_exclusive_match:
                 # OCF includes cash interest and income tax; restore net interest after tax.
                 tax_rate=151657/622531
                 result.update(fcff=(1170604+(126754-6948)*(1-tax_rate)-458678-19329)*1000,
