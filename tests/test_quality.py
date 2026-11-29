@@ -601,6 +601,28 @@ class QualityTests(unittest.TestCase):
             self.assertIsNone(calc("SECU-B.ST",{**record,key:value},end))
         self.assertIsNone(calc("SECU-B.ST",record,"2026-06-30"))
 
+    def test_vitec_r12_excludes_acquisition_expenses_from_ebita_addbacks(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":3827.318,"net_Sales":3642.199,
+                "operating_Income":790.037,"cash_Flow_From_Operating_Activities":1170.604,
+                "net_Debt":3005.680+181.623}
+        result=calc("VIT-B.ST",record,end)
+        self.assertEqual(result["value"],1040849000)
+        self.assertNotEqual(result["value"],1054857000)
+        self.assertAlmostEqual(result["net_debt"],3841004000,places=4)
+        self.assertAlmostEqual(result["fcff"],(1170604+(126754-6948)*(1-151657/622531)-458678-19329)*1000)
+        for sales in (3642.199,3827.318,4098.219,4283.338):
+            self.assertEqual(calc("VIT-B.ST",{**record,"revenues":sales},end)["value"],1040849000)
+        for key,value in (("currency","EUR"),("revenues",4200),("net_Sales",3700),("operating_Income",750)):
+            self.assertIsNone(calc("VIT-B.ST",{**record,key:value},end))
+        for key,value in (("cash_Flow_From_Operating_Activities",1000),("net_Debt",None),("net_Debt",1800)):
+            self.assertNotIn("fcff",calc("VIT-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("VIT-B.ST",record,"2026-06-30"))
+
     def test_hms_reported_r12_ebita_debt_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
