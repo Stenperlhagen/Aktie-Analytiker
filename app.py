@@ -2273,6 +2273,38 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='ELUX-B.ST':
+        # Electrolux Q3 2026 pp. 18–20, 28: consolidated SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025, not adjusted EBIT.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        expected_sales=131282+95031-96170
+        expected_ebit=3657-665-2140
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-expected_sales)>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5):
+            return None
+        result={'value':(4950+373-3090)*1e6,
+                'provider_ebita_variants':((83-674+964+1859)*1e6,),
+                'sources':('https://mb.cision.com/Main/1853/4414138/4335007.pdf',),
+                'ebita_note':'Electrolux R12: rapporterad EBITA 2 233 Mkr (2 232 vid summering av avrundade kvartal); inklusive jämförelsestörande poster. EBIT 852 Mkr.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-(1177+123+3419))<=1.5:
+            # Historical indication, not normalized forecast: total noncash
+            # adjustments and all operating asset/liability movements per p. 18.
+            tax=0.206
+            da=5687+4176-4270
+            other_noncash=-835+1662+359
+            wc=-3873-2750+7349
+            capex=3358+1871-2361
+            result.update(fcff=(expected_ebit*(1-tax)+da+other_noncash+wc-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Electrolux R12: historisk FCFF-indikation med modellskatt 20,6 %, avskrivningar, övriga ej kassaflödespåverkande poster, förändring av rörelsetillgångar och skulder samt bruttoinvesteringar. Omstrukturering, tullåterbetalningar, leasing och samriskbolag måste normaliseras före värdering.')
+        return result
     if symbol=='KNOW.ST':
         # Knowit Q3 2026, pp. 14–16, 23, 28; consolidated SEK m.
         if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
@@ -4015,6 +4047,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Addnode: pensionsåtaganden ej separat kvantifierade i delårsrapporten; riktkurs spärrad tills komplett EV-brygga verifierats.')
             if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
                 audit.append('H&M: verifiera nya nyttjanderättsinvesteringar, leasingskulder och minoritetsintressen före värdering av historiskt FCFF.')
+            if symbol=='ELUX-B.ST':
+                audit.append('Electrolux: nyemission, samriskbolag, minoritetsintresse 435 Mkr och normaliserat FCFF efter omstrukturering måste avstämmas; riktkurs spärrad.')
             if symbol=='KNOW.ST':
                 audit.append('Knowit: negativt bokfört minoritetsintresse är inte negativt marknadsvärde; verifiera minoritet, övriga skuldåtaganden och normaliserat kassaflöde före värdering.')
             if symbol=='OEM-B.ST' and r12_used:
@@ -4037,6 +4071,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
             if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
                 adjusted_debt=None  # Historical FCFF excludes new right-of-use investment.
+            if symbol=='ELUX-B.ST':
+                adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
             if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'):
                 adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.
             if symbol=='OEM-B.ST':
