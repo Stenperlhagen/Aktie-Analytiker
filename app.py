@@ -2159,7 +2159,14 @@ def abb_r12_ebita(symbol, record, period):
             # starts from the official IFRS OCF, not the vendor variant.
             ocf_variants=tuple(1170.604+paid-received for paid in (0,126.754)
                                for received in (0,6.948))
-            if ocf is not None and min(abs(ocf-v) for v in ocf_variants)<=0.6:
+            # The receive-only reclassification (1163.656) is only 0.248 MSEK
+            # from the unrelated pre-working-capital subtotal (1163.408).
+            # Do not accept that ambiguous variant at the ordinary 0.6 MSEK tolerance.
+            # Exact/one-decimal reporting is sufficient; coarse rounding is not.
+            ocf_matches=(ocf is not None and any(
+                abs(ocf-v)<=(0.1 if abs(v-1163.656)<0.001 else 0.6)
+                for v in ocf_variants))
+            if ocf_matches:
                 # OCF includes cash interest and income tax; restore net interest after tax.
                 tax_rate=151657/622531
                 result.update(fcff=(1170604+(126754-6948)*(1-tax_rate)-458678-19329)*1000,
