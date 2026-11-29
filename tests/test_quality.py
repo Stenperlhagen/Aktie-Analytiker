@@ -17,6 +17,22 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_overview_operating_basis_preserves_partial_r12_after_pe_reserve(self):
+        basis=load_function("overview_operating_basis",{})
+        operating={"EBITA":123e6,"FCFF":45e6,"Nettoskuld":50e6,"Valutakurs":1.0}
+        reserve={"Normaliserad stamaktievinst":12e6,"Antal aktier":5e6}
+        snapshot={"inputs":reserve,"period":"2025-12-31",
+                  "operating_inputs":operating,"operating_period":"2026-09-30",
+                  "target":None}
+        self.assertEqual(basis(snapshot),(operating,"2026-09-30"))
+        self.assertEqual(basis({"inputs":reserve,"period":"2025-12-31"}),(reserve,"2025-12-31"))
+        # Verified emission adjustments to the actual model remain authoritative.
+        updated=dict(operating, Nettoskuld=30e6)
+        self.assertEqual(basis(dict(snapshot,inputs=updated,period="2026-09-30")),
+                         (updated,"2026-09-30"))
+        self.assertEqual(basis({}),({},None))
+
+
     def test_primary_exact_quarter_components_no_currency_period_or_scope_mixing(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
