@@ -896,6 +896,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("BERG-B.ST",record,"2026-03-31"))
         self.assertIn("adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.",SOURCE)
 
+    def test_electrolux_reported_r12_ebita_and_cash_flow_after_rights_issue(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        period="2026-09-30"
+        record={"currency":"SEK","revenues":130143,"net_Sales":130143,
+                "operating_Income":852,"cash_Flow_From_Operating_Activities":4719}
+        result=calc("ELUX-B.ST",record,period)
+        self.assertEqual(result["value"],2233e6)
+        self.assertIn(2232e6,result["provider_ebita_variants"])
+        self.assertAlmostEqual(result["fcff"],5313488000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertNotIn("fcff",calc("ELUX-B.ST",dict(record,cash_Flow_From_Operating_Activities=8430),period))
+        for key,value in (("currency","EUR"),("net_Sales",131282),
+                          ("revenues",131282),("operating_Income",3828)):
+            self.assertIsNone(calc("ELUX-B.ST",dict(record,**{key:value}),period))
+        self.assertIsNone(calc("ELUX-B.ST",record,"2026-06-30"))
+        self.assertIn("adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.",SOURCE)
+
     def test_hm_fiscal_r12_official_cash_flow_and_lease_guard(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
