@@ -601,6 +601,26 @@ class QualityTests(unittest.TestCase):
             self.assertIsNone(calc("SECU-B.ST",{**record,key:value},end))
         self.assertIsNone(calc("SECU-B.ST",record,"2026-06-30"))
 
+    def test_trelleborg_reported_r12_ebita_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":35379,"net_Sales":35379,
+                "operating_Income":5747,"cash_Flow_From_Operating_Activities":5380,
+                "net_Debt":7296}
+        result=calc("TREL-B.ST",record,end)
+        self.assertEqual(result["value"],6318000000)
+        self.assertEqual(result["net_debt"],9418000000)
+        self.assertAlmostEqual(result["fcff"],(5747*(1-1326/5316)+995+392+654+16+5-100-643-588+544-1280-89)*1e6)
+        self.assertIsNotNone(calc("TREL-B.ST",{**record,"revenues":35791},end))
+        for key,value in (("currency","USD"),("net_Sales",34329),("revenues",26999),("operating_Income",6099)):
+            self.assertIsNone(calc("TREL-B.ST",{**record,key:value},end))
+        for key,value in (("cash_Flow_From_Operating_Activities",3999),("net_Debt",None),("net_Debt",7216)):
+            self.assertNotIn("fcff",calc("TREL-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("TREL-B.ST",record,"2025-12-31"))
+
     def test_lime_r12_reported_ebita_and_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
