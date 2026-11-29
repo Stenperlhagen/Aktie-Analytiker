@@ -1858,6 +1858,37 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='DUNI.ST':
+        # Duni Q3 2026 pp. 16, 21, 28; audited FY2025 p. 142.
+        # Consolidated original SEK m; FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (7586,7586+47))>1.5) or
+            (net_sales is not None and abs(net_sales-7586)>1.5) or
+            ebit is None or abs(ebit-318)>1.5 or
+            ocf is None or abs(ocf-(437-73-260))>1.5):
+            return None
+        tax=71/209
+        noncash=265+190-206
+        wc=(437-470)-246+74
+        gross_capex=193+58+134-136
+        return {'fcff':(318*(1-tax)+noncash+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.dunigroup.com/files/Main/295/4414464/interim-report-january-1--september-30-2026.pdf',
+                           'https://www.dunigroup.com/files/Main/295/4337662/duni-group-annual-and-sustainability-report-2025.pdf'),
+                'fcff_note':('Duni R12: historisk FCFF-indikation från IFRS EBIT efter effektiv skatt, '
+                             'rapporterade ej kassaflödespåverkande poster, förändring av rörelsekapital '
+                             'och bruttoinvesteringar. Före förvärv och leasingamortering; '
+                             'lageruppbyggnad, omstrukturering, minoritetsintressen och nya leasinginvesteringar '
+                             'behöver avstämmas för prognosen. Förvärvsrelaterad immateriell avskrivning '
+                             '73 Mkr särredovisas men övrig immateriell avskrivning ej verifierad; '
+                             'ingen EBITA härleds från den blandade avskrivningsposten.')}
+
     if symbol=='SECU-B.ST':
         # Securitas Q3 2026 pp. 11, 18-19; original consolidated MSEK.
         # Anchor against IFRS cash from operations, NOT the APM called
