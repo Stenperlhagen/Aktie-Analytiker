@@ -1744,15 +1744,24 @@ def verified_r12_periods(symbol, records, as_of=None):
             if 'reportEndDate' in record: record['reportEndDate']='2026-07-31'
             date=pd.Timestamp('2026-07-31',tz='UTC')
         valid.append((date,record))
-    # Prefer an uncorrected provider record if the same period is supplied twice.
+    # Prefer the original dated record only when duplicate financial
+    # payloads agree. Never select a conflicting snapshot by response order.
     valid.sort(key=lambda pair:(pair[0],not bool(pair[1].get('_provider_report_end_date'))),reverse=True)
-    seen=set()
-    result=[]
+    by_date={}
+    conflicting=set()
+    def payload(record):
+        metadata={'report_End_Date','reportEndDate','_provider_report_end_date','_period_verification_source'}
+        return {k:v for k,v in record.items() if k not in metadata}
     for date,record in valid:
-        if date in seen: continue
-        seen.add(date)
-        result.append(record)
-    return result
+        if date in by_date:
+            if payload(by_date[date])!=payload(record):
+                conflicting.add(date)
+        else:
+            by_date[date]=record
+    # Do not silently replace the newest ambiguous period with an older
+    # report for a current valuation, capitalization or R12 EPS.
+    if by_date and max(by_date) in conflicting: return []
+    return [record for date,record in by_date.items() if date not in conflicting]
 
 def matched_primary_quarter_components(record, quarters, period):
     """Fill only missing R12 components from four exact original-currency quarters.
