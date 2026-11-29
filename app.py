@@ -3502,6 +3502,13 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if nci is not None and nci<0: return None
     return (cap/rate+net+(nci if nci is not None else 0))/earnings
 
+def overview_operating_basis(valuation):
+    """Keep partial operating metrics and their dates even when a P/E reserve replaces model inputs."""
+    inputs=valuation.get('inputs') or {}
+    if 'Normaliserad stamaktievinst' in inputs and valuation.get('operating_inputs'):
+        return valuation['operating_inputs'],valuation.get('operating_period')
+    return inputs,valuation.get('period')
+
 def comparable_ev_ebita(ebita_amount,net_debt_amount,share_count,multiple,fx):
     values=[numeric(v) for v in (ebita_amount,net_debt_amount,share_count,multiple,fx)]
     if any(v is None for v in values): return None
@@ -4727,12 +4734,13 @@ valuation_result=screener_snapshot(ticker)
 if valuation_result.get('target') is None:
     try:
         direct_result=valuation_engine(ticker,info,fin,cash,balance,quick,hist)
-        if direct_result.get('target') is not None: valuation_result=direct_result
-        else: valuation_result['missing']=list(dict.fromkeys(valuation_result.get('missing',[])+direct_result.get('missing',[])))
+        # The direct model uses this page's current fetched statements. Keep its
+        # partial evidence together even if neither model has a target.
+        valuation_result=direct_result
     except Exception as exc:
         valuation_result.setdefault('missing',[]).append('Direkt värdering: '+type(exc).__name__+': '+str(exc)[:250])
 # Use exactly the same valuation snapshot in overview and valuation tabs.
-valuation_inputs=valuation_result.get('inputs',{})
+valuation_inputs,valuation_operating_period=overview_operating_basis(valuation_result)
 valuation_earnings=valuation_inputs.get('EBITA')
 if valuation_earnings is None: valuation_earnings=valuation_inputs.get('EBITA (beräknad)')
 valuation_debt=valuation_inputs.get('Nettoskuld')
@@ -4740,10 +4748,10 @@ valuation_fx=valuation_inputs.get('Valutakurs')
 valuation_shares=valuation_inputs.get('Antal aktier')
 valuation_price=valuation_result.get('price')
 if all(x is not None for x in (valuation_earnings,valuation_debt,valuation_fx,valuation_shares,valuation_price)) and valuation_earnings>0 and valuation_fx>0 and valuation_shares>0 and valuation_price>0:
-    ev_ebita=((info.get('_common_cap')+info.get('_preferred_cap'))/valuation_fx+valuation_debt)/valuation_earnings if info.get('_common_cap') is not None and info.get('_preferred_cap') is not None else None
+    ev_ebita=verified_market_ev_ebita(ticker,market_cap,valuation_fx,valuation_debt,valuation_earnings,valuation_inputs.get('Minoritetsintresse (bokfört värde)')) if info.get('_cap_verified') else None
 if valuation_earnings is not None:
     ebita=valuation_earnings
-    st.caption('EBITA: värderingsunderlag '+str(valuation_result.get('period') or 'okänd period')+' · '+str(valuation_result.get('source') or 'okänd källa'))
+    st.caption('EBITA: värderingsunderlag '+str(valuation_operating_period or 'okänd period')+' · '+str(valuation_result.get('source') or 'okänd källa'))
 elif ebita is None and fin is not None and not fin.empty:
     for period in fin.columns:
         operating=_annual_balance_value(fin,['Operating Income','EBIT'],period)
@@ -4934,7 +4942,7 @@ if model_ebita is not None and model_currency==report_ccy and valuation_debt is 
     ebita=model_ebita
     model_rate=fx_rate(quote_ccy,model_currency)
     ev_ebita=verified_market_ev_ebita(ticker,market_cap,valuation_fx,valuation_debt,ebita,valuation_inputs.get('Minoritetsintresse (bokfört värde)'))
-    ev_ebita_source='Värderingsmodell '+str(valuation_result.get('period') or '')
+    ev_ebita_source='Värderingsmodell '+str(valuation_operating_period or '')
     st.caption('EBITA: '+ev_ebita_source)
     if valuation_result.get('ebita_sources'):
         st.markdown('Rapporterad eller avstämd EBITA enligt källrapport. '+
