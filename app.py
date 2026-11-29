@@ -2120,6 +2120,39 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='TREL-B.ST':
+        # Trelleborg Q3 2026 pp. 9, 18, 22 and 26; consolidated R12, SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (35379,35379+412))>1) or
+            (net_sales is not None and abs(net_sales-35379)>1) or
+            ebit is None or abs(ebit-5747)>1):
+            return None
+        result={'value':(5747+571)*1e6,
+                'sources':('https://storage.mfn.se/b0280d3b-cde2-452b-8eac-2c1d095b9c54/trelleborg-kv3-2026.pdf',),
+                'ebita_note':'Trelleborg: rapporterat EBIT inklusive jämförelsestörande poster plus avskrivningar på förvärvsrelaterade övervärden; ej justerad EBITA.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Explicit reported net debt and exclusions of lease and pension liabilities.
+        if debt is not None and min(abs(debt-v) for v in (9418,9418-1802,9418-320,7296))<=1:
+            result['net_debt']=9418*1e6
+            result['debt_note']='Trelleborg: rapporterad nettoskuld inklusive leasing- och pensionsskulder.'
+            if ocf is not None and abs(ocf-5380)<=1:
+                tax_rate=1326/5316
+                noncash=995+392+654+16+5-100
+                wc=-643-588+544
+                capex=1280+89
+                result.update(fcff=(5747*(1-tax_rate)+noncash+wc-capex)*1e6,
+                              fcff_tax_rate=tax_rate,
+                              fcff_note=('Trelleborg R12: EBIT efter effektiv skatt, IFRS-avskrivningar, nedskrivningar och övriga '
+                                         'ej kassaflödespåverkande poster samt rörelsekapital, minus bruttoinvesteringar i materiella '
+                                         'och immateriella tillgångar. Exkluderar förvärv, räntor och leasingamortering; framtida '
+                                         'leasinginvesteringar och engångsposter måste beaktas i prognosen.'))
+        return result
     if symbol=='LIME.ST':
         # Lime Q3 2026 pp. 11, 16, 22, 24 and FY25 pp. 12, 16.
         # Original consolidated TSEK, Q4 2025 + 9M 2026 (not adjusted EBITA).
