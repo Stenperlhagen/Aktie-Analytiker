@@ -17,6 +17,37 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_primary_exact_quarter_components_no_currency_period_or_scope_mixing(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("matched_primary_quarter_components",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":400,"net_Sales":396,
+                "operating_Income":40,"cash_Flow_From_Operating_Activities":48}
+        dates=["2026-09-30","2026-06-30","2026-03-31","2025-12-31"]
+        quarters=[{"currency":"SEK","report_End_Date":d,"period":p,"revenues":100,
+                   "net_Sales":99,"operating_Income":10,"cash_Flow_From_Operating_Activities":12,
+                   "ebita":12,"amortization_Of_Intangibles":2,"depreciation_And_Amortization":3,
+                   "capital_Expenditure":-4,"change_In_Working_Capital":-1}
+                  for d,p in zip(dates,[3,2,1,4])]
+        self.assertEqual(calc(record,quarters,end),{"ebita":48,"amortization_Of_Intangibles":8,
+                "depreciation_And_Amortization":12,"capital_Expenditure":-16,"change_In_Working_Capital":-4})
+        self.assertNotIn("ebita",calc(dict(record,ebita=48),quarters,end))
+        self.assertEqual(calc(dict(record,ebita=99),quarters,end),{})
+        for key,value in (("currency","EUR"),("period",5),("period",2),("revenues",150),
+                          ("net_Sales",80),("operating_Income",15),("cash_Flow_From_Operating_Activities",19),
+                          ("report_End_Date","2026-08-31")):
+            self.assertEqual(calc(record,[dict(quarters[0],**{key:value}),*quarters[1:]],end),{})
+        self.assertEqual(calc(record,quarters[:3],end),{})
+        self.assertEqual(calc(record,quarters+[quarters[0]],end),{})
+        self.assertEqual(calc(record,quarters,"2026-06-30"),{})
+        incomplete=[dict(quarters[0],capital_Expenditure=None),*quarters[1:]]
+        self.assertNotIn("capital_Expenditure",calc(record,incomplete,end))
+        self.assertNotIn("capital_Expenditure",calc(record,[dict(quarters[0],capital_Expenditure=4),*quarters[1:]],end))
+        self.assertNotIn("depreciation_And_Amortization",calc(record,[dict(quarters[0],depreciation_And_Amortization=-3),*quarters[1:]],end))
+
+
     def test_market_ev_ebita_includes_matched_minority_and_converts_equity(self):
         ns={"math":math,"pd":pd}
         load_function("numeric",ns)
