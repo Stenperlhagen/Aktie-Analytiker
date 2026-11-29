@@ -623,7 +623,7 @@ class QualityTests(unittest.TestCase):
         for ocf in (1170.604+126.754,1170.604-6.948,1170.604+126.754-6.948):
             alternate=calc("VIT-B.ST",{**record,"cash_Flow_From_Operating_Activities":ocf},end)
             self.assertAlmostEqual(alternate["fcff"],result["fcff"])
-        for subtotal in (1163.408,1457.804,1059.910):
+        for subtotal in (1163.408,1163.4,1163.5,1163.0,1164.0,1457.804,1059.910):
             self.assertNotIn("fcff",calc("VIT-B.ST",{**record,"cash_Flow_From_Operating_Activities":subtotal},end))
         for sales in (3642.199,3827.318,4098.219,4283.338):
             self.assertEqual(calc("VIT-B.ST",{**record,"revenues":sales},end)["value"],1040849000)
@@ -632,6 +632,34 @@ class QualityTests(unittest.TestCase):
         for key,value in (("cash_Flow_From_Operating_Activities",1000),("net_Debt",None),("net_Debt",1800)):
             self.assertNotIn("fcff",calc("VIT-B.ST",{**record,key:value},end))
         self.assertIsNone(calc("VIT-B.ST",record,"2026-06-30"))
+
+    def test_oem_r12_filing_and_minority_interest(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":5946,"net_Sales":5941,
+                "operating_Income":879,"cash_Flow_From_Operating_Activities":646,
+                "net_Debt":-179}
+        result=calc("OEM-B.ST",record,end)
+        self.assertEqual(result["value"],940e6)
+        self.assertEqual(result["provider_ebita_variants"],(941e6,))
+        self.assertEqual(result["net_debt"],-135e6)
+        self.assertEqual(result["minority_book_value"],143e6)
+        self.assertAlmostEqual(result["fcff"],(879*(1-185/901)+156-350-243)*1e6)
+        for debt in (-310,-266,-135,-134,-178):
+            self.assertEqual(calc("OEM-B.ST",{**record,"net_Debt":debt},end)["net_debt"],-135e6)
+        for key,value in (("currency","EUR"),("revenues",5317),("net_Sales",4614),("operating_Income",687)):
+            self.assertIsNone(calc("OEM-B.ST",{**record,key:value},end))
+        for ocf in (390,889,763):
+            self.assertNotIn("fcff",calc("OEM-B.ST",{**record,"cash_Flow_From_Operating_Activities":ocf},end))
+        for debt in (None,-500):
+            incomplete=calc("OEM-B.ST",{**record,"net_Debt":debt},end)
+            self.assertNotIn("net_debt",incomplete)
+            self.assertNotIn("minority_book_value",incomplete)
+            self.assertNotIn("fcff",incomplete)
+        self.assertIsNone(calc("OEM-B.ST",record,"2026-06-30"))
 
     def test_hms_reported_r12_ebita_debt_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
