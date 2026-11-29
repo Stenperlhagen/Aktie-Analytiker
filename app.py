@@ -2123,6 +2123,39 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='BERG-B.ST':
+        # Bergman & Beving H1 2026/27, pp. 4, 6–7, 10–12, 21–22.
+        # Consolidated rolling 12 months ending 30 September; SEK millions.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5071,5133))>1.5) or
+            (net_sales is not None and abs(net_sales-5071)>1.5) or
+            ebit is None or abs(ebit-460)>1.5):
+            return None
+        result={'value':592e6,
+                'provider_ebita_variants':(561e6,),
+                'sources':('https://storage.mfn.se/da8c0af7-bad3-498a-9e44-23344845198a/bergman-beving-interim-report-1-april-2026-30-september-2026.pdf',),
+                'ebita_note':'Bergman & Beving: rapporterat EBIT 460 plus förvärvsrelaterade av- och nedskrivningar 132 Mkr; ej justerad EBITA 561 Mkr.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Reconcile reported financial net liabilities, including pensions and leases.
+        # The interim filing does not establish ALL outstanding contingent/put
+        # liabilities or their overlap with NCI. Do not claim a complete EV bridge.
+        if debt is not None and min(abs(debt-v) for v in (1610,1968,2054,2412))<=1.5:
+            result.update(net_debt=2412e6,minority_book_value=109e6,
+                          debt_note='Bergman & Beving: rapporterad finansiell nettoskuld inklusive leasing och pensioner. Totala förvärvs- och optionsåtaganden samt överlapp med minoritetsintresse ej avstämda; ej komplett EV-brygga.')
+            if ocf is not None and abs(ocf-519)<=1.5:
+                # Model-tax FCFF indicator from adjusted EBIT (removes 31 MSEK
+                # net divestment/restructuring comparability items), total D&A,
+                # gross capex and working capital. No assumed cash interest.
+                tax=0.22
+                result.update(fcff=(429*(1-tax)+343-6-71)*1e6,fcff_tax_rate=tax,
+                              fcff_note='Bergman & Beving R12: indikativt FCFF från justerat EBIT, bolagets ungefärliga viktade skattesats 22 %, rapporterade av- och nedskrivningar, rörelsekapital och bruttoinvesteringar. Före förvärv och nya leasinginvesteringar; ej rapporterat FCFF. Kassaflödets engångsposter och framtida återinvesteringar behöver normaliseras.')
+        return result
     if symbol=='OEM-B.ST':
         # OEM International Q3 2026, pp. 8–10, 14–16, 18–20, 25–26.
         # Consolidated R12 SEK m. Explicit APM reconciliation gives 940;
@@ -3278,6 +3311,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
+    if symbol=='BERG-B.ST': return None  # Acquisition/put obligations and NCI overlap not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -3714,6 +3748,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('AddLife: historiskt FCFF före förvärv; normalisera engångsposter, leasing och förvärvsfinansiering före signal')
             if symbol=='ADDT-B.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Addtech: historiskt FCFF före förvärv; verifiera leasing, minoritetsintressen och framtida förvärvsfinansiering innan signal används')
+            if symbol=='BERG-B.ST':
+                audit.append('Bergman & Beving: komplett förvärvs- och optionsskuld samt överlapp med minoritetsintresse ej verifierade; riktkurs spärrad.')
             if symbol=='OEM-B.ST' and r12_used:
                 audit.append('OEM: minoritetsintresse värderas till rapporterat bokfört värde som modellantagande; verifiera verkligt värde, förvärvsoptioner, investeringar och pro forma konsolidering före signal.')
             out['audit']=audit
@@ -3732,6 +3768,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             adjusted_debt=debt+preferred_market/fx if debt is not None and preferred_market is not None and fx and fx>0 else None
             if symbol=='ROKO-B.ST' and (not r12_used or not out.get('debt_note')):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
+            if symbol=='BERG-B.ST':
+                adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.
             if symbol=='OEM-B.ST':
                 minority=out.get('minority_book_value')
                 # Consolidated EBITA and FCFF include NCI; without an independently
@@ -4714,6 +4752,8 @@ if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_o
         st.markdown(' · '.join(f'[Källrapport {i}]({url})' for i,url in enumerate(r12_evidence['sources'],1)))
 # OEM's consolidated earnings include minority-owned subsidiaries; never
 # display a fallback EV that silently omits the matched minority claim.
+if ticker=='BERG-B.ST':
+    ev_ebita=None  # Unreconciled acquisition and put-option obligations.
 if ticker=='OEM-B.ST':
     if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_overview_period:
         minority=r12_evidence.get('minority_book_value')
