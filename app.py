@@ -1671,13 +1671,25 @@ def borsapi_history(symbol,api_key):
 
 def borsapi_annual_frames(symbol,api_key):
     data,error=borsapi_reports(symbol,api_key)
-    records=[]
+    by_date={}
+    conflicting=set()
+    today=pd.Timestamp.now(tz='UTC').normalize()
     for record in data.get('periods',[]):
         if not isinstance(record,dict) or str(record.get('period'))!='5' or not record.get('currency'):
             continue
         date=pd.to_datetime(record.get('report_End_Date') or record.get('reportEndDate'),errors='coerce',utc=True)
-        if pd.notna(date): records.append((date.tz_localize(None).normalize(),record))
+        if pd.isna(date) or date.normalize()>today: continue
+        date=date.tz_localize(None).normalize()
+        # Identical duplicates are harmless; conflicting snapshots cannot overwrite
+        # one another by response order.
+        if date in by_date and by_date[date]!=record:
+            conflicting.add(date)
+        else:
+            by_date[date]=record
+    records=[(date,record) for date,record in by_date.items() if date not in conflicting]
     if not records: return None,error or 'Inga jämförbara årsrapporter'
+    if conflicting and max(conflicting)>=max(date for date,_ in records):
+        return None,'Motstridiga årsrapporter för senaste rapportperiod'
     records.sort(key=lambda pair:pair[0],reverse=True)
     currency=str(records[0][1]['currency']).upper()
     maps=[
