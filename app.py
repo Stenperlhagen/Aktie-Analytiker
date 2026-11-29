@@ -1742,6 +1742,68 @@ def verified_r12_periods(symbol, records, as_of=None):
         result.append(record)
     return result
 
+def matched_primary_quarter_components(record, quarters, period):
+    """Fill only missing R12 components from four exact original-currency quarters.
+    Börsdata documents periods 1–4 as individual quarters, not YTD.
+    Reconcile sales, EBIT and operating cash flow independently before use.
+    Never add balance-sheet stocks or infer zeros from missing flow fields.
+    """
+    end=pd.to_datetime(period,errors='coerce',utc=True)
+    currency=str(record.get('currency') or '').upper()
+    if pd.isna(end) or not end.is_month_end or not currency: return {}
+    end=end.normalize()
+    dates=[end-pd.offsets.MonthEnd(3*i) for i in range(4)]
+    by_date={}
+    for q in quarters:
+        if not isinstance(q,dict): continue
+        date=pd.to_datetime(q.get('report_End_Date') or q.get('reportEndDate'),errors='coerce',utc=True)
+        if pd.isna(date) or date.normalize() not in dates: continue
+        date=date.normalize()
+        if date in by_date: return {}
+        if str(q.get('currency') or '').upper()!=currency or str(q.get('period')) not in ('1','2','3','4'): return {}
+        by_date[date]=q
+    if set(by_date)!=set(dates): return {}
+    ordered=[by_date[d] for d in dates]
+    codes=[int(q['period']) for q in ordered]
+    if any(codes[i+1]!=(codes[i]-2)%4+1 for i in range(3)): return {}
+    def total(key):
+        values=[bd_field(q,key) for q in ordered]
+        return sum(values) if all(v is not None for v in values) else None
+    def agrees(a,b):
+        return a is not None and b is not None and abs(a-b)<=max(0.5,0.002*max(abs(a),abs(b)))
+    anchors=('revenues','net_Sales')
+    present=[key for key in anchors if bd_field(record,key) is not None]
+    if not present or not all(agrees(total(key),bd_field(record,key)) for key in present): return {}
+    if not all(agrees(total(key),bd_field(record,key)) for key in ('operating_Income','cash_Flow_From_Operating_Activities')): return {}
+    result={}
+    for key in ('ebita','amortization_Of_Intangibles','depreciation_And_Amortization','capital_Expenditure','change_In_Working_Capital'):
+        value=total(key)
+        if value is None: continue
+        values=[bd_field(q,key) for q in ordered]
+        if key=='depreciation_And_Amortization' and any(v<0 for v in values): continue
+        if key in ('amortization_Of_Intangibles','capital_Expenditure') and min(values)<0<max(values): continue
+        existing=bd_field(record,key)
+        if existing is not None:
+            if not agrees(existing,value): return {}
+        else:
+            result[key]=value
+    return result
+
+@st.cache_data(ttl=1800,show_spinner=False)
+def borsapi_quarter_components(symbol,api_key,record,period):
+    if not api_key: return {}
+    data,_=borsapi_instrument(symbol,api_key)
+    iid=data.get('instrument_id')
+    if not iid: return {}
+    try:
+        response=request_borsdata('https://apiservice.borsdata.se/v1/instruments/'+iid+'/reports/quarter',
+                                  params={'authKey':api_key,'maxcount':8,'original':1},timeout=20)
+        if not response.ok: return {}
+        quarters=response.json().get('reports')
+        return matched_primary_quarter_components(record,quarters,period) if isinstance(quarters,list) else {}
+    except (requests.RequestException,ValueError,AttributeError,TypeError):
+        return {}
+
 @st.cache_data(ttl=1800,show_spinner=False)
 def borsapi_r12_response(symbol,api_key):
     data,error=borsapi_instrument(symbol,api_key)
@@ -3673,6 +3735,15 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     rec=records[0]
                     rdate=pd.Timestamp(rec.get('report_End_Date') or rec.get('reportEndDate')).normalize()
                     rccy=str(rec.get('currency') or '').upper()
+                    quarter_components={}
+                    # Primary-source exact-quarter reconstruction precedes secondary
+                    # sources. Keep Volati's documented IFRS 5 scope correction separate.
+                    if (symbol!='VOLO.ST' and rccy==report and
+                        (not any(bd_field(rec,k) is not None for k in ('ebita','amortization_Of_Intangibles')) or
+                         not all(bd_field(rec,k) is not None for k in ('depreciation_And_Amortization','capital_Expenditure','change_In_Working_Capital')))):
+                        quarter_components=borsapi_quarter_components(symbol,borsapi_key(),rec,str(rdate.date()))
+                        if quarter_components:
+                            rec={**rec,**quarter_components}
                     def ramount(key):
                         value=bd_field(rec,key)
                         return value*1e6 if value is not None else None
@@ -3747,6 +3818,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         r12_used=True
                         out['period']=str(rdate.date())
                         out['source']='Volati Q3 2026 · IFRS 5 omräknad kvarvarande verksamhet R12' if restated_scope else 'Börsdata Pro+ R12 · matchad valuta och period'
+                        if quarter_components: out['source']+=' + Börsdata Pro+ (avstämda fyra kvartal)'
                         if yahoo_fcff_used or (bridge.get('ebita') is not None and rebita==bridge['ebita'] and not filing and ramount('ebita') is None and ramount('amortization_Of_Intangibles') is None):
                             out['source']+=' + Yahoo Finance (avstämd R12)'
                         if filing:
