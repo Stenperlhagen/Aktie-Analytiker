@@ -601,6 +601,26 @@ class QualityTests(unittest.TestCase):
             self.assertIsNone(calc("SECU-B.ST",{**record,key:value},end))
         self.assertIsNone(calc("SECU-B.ST",record,"2026-06-30"))
 
+    def test_hms_reported_r12_ebita_debt_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":3956,"net_Sales":3937,
+                "operating_Income":964,"cash_Flow_From_Operating_Activities":1148,
+                "net_Debt":1907}
+        result=calc("HMS.ST",record,end)
+        self.assertEqual(result["value"],1074000000)
+        self.assertEqual(result["net_debt"],2031000000)
+        self.assertAlmostEqual(result["fcff"],((964-6)*(1-(271-104)/825)+273+92-222)*1e6)
+        self.assertIsNotNone(calc("HMS.ST",{**record,"revenues":3937},end))
+        for key,value in (("currency","EUR"),("revenues",3500),("net_Sales",3900),("operating_Income",985)):
+            self.assertIsNone(calc("HMS.ST",{**record,key:value},end))
+        for key,value in (("cash_Flow_From_Operating_Activities",900),("net_Debt",None),("net_Debt",1805)):
+            self.assertNotIn("fcff",calc("HMS.ST",{**record,key:value},end))
+        self.assertIsNone(calc("HMS.ST",record,"2026-06-30"))
+
     def test_trelleborg_reported_r12_ebita_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
