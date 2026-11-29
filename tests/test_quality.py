@@ -798,6 +798,25 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("BERG-B.ST",record,"2026-03-31"))
         self.assertIn("adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.",SOURCE)
 
+    def test_duni_r12_fcff_requires_ifrs_period_and_cash_anchor(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":7633,"net_Sales":7586,
+                "operating_Income":318,"cash_Flow_From_Operating_Activities":104}
+        end="2026-09-30"
+        result=calc("DUNI.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],(318*(1-71/209)+249-205-249)*1e6)
+        self.assertNotIn("value",result)
+        self.assertEqual(len(result["sources"]),2)
+        self.assertIsNotNone(calc("DUNI.ST",{**record,"revenues":7586},end))
+        for key,value in (("currency","EUR"),("net_Sales",7685),
+                          ("revenues",7685),("operating_Income",459),
+                          ("cash_Flow_From_Operating_Activities",437)):
+            self.assertIsNone(calc("DUNI.ST",{**record,key:value},end))
+        self.assertIsNone(calc("DUNI.ST",record,"2025-12-31"))
+
     def test_addnode_filing_r12_and_incomplete_ev_guard(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
