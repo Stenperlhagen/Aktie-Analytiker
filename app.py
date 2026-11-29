@@ -2136,6 +2136,7 @@ def abb_r12_ebita(symbol, record, period):
             return None
         result={'value':(790037+250812)*1000,
                 'sources':('https://www.vitecsoftware.com/media/iycnf05m/vitec-software-group-2026-q3-eng.pdf',),
+                'provider_ebita_variants':(1054857*1000,),
                 'ebita_note':('Vitec: EBIT plus förvärvsrelaterade avskrivningar, utan återläggning av '
                               'förvärvskostnader 14,009 MSEK i bolagets EBITA; ej Cash EBIT.')}
         debt=bd_field(record,'net_Debt')
@@ -2145,8 +2146,10 @@ def abb_r12_ebita(symbol, record, period):
         lease=117.339+64.284
         pension=9.901
         acquisition=643.8
-        debt_variants=tuple(base+l+p+a for l in (0,lease) for p in (0,pension)
-                            for a in (0,acquisition))
+        # Provider debt may exclude convertible debentures; reconcile only disclosed components.
+        convertibles=29.931+18.710
+        debt_variants=tuple(base-c+l+p+a for c in (0,convertibles) for l in (0,lease)
+                            for p in (0,pension) for a in (0,acquisition))
         if debt is not None and min(abs(debt-v) for v in debt_variants)<=0.6:
             result['net_debt']=(base+lease+pension+acquisition)*1e6
             result['debt_note']='Vitec: nettoskuld inklusive leasing, pensioner och förvärvsrelaterade åtaganden.'
@@ -3457,8 +3460,12 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         if rebita is None:
                             rebita=filing['value']
                         elif abs(rebita-filing['value'])>0.6e6:
-                            # Do not attach a conflicting filing to provider EBITA.
-                            filing=None
+                            # Normalize only a specifically documented alternate definition,
+                            # never silently replace an unexplained provider discrepancy.
+                            if any(abs(rebita-v)<=0.6e6 for v in filing.get('provider_ebita_variants',())):
+                                rebita=filing['value']
+                            else:
+                                filing=None
                     if filing and filing.get('net_debt') is not None:
                         # Use a filing-reconciled, complete debt definition only for this same R12 period.
                         rdebt=filing['net_debt']
