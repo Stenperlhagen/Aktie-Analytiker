@@ -597,7 +597,7 @@ if __name__=='__main__':
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
-        for symbol in ('VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST'):
+        for symbol in ('HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST'):
             key=borsapi_key()
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             annual,_=borsapi_reports(symbol,key)
@@ -658,6 +658,21 @@ if __name__=='__main__':
                               'matched components',sorted(bridge),flush=True)
                 except Exception as exc:
                     print(symbol,'Yahoo diagnostic failure',type(exc).__name__,flush=True)
+            if symbol=='HM-B.ST' and trailing:
+                # Public group report Q3 2026 p. 17 and FY2025 pp. 22-23.
+                # R12 = FY2025 + 9M2026 - 9M2025; no combined D&A as EBITA.
+                record=trailing[0]
+                period=str(record.get('report_End_Date') or record.get('reportEndDate'))[:10]
+                anchors={'net_Sales':228285+161624-169064,
+                         'operating_Income':18395+13462-12031,
+                         'cash_Flow_From_Operating_Activities':31120+26524-22714}
+                checks={field:('missing' if bd_field(record,field) is None else
+                               'match' if abs(bd_field(record,field)-expected)<=1.5 else 'mismatch')
+                        for field,expected in anchors.items()}
+                components=borsapi_quarter_components(symbol,key,record,period)
+                print(symbol,'official report anchor checks',checks,'expected period match',period=='2026-08-31',
+                      'primary matched components',sorted(components),'model missing',model.get('missing',[]),
+                      flush=True)
             if symbol=='OEM-B.ST' and trailing:
                 record=trailing[0]
                 period=str(record.get('report_End_Date') or record.get('reportEndDate'))[:10]
