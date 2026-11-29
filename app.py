@@ -1707,9 +1707,13 @@ def borsapi_annual_frames(symbol,api_key):
     return (currency,*[pd.DataFrame(f).dropna(how='all') for f in frames]),''
 
 def bd_field(record,key):
+    """Read one numeric provider field without order-dependent alias collisions."""
     norm=lambda s: re.sub(r'[^a-z0-9]','',str(s).lower())
-    fields={norm(k):v for k,v in record.items()}
-    return numeric(fields.get(norm(key)))
+    wanted=norm(key)
+    values=[numeric(v) if not isinstance(v,bool) else None
+            for k,v in record.items() if norm(k)==wanted]
+    if not values or any(v is None for v in values): return None
+    return values[0] if all(v==values[0] for v in values) else None
 
 def verified_r12_periods(symbol, records, as_of=None):
     """Reject future/invalid dates; correct only an independently reconciled provider date."""
