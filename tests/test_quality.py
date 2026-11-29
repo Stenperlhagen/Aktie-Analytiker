@@ -840,6 +840,29 @@ class QualityTests(unittest.TestCase):
             self.assertIsNone(calc("ANOD-B.ST",{**record,key:value},end))
         self.assertIsNone(calc("ANOD-B.ST",record,"2025-12-31"))
 
+    def test_knowit_r12_impairment_cashflow_and_minority_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":5594.7,"net_Sales":5594.5,
+                "operating_Income":-264.1,"net_Debt":519.2,
+                "cash_Flow_From_Operating_Activities":398.1}
+        end="2026-09-30"
+        result=calc("KNOW.ST",record,end)
+        self.assertEqual(result["value"],296.9e6)
+        self.assertEqual(result["net_debt"],557e6)
+        self.assertEqual(result["minority_book_value"],-5e6)
+        self.assertAlmostEqual(result["fcff"],(134.9*(1-0.206)+325.8+12.6-32.7)*1e6)
+        self.assertIsNone(market_ev("KNOW.ST",4000e6,1,557e6,296.9e6,-5e6))
+        self.assertIsNone(market_ev("KNOW.ST",4000e6,1,557e6,296.9e6))
+        self.assertNotIn("fcff",calc("KNOW.ST",{**record,"cash_Flow_From_Operating_Activities":321.5},end))
+        self.assertNotIn("net_debt",calc("KNOW.ST",{**record,"net_Debt":400},end))
+        for key,value in (("currency","EUR"),("revenues",5798),("net_Sales",5798),("operating_Income",134.9)):
+            self.assertIsNone(calc("KNOW.ST",{**record,key:value},end))
+        self.assertIsNone(calc("KNOW.ST",record,"2025-12-31"))
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
