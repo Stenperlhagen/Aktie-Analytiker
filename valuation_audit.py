@@ -570,7 +570,7 @@ if __name__=='__main__':
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
-        for symbol in ('VIT-B.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST'):
+        for symbol in ('VIT-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST'):
             key=borsapi_key()
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             annual,_=borsapi_reports(symbol,key)
@@ -637,12 +637,18 @@ if __name__=='__main__':
                 debt_variants=tuple(3005.680-c+l+p+a for c in (0,48.641) for l in (0,181.623)
                                     for p in (0,9.901) for a in (0,643.8))
                 anchors={'net_Sales':(3642.199,), 'revenues':(3642.199,3827.318,4098.219,4283.338),
-                         'operating_Income':(790.037,), 'cash_Flow_From_Operating_Activities':(1170.604,),
+                         'operating_Income':(790.037,), 'cash_Flow_From_Operating_Activities':tuple(
+                             1170.604+p-r for p in (0,126.754) for r in (0,6.948)),
                          'net_Debt':debt_variants, 'ebita':(1040.849,1054.857)}
                 checks={}
                 for field,expected in anchors.items():
                     actual=bd_field(record,field)
                     checks[field]='missing' if actual is None else ('match' if min(abs(actual-x) for x in expected)<=0.6 else 'mismatch')
+                ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+                subtotals={'before working capital':1163.408,'before interest tax and working capital':1457.804,
+                           'nine month OCF':1059.910}
+                subtotal_matches=[name for name,value in subtotals.items() if ocf is not None and abs(ocf-value)<=0.6]
+                print(symbol,'noncomparable cash subtotal matches',subtotal_matches,flush=True)
                 matched=abb_r12_ebita(symbol,record,period)
                 print(symbol,'public filing anchor checks',checks,'expected period match',period=='2026-09-30',
                       'filing EBITA matched',bool(matched),'filing debt matched',bool(matched and matched.get('net_debt') is not None),

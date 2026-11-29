@@ -620,6 +620,11 @@ class QualityTests(unittest.TestCase):
             self.assertAlmostEqual(alternate["fcff"],result["fcff"])
         self.assertAlmostEqual(result["net_debt"],3841004000,places=4)
         self.assertAlmostEqual(result["fcff"],(1170604+(126754-6948)*(1-151657/622531)-458678-19329)*1000)
+        for ocf in (1170.604+126.754,1170.604-6.948,1170.604+126.754-6.948):
+            alternate=calc("VIT-B.ST",{**record,"cash_Flow_From_Operating_Activities":ocf},end)
+            self.assertAlmostEqual(alternate["fcff"],result["fcff"])
+        for subtotal in (1163.408,1457.804,1059.910):
+            self.assertNotIn("fcff",calc("VIT-B.ST",{**record,"cash_Flow_From_Operating_Activities":subtotal},end))
         for sales in (3642.199,3827.318,4098.219,4283.338):
             self.assertEqual(calc("VIT-B.ST",{**record,"revenues":sales},end)["value"],1040849000)
         for key,value in (("currency","EUR"),("revenues",4200),("net_Sales",3700),("operating_Income",750)):

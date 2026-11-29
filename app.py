@@ -2153,12 +2153,18 @@ def abb_r12_ebita(symbol, record, period):
         if debt is not None and min(abs(debt-v) for v in debt_variants)<=0.6:
             result['net_debt']=(base+lease+pension+acquisition)*1e6
             result['debt_note']='Vitec: nettoskuld inklusive leasing, pensioner och förvärvsrelaterade åtaganden.'
-            if ocf is not None and abs(ocf-1170.604)<=0.6:
+            # Report page 21: IFRS OCF includes cash interest received and paid.
+            # Match only explicit reclassifications of those cash flows, never a
+            # different period or an unlabelled arbitrary amount. FCFF always
+            # starts from the official IFRS OCF, not the vendor variant.
+            ocf_variants=tuple(1170.604+paid-received for paid in (0,126.754)
+                               for received in (0,6.948))
+            if ocf is not None and min(abs(ocf-v) for v in ocf_variants)<=0.6:
                 # OCF includes cash interest and income tax; restore net interest after tax.
                 tax_rate=151657/622531
                 result.update(fcff=(1170604+(126754-6948)*(1-tax_rate)-458678-19329)*1000,
                               fcff_tax_rate=tax_rate,
-                              fcff_note=('Vitec R12: rapporterat operativt kassaflöde plus betald minus '
+                              fcff_note=('Vitec R12: officiellt IFRS-kassaflöde (avstämt mot leverantörens eventuella ränteklassificering) plus betald minus '
                                          'erhållen ränta efter effektiv skatt, minus bruttoinvesteringar '
                                          'inklusive aktiverad utveckling. Före leasingamortering och nya '
                                          'leasinginvesteringar; exklusive företagsförvärv. Historisk FCFF-'
