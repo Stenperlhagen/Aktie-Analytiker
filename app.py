@@ -2154,6 +2154,40 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='KNOW.ST':
+        # Knowit Q3 2026, pp. 14–16, 23, 28; consolidated SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5594.5,5594.7))>0.6) or
+            (net_sales is not None and abs(net_sales-5594.5)>0.6) or
+            ebit is None or abs(ebit-(-264.1))>0.6):
+            return None
+        result={'value':296.9e6,
+                'provider_ebita_variants':(343.1e6,),
+                'sources':('https://www.knowit.eu/globalassets/investor-relations/reports/english/2026/knowit-q3_26-eng.pdf',),
+                'ebita_note':'Knowit R12: rapporterad EBITA 296,9 Mkr, före immateriella avskrivningar 162,0 och nedskrivning 399,0; ej justerad EBITA 343,1 Mkr. Nedskrivningen återläggs enligt bolagets uttryckliga EBITA-definition.'}
+        debt=bd_field(record,'net_Debt')
+        # Note 6 separates future consideration from the interest-bearing
+        # debt and hedge balances. Negative book NCI is not negative market NCI.
+        if debt is not None and min(abs(debt-v) for v in (519.2,517.5,557.0,555.3))<=0.6:
+            result.update(net_debt=557.0e6,minority_book_value=-5.0e6,
+                          debt_note='Knowit: finansiell nettoskuld 519,2 plus framtida köpeskillingar 37,8 Mkr enligt not 6. Negativt bokfört minoritetsintresse -5,0 Mkr är inte negativt marknadsvärde; EV-brygga spärrad tills minoritet och övriga skuldåtaganden verifierats.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-(321.5+116.5-39.9))<=0.6:
+            # Remove separately disclosed noncash impairment before model tax.
+            # Gross capex and signed WC from cash flow, FY2025 + 9M26 - 9M25.
+            tax=0.206
+            da=163.8+162.0
+            wc=-48.8-92.3+153.7
+            capex=7.6+16.2-3.2+8.6+9.3-5.8
+            result.update(fcff=((-264.1+399.0)*(1-tax)+da+wc-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Knowit R12: historisk FCFF-indikation från IFRS EBIT exklusive separat immateriell nedskrivning, modellskatt 20,6 %, rapporterade av- och nedskrivningar av materiella tillgångar och immateriella avskrivningar, rörelsekapital och bruttoinvesteringar. Före förvärv och leasingamortering; återkommande investeringar, jämförelsestörande poster och skattesats behöver normaliseras.')
+        return result
     if symbol=='ANOD-B.ST':
         # Addnode Q3 2026 pp. 11, 14, 16–17, 25; consolidated R12, SEK m.
         if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
@@ -3400,7 +3434,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST'): return None  # Acquisition/put obligations and NCI overlap not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'): return None  # Acquisition/put obligations and NCI overlap not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -3843,6 +3877,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Beijer Alma: totala förvärvsåtaganden och överlapp med minoritetsintresse ej avstämda; riktkurs spärrad.')
             if symbol=='ANOD-B.ST':
                 audit.append('Addnode: pensionsåtaganden ej separat kvantifierade i delårsrapporten; riktkurs spärrad tills komplett EV-brygga verifierats.')
+            if symbol=='KNOW.ST':
+                audit.append('Knowit: negativt bokfört minoritetsintresse är inte negativt marknadsvärde; verifiera minoritet, övriga skuldåtaganden och normaliserat kassaflöde före värdering.')
             if symbol=='OEM-B.ST' and r12_used:
                 audit.append('OEM: minoritetsintresse värderas till rapporterat bokfört värde som modellantagande; verifiera verkligt värde, förvärvsoptioner, investeringar och pro forma konsolidering före signal.')
             out['audit']=audit
@@ -3861,7 +3897,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             adjusted_debt=debt+preferred_market/fx if debt is not None and preferred_market is not None and fx and fx>0 else None
             if symbol=='ROKO-B.ST' and (not r12_used or not out.get('debt_note')):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
-            if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST'):
+            if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'):
                 adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.
             if symbol=='OEM-B.ST':
                 minority=out.get('minority_book_value')
@@ -4845,7 +4881,7 @@ if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_o
         st.markdown(' · '.join(f'[Källrapport {i}]({url})' for i,url in enumerate(r12_evidence['sources'],1)))
 # OEM's consolidated earnings include minority-owned subsidiaries; never
 # display a fallback EV that silently omits the matched minority claim.
-if ticker in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST'):
+if ticker in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'):
     ev_ebita=None  # Unreconciled acquisition and put-option obligations.
 if ticker=='OEM-B.ST':
     if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_overview_period:
