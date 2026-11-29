@@ -745,6 +745,34 @@ class QualityTests(unittest.TestCase):
             self.assertNotIn("fcff",calc("LIME.ST",{**record,key:value},end))
         self.assertIsNone(calc("LIME.ST",record,"2025-12-31"))
 
+    def test_bergman_filing_r12_and_incomplete_ev_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":5133,"net_Sales":5071,
+                "operating_Income":460,"cash_Flow_From_Operating_Activities":519,
+                "net_Debt":1610}
+        result=calc("BERG-B.ST",record,end)
+        self.assertEqual(result["value"],592e6)
+        self.assertEqual(result["provider_ebita_variants"],(561e6,))
+        self.assertEqual(result["net_debt"],2412e6)
+        self.assertEqual(result["minority_book_value"],109e6)
+        self.assertAlmostEqual(result["fcff"],(429*.78+343-6-71)*1e6)
+        self.assertIsNone(market_ev("BERG-B.ST",7000e6,1,2412e6,592e6,109e6))
+        for debt in (1610,1968,2054,2412):
+            self.assertEqual(calc("BERG-B.ST",{**record,"net_Debt":debt},end)["net_debt"],2412e6)
+        for key,value in (("currency","EUR"),("revenues",4972),
+                          ("net_Sales",4972),("operating_Income",429)):
+            self.assertIsNone(calc("BERG-B.ST",{**record,key:value},end))
+        for key,value in (("net_Debt",1700),("net_Debt",None),
+                          ("cash_Flow_From_Operating_Activities",525)):
+            self.assertNotIn("fcff",calc("BERG-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("BERG-B.ST",record,"2026-03-31"))
+        self.assertIn("adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
