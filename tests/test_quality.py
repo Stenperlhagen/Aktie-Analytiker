@@ -638,6 +638,13 @@ class QualityTests(unittest.TestCase):
         for ocf in (1170.604+126.754,1170.604-6.948,1170.604+126.754-6.948):
             alternate=calc("VIT-B.ST",{**record,"cash_Flow_From_Operating_Activities":ocf},end)
             self.assertAlmostEqual(alternate["fcff"],result["fcff"])
+        tax_exclusive={**record,"cash_Flow_From_Operating_Activities":1170.604+174.590,
+                       "change_In_Working_Capital":7.196,"capital_Expenditure":-478.007}
+        self.assertAlmostEqual(calc("VIT-B.ST",tax_exclusive,end)["fcff"],result["fcff"])
+        for key,value in (("change_In_Working_Capital",None),("change_In_Working_Capital",-7.196),
+                          ("capital_Expenditure",None),("capital_Expenditure",-19.329),
+                          ("cash_Flow_From_Operating_Activities",1170.604+174.590+1)):
+            self.assertNotIn("fcff",calc("VIT-B.ST",{**tax_exclusive,key:value},end))
         for subtotal in (1163.408,1163.4,1163.5,1163.0,1164.0,1457.804,1059.910):
             self.assertNotIn("fcff",calc("VIT-B.ST",{**record,"cash_Flow_From_Operating_Activities":subtotal},end))
         for sales in (3642.199,3827.318,4098.219,4283.338):
