@@ -17,6 +17,21 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_market_ev_ebita_includes_matched_minority_and_converts_equity(self):
+        ns={"math":math,"pd":pd}
+        load_function("numeric",ns)
+        calc=load_function("verified_market_ev_ebita",ns)
+        self.assertAlmostEqual(calc("OEM-B.ST",10000e6,1,-135e6,940e6,143e6),10008/940)
+        self.assertIsNone(calc("OEM-B.ST",10000e6,1,-135e6,940e6))
+        self.assertIsNone(calc("OEM-B.ST",10000e6,1,-135e6,940e6,-143e6))
+        self.assertAlmostEqual(calc("OTHER.ST",10000e6,10,100e6,200e6),5.5)
+        for bad in (None,0,-1,float("nan"),float("inf")):
+            self.assertIsNone(calc("OTHER.ST",10000e6,bad,100e6,200e6))
+        self.assertIsNone(calc("OTHER.ST",None,10,100e6,200e6))
+        self.assertIsNone(calc("OTHER.ST",10000e6,10,None,200e6))
+        self.assertIsNone(calc("OTHER.ST",10000e6,10,100e6,0))
+
+
     def test_sinch_ebita_excludes_adjustments_and_requires_matching_report(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)

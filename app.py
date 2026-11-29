@@ -321,9 +321,12 @@ def avanza_market_snapshot(symbol):
         if price is None: price=numeric(quote.get('lastPrice'))
         timestamp=numeric(quote.get('updated'))
         # Require explicit recent millisecond quote timestamp; identity alone is not a live price.
-        if price is None or price<=0 or timestamp is None or not 0<=time.time()-timestamp/1000<=7*86400:
-            price=None
-        return {'price':price,'market_cap':None,'currency':currency,'id':iid,'isin':isin,'market':market,'quote_timestamp':timestamp if price is not None else None,'verified':True,'url':root+'/aktier/om-aktien.html/'+iid},''
+        quote_status=('missing_price' if price is None or price<=0 else
+                      'missing_timestamp' if timestamp is None else
+                      'future_timestamp' if time.time()-timestamp/1000<0 else
+                      'stale_timestamp' if time.time()-timestamp/1000>7*86400 else 'fresh')
+        if quote_status!='fresh': price=None
+        return {'price':price,'market_cap':None,'currency':currency,'id':iid,'isin':isin,'market':market,'quote_status':quote_status,'quote_timestamp':timestamp if price is not None else None,'verified':True,'url':root+'/aktier/om-aktien.html/'+iid},''
     except Exception as exc:
         return {},'Avanza: '+type(exc).__name__
 
@@ -3260,6 +3263,15 @@ ADDITIONAL_GROUP_FALLBACK={
     'MMGR-B.ST':'Industri','OEM-B.ST':'Industri','SDIP-B.ST':'Industri'
 }
 KNOWN_GROUP_BY_TICKER.update(ADDITIONAL_GROUP_FALLBACK)
+def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minority=None):
+    """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
+    cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
+    nci=numeric(minority)
+    if symbol=='OEM-B.ST' and nci is None: return None
+    if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
+    if nci is not None and nci<0: return None
+    return (cap/rate+net+(nci if nci is not None else 0))/earnings
+
 def comparable_ev_ebita(ebita_amount,net_debt_amount,share_count,multiple,fx):
     values=[numeric(v) for v in (ebita_amount,net_debt_amount,share_count,multiple,fx)]
     if any(v is None for v in values): return None
@@ -3531,7 +3543,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     # Preserve matched evidence even if a separate annual model has more complete inputs.
                     if rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
                         out['r12_ebita_evidence']={'value':rebita,'period':str(rdate.date()),'currency':rccy,
-                                                   'net_debt':rdebt,'source':'Bolagsrapport (omräknad kvarvarande verksamhet)' if restated_scope else 'Bolagsrapport (avstämd)' if filing else 'Yahoo Finance (avstämd R12)' if bridge.get('ebita') is not None else 'Börsdata Pro+',
+                                                   'net_debt':rdebt,'minority_book_value':filing.get('minority_book_value') if filing else None,'source':'Bolagsrapport (omräknad kvarvarande verksamhet)' if restated_scope else 'Bolagsrapport (avstämd)' if filing else 'Yahoo Finance (avstämd R12)' if bridge.get('ebita') is not None else 'Börsdata Pro+',
                                                    'sources':filing['sources'] if filing else ()}
                     # Keep all operating inputs on the same trailing report date.
                     rda=ramount('depreciation_And_Amortization')
@@ -4671,7 +4683,7 @@ model_currency=valuation_result.get('report_currency')
 if model_ebita is not None and model_currency==report_ccy and valuation_debt is not None:
     ebita=model_ebita
     model_rate=fx_rate(quote_ccy,model_currency)
-    ev_ebita=(market_cap*model_rate+valuation_debt)/ebita if market_cap is not None and model_rate and ebita>0 else None
+    ev_ebita=verified_market_ev_ebita(ticker,market_cap,valuation_fx,valuation_debt,ebita,valuation_inputs.get('Minoritetsintresse (bokfört värde)'))
     ev_ebita_source='Värderingsmodell '+str(valuation_result.get('period') or '')
     st.caption('EBITA: '+ev_ebita_source)
     if valuation_result.get('ebita_sources'):
@@ -4684,11 +4696,21 @@ if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_o
     ebita=r12_evidence['value']
     matched_debt=r12_evidence.get('net_debt')
     rate=fx_rate(quote_ccy,report_ccy) if quote_ccy else None
-    ev_ebita=(market_cap*rate+matched_debt)/ebita if market_cap is not None and rate and matched_debt is not None and ebita>0 else None
+    ev_ebita=verified_market_ev_ebita(ticker,market_cap,1/rate if rate and rate>0 else None,matched_debt,ebita,r12_evidence.get('minority_book_value'))
     ev_ebita_source='Börsdata R12 '+bd_overview_period
     st.caption('EBITA R12 '+bd_overview_period+' · '+r12_evidence['source']+' · separat från eventuell årsbaserad värdering.')
     if r12_evidence.get('sources'):
         st.markdown(' · '.join(f'[Källrapport {i}]({url})' for i,url in enumerate(r12_evidence['sources'],1)))
+# OEM's consolidated earnings include minority-owned subsidiaries; never
+# display a fallback EV that silently omits the matched minority claim.
+if ticker=='OEM-B.ST':
+    if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_overview_period:
+        minority=r12_evidence.get('minority_book_value')
+    else:
+        minority=valuation_inputs.get('Minoritetsintresse (bokfört värde)')
+        if model_ebita is None or model_currency!=report_ccy: ev_ebita=None
+    if minority is None: ev_ebita=None
+    elif ev_ebita is not None: st.caption('EV/EBITA: minoritetsintresse ingår till rapporterat bokfört värde (modellantagande).')
 st.caption('Börsvärde: '+str(info.get('_cap_source') or 'Ej verifierat')+' · Kapitalisering enligt kontrollerat underlag.')
 av_snapshot=info.get('_avanza_snapshot',{})
 if av_snapshot:
