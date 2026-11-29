@@ -798,6 +798,29 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("BERG-B.ST",record,"2026-03-31"))
         self.assertIn("adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.",SOURCE)
 
+    def test_addnode_filing_r12_and_incomplete_ev_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":6198,"net_Sales":5983,
+                "operating_Income":617,"net_Debt":2642,
+                "cash_Flow_From_Operating_Activities":758}
+        result=calc("ANOD-B.ST",record,end)
+        self.assertEqual(result["value"],970e6)
+        self.assertEqual(result["net_debt"],3211e6)
+        self.assertEqual(result["minority_book_value"],0.0)
+        self.assertAlmostEqual(result["fcff"],(617*(1-126/505)+473-89-234)*1e6)
+        self.assertIsNone(market_ev("ANOD-B.ST",10000e6,1,3211e6,970e6,0.0))
+        self.assertEqual(calc("ANOD-B.ST",{**record,"revenues":5983},end)["value"],970e6)
+        self.assertNotIn("net_debt",calc("ANOD-B.ST",{**record,"net_Debt":2000},end))
+        self.assertNotIn("fcff",calc("ANOD-B.ST",{**record,"cash_Flow_From_Operating_Activities":430},end))
+        for key,value in (("currency","EUR"),("revenues",5793),("net_Sales",5793),("operating_Income",607)):
+            self.assertIsNone(calc("ANOD-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("ANOD-B.ST",record,"2025-12-31"))
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
