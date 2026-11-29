@@ -2123,6 +2123,35 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='BEIA-B.ST':
+        # Beijer Alma Q3 2026 pp. 1, 9–11, 20. Consolidated R12, SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-8131)>1.5) or
+            (net_sales is not None and abs(net_sales-8131)>1.5) or
+            ebit is None or abs(ebit-1249)>1.5):
+            return None
+        result={'value':(1249+92)*1e6,
+                'provider_ebita_variants':(1304e6,),
+                'sources':('https://beijeralma.se/wp-content/uploads/2026/10/beijeralma_q3_2026_report_eng.pdf',),
+                'ebita_note':'Beijer Alma R12: EBIT 1 249 plus immateriella avskrivningar 92 Mkr; justerad EBITA 1 304 Mkr visas inte som ojusterad EBITA.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if debt is not None and min(abs(debt-v) for v in (2302,2641))<=1.5:
+            result.update(net_debt=2641e6,minority_book_value=135e6,
+                          debt_note='Beijer Alma: finansiell nettoskuld inklusive leasing, 2 641 Mkr. Tilläggsköpeskillingar 88 Mkr och skulder för förvärv av minoritetsandelar måste stämmas av utan dubbelräkning; ej komplett EV-brygga.')
+        if ocf is not None and abs(ocf-1174)<=1.5:
+            # EBIT less comparability items and share of associates' profits;
+            # effective R12 tax, disclosed D&A, gross capex and WC movements.
+            # Historical indicator, not normalized lease/acquisition reinvestment.
+            tax=272/1113
+            result.update(fcff=((1249-37-8)*(1-tax)+398-285-1)*1e6,fcff_tax_rate=tax,
+                          fcff_note='Beijer Alma R12: indikativt FCFF från EBIT exklusive jämförelsestörande poster och resultatandelar, effektiv skatt, avskrivningar, bruttoinvesteringar och rörelsekapital. Försäkringsersättning, förvärv och nya leasinginvesteringar behöver normaliseras före prognos.')
+        return result
     if symbol=='BERG-B.ST':
         # Bergman & Beving H1 2026/27, pp. 4, 6–7, 10–12, 21–22.
         # Consolidated rolling 12 months ending 30 September; SEK millions.
@@ -3311,7 +3340,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol=='BERG-B.ST': return None  # Acquisition/put obligations and NCI overlap not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST'): return None  # Acquisition/put obligations and NCI overlap not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -3750,6 +3779,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Addtech: historiskt FCFF före förvärv; verifiera leasing, minoritetsintressen och framtida förvärvsfinansiering innan signal används')
             if symbol=='BERG-B.ST':
                 audit.append('Bergman & Beving: komplett förvärvs- och optionsskuld samt överlapp med minoritetsintresse ej verifierade; riktkurs spärrad.')
+            if symbol=='BEIA-B.ST':
+                audit.append('Beijer Alma: totala förvärvsåtaganden och överlapp med minoritetsintresse ej avstämda; riktkurs spärrad.')
             if symbol=='OEM-B.ST' and r12_used:
                 audit.append('OEM: minoritetsintresse värderas till rapporterat bokfört värde som modellantagande; verifiera verkligt värde, förvärvsoptioner, investeringar och pro forma konsolidering före signal.')
             out['audit']=audit
@@ -3768,7 +3799,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             adjusted_debt=debt+preferred_market/fx if debt is not None and preferred_market is not None and fx and fx>0 else None
             if symbol=='ROKO-B.ST' and (not r12_used or not out.get('debt_note')):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
-            if symbol=='BERG-B.ST':
+            if symbol in ('BERG-B.ST','BEIA-B.ST'):
                 adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.
             if symbol=='OEM-B.ST':
                 minority=out.get('minority_book_value')
@@ -4752,7 +4783,7 @@ if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_o
         st.markdown(' · '.join(f'[Källrapport {i}]({url})' for i,url in enumerate(r12_evidence['sources'],1)))
 # OEM's consolidated earnings include minority-owned subsidiaries; never
 # display a fallback EV that silently omits the matched minority claim.
-if ticker=='BERG-B.ST':
+if ticker in ('BERG-B.ST','BEIA-B.ST'):
     ev_ebita=None  # Unreconciled acquisition and put-option obligations.
 if ticker=='OEM-B.ST':
     if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_overview_period:
