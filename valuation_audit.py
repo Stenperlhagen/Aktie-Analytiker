@@ -570,7 +570,7 @@ if __name__=='__main__':
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
-        for symbol in ('VIT-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST'):
+        for symbol in ('VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST'):
             key=borsapi_key()
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             annual,_=borsapi_reports(symbol,key)
@@ -631,6 +631,23 @@ if __name__=='__main__':
                               'matched components',sorted(bridge),flush=True)
                 except Exception as exc:
                     print(symbol,'Yahoo diagnostic failure',type(exc).__name__,flush=True)
+            if symbol=='OEM-B.ST' and trailing:
+                record=trailing[0]
+                period=str(record.get('report_End_Date') or record.get('reportEndDate'))[:10]
+                debt_variants=tuple(gross-359-lease+acq for gross in (180,181)
+                                    for lease in (0,131) for acq in (0,44))
+                anchors={'net_Sales':(5941,), 'revenues':(5941,5946),
+                         'operating_Income':(879,), 'cash_Flow_From_Operating_Activities':(646,),
+                         'net_Debt':debt_variants,'ebita':(940,941)}
+                checks={}
+                for field,expected in anchors.items():
+                    actual=bd_field(record,field)
+                    checks[field]='missing' if actual is None else ('match' if min(abs(actual-x) for x in expected)<=1.5 else 'mismatch')
+                filing=abb_r12_ebita(symbol,record,period)
+                print(symbol,'public filing anchor checks',checks,'expected period match',period=='2026-09-30',
+                      'filing EBITA matched',bool(filing),'filing debt matched',bool(filing and filing.get('net_debt') is not None),
+                      'filing NCI matched',bool(filing and filing.get('minority_book_value') is not None),
+                      'filing FCFF matched',bool(filing and filing.get('fcff') is not None),flush=True)
             if symbol=='VIT-B.ST' and trailing:
                 record=trailing[0]
                 period=str(record.get('report_End_Date') or record.get('reportEndDate'))[:10]
