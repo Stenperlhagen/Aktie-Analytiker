@@ -17,6 +17,28 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_annual_primary_rejects_future_and_ambiguous_snapshots(self):
+        ns={"pd":pd,"re":re,"math":math}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        annual=load_function("borsapi_annual_frames",ns)
+        valid={"period":5,"currency":"SEK","report_End_Date":"2025-12-31",
+               "revenues":100,"operating_Income":10,"total_Equity":40,
+               "cash_Flow_From_Operating_Activities":12}
+        prior=dict(valid,report_End_Date="2024-12-31",revenues=80)
+        future=dict(valid,report_End_Date="2099-12-31",currency="USD",revenues=900)
+        ns["borsapi_reports"]=lambda *_: ({"periods":[future,valid,prior,dict(valid)]},"")
+        result,error=annual("TEST.ST","test")
+        self.assertEqual(error,"")
+        self.assertEqual(result[0],"SEK")
+        self.assertEqual(list(result[1].columns),[pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31")])
+        self.assertEqual(result[1].at["Total Revenue",pd.Timestamp("2025-12-31")],100e6)
+        for rows in ([valid,dict(valid,revenues=999),prior],[dict(valid,currency="USD"),valid,prior]):
+            ns["borsapi_reports"]=lambda *_, rows=rows: ({"periods":rows},"")
+            self.assertIsNone(annual("TEST.ST","test")[0])
+        ns["borsapi_reports"]=lambda *_: ({"periods":[future]},"")
+        self.assertIsNone(annual("TEST.ST","test")[0])
+
     def test_overview_operating_basis_preserves_partial_r12_after_pe_reserve(self):
         basis=load_function("overview_operating_basis",{})
         operating={"EBITA":123e6,"FCFF":45e6,"Nettoskuld":50e6,"Valutakurs":1.0}
