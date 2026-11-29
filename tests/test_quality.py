@@ -613,6 +613,11 @@ class QualityTests(unittest.TestCase):
         result=calc("VIT-B.ST",record,end)
         self.assertEqual(result["value"],1040849000)
         self.assertNotEqual(result["value"],1054857000)
+        self.assertEqual(result["provider_ebita_variants"],(1054857000,))
+        for net_debt in (3005.680-48.641,3005.680-48.641+181.623):
+            alternate=calc("VIT-B.ST",{**record,"net_Debt":net_debt},end)
+            self.assertAlmostEqual(alternate["net_debt"],result["net_debt"])
+            self.assertAlmostEqual(alternate["fcff"],result["fcff"])
         self.assertAlmostEqual(result["net_debt"],3841004000,places=4)
         self.assertAlmostEqual(result["fcff"],(1170604+(126754-6948)*(1-151657/622531)-458678-19329)*1000)
         for sales in (3642.199,3827.318,4098.219,4283.338):
