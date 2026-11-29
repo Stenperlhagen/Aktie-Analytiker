@@ -2120,6 +2120,48 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='VIT-B.ST':
+        # Vitec Q3 2026 pp. 14, 17, 19, 21, 26. Consolidated SEK thousands.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        # Revenue variants explicitly include other operating revenue and/or own work.
+        variants=(3642.199,3827.318,3642.199+456.020,3827.318+456.020)
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in variants)>0.6) or
+            (net_sales is not None and abs(net_sales-3642.199)>0.6) or
+            ebit is None or abs(ebit-790.037)>0.6):
+            return None
+        result={'value':(790037+250812)*1000,
+                'sources':('https://www.vitecsoftware.com/media/iycnf05m/vitec-software-group-2026-q3-eng.pdf',),
+                'ebita_note':('Vitec: EBIT plus förvärvsrelaterade avskrivningar, utan återläggning av '
+                              'förvärvskostnader 14,009 MSEK i bolagets EBITA; ej Cash EBIT.')}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Net interest-bearing debt, lease liabilities, pension and acquisition commitments.
+        base=3005.680
+        lease=117.339+64.284
+        pension=9.901
+        acquisition=643.8
+        debt_variants=tuple(base+l+p+a for l in (0,lease) for p in (0,pension)
+                            for a in (0,acquisition))
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=0.6:
+            result['net_debt']=(base+lease+pension+acquisition)*1e6
+            result['debt_note']='Vitec: nettoskuld inklusive leasing, pensioner och förvärvsrelaterade åtaganden.'
+            if ocf is not None and abs(ocf-1170.604)<=0.6:
+                # OCF includes cash interest and income tax; restore net interest after tax.
+                tax_rate=151657/622531
+                result.update(fcff=(1170604+(126754-6948)*(1-tax_rate)-458678-19329)*1000,
+                              fcff_tax_rate=tax_rate,
+                              fcff_note=('Vitec R12: rapporterat operativt kassaflöde plus betald minus '
+                                         'erhållen ränta efter effektiv skatt, minus bruttoinvesteringar '
+                                         'inklusive aktiverad utveckling. Före leasingamortering och nya '
+                                         'leasinginvesteringar; exklusive företagsförvärv. Historisk FCFF-'
+                                         'indikator, ej rapporterat FCFF; prognosen behöver normalisera '
+                                         'kassaskatt, förvärv, leasing och engångsposter.'))
+        return result
     if symbol=='HMS.ST':
         # HMS Networks Q3 2026, pp. 8, 13, 15, 16, 20; consolidated LTM SEK m.
         if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
