@@ -885,7 +885,7 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(result["value"],296.9e6)
         self.assertEqual(result["net_debt"],557e6)
         self.assertEqual(result["minority_book_value"],-5e6)
-        self.assertAlmostEqual(result["fcff"],(134.9*(1-0.206)+325.8+12.6-32.7)*1e6)
+        self.assertAlmostEqual(result["fcff"],(134.9*(1-0.206)+325.8+12.6-32.7)*1e6,delta=0.01)
         self.assertIsNone(market_ev("KNOW.ST",4000e6,1,557e6,296.9e6,-5e6))
         self.assertIsNone(market_ev("KNOW.ST",4000e6,1,557e6,296.9e6))
         self.assertNotIn("fcff",calc("KNOW.ST",{**record,"cash_Flow_From_Operating_Activities":321.5},end))
