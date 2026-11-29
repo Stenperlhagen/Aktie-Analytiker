@@ -745,6 +745,31 @@ class QualityTests(unittest.TestCase):
             self.assertNotIn("fcff",calc("LIME.ST",{**record,key:value},end))
         self.assertIsNone(calc("LIME.ST",record,"2025-12-31"))
 
+    def test_beijer_alma_r12_filing_and_incomplete_ev_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":8131,"net_Sales":8131,
+                "operating_Income":1249,"net_Debt":2302,
+                "cash_Flow_From_Operating_Activities":1174}
+        end="2026-09-30"
+        result=calc("BEIA-B.ST",record,end)
+        self.assertEqual(result["value"],1341e6)
+        self.assertEqual(result["provider_ebita_variants"],(1304e6,))
+        self.assertEqual(result["net_debt"],2641e6)
+        self.assertEqual(result["minority_book_value"],135e6)
+        self.assertAlmostEqual(result["fcff"],(1204*(1-272/1113)+398-285-1)*1e6)
+        self.assertIsNone(market_ev("BEIA-B.ST",10000e6,1,2641e6,1341e6,135e6))
+        self.assertEqual(calc("BEIA-B.ST",{**record,"net_Debt":2641},end)["net_debt"],2641e6)
+        self.assertNotIn("net_debt",calc("BEIA-B.ST",{**record,"net_Debt":2390},end))
+        self.assertNotIn("fcff",calc("BEIA-B.ST",{**record,"cash_Flow_From_Operating_Activities":1058},end))
+        for key,value in (("currency","USD"),("revenues",6250),("net_Sales",6250),
+                          ("operating_Income",1212)):
+            self.assertIsNone(calc("BEIA-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("BEIA-B.ST",record,"2025-12-31"))
+
     def test_bergman_filing_r12_and_incomplete_ev_guard(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
