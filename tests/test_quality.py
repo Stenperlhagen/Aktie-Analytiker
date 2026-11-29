@@ -601,6 +601,28 @@ class QualityTests(unittest.TestCase):
             self.assertIsNone(calc("SECU-B.ST",{**record,key:value},end))
         self.assertIsNone(calc("SECU-B.ST",record,"2026-06-30"))
 
+    def test_lime_r12_reported_ebita_and_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":800.028,"net_Sales":792.817,
+                "operating_Income":167.320,"cash_Flow_From_Operating_Activities":197.767,
+                "net_Debt":104.614}
+        result=calc("LIME.ST",record,end)
+        self.assertEqual(result["value"],202086000)
+        self.assertEqual(result["net_debt"],134969000)
+        self.assertAlmostEqual(result["fcff"],(167320*(1-31080/153881)+85563-7420-60177)*1000)
+        self.assertIsNotNone(calc("LIME.ST",{**record,"revenues":855.537},end))
+        for key,value in (("currency","EUR"),("net_Sales",739.8),
+                          ("revenues",850),("operating_Income",146)):
+            self.assertIsNone(calc("LIME.ST",{**record,key:value},end))
+        for key,value in (("cash_Flow_From_Operating_Activities",187),("net_Debt",None),
+                          ("net_Debt",159.9)):
+            self.assertNotIn("fcff",calc("LIME.ST",{**record,key:value},end))
+        self.assertIsNone(calc("LIME.ST",record,"2025-12-31"))
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)

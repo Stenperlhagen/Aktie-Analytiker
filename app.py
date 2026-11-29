@@ -2120,6 +2120,51 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='LIME.ST':
+        # Lime Q3 2026 pp. 11, 16, 22, 24 and FY25 pp. 12, 16.
+        # Original consolidated TSEK, Q4 2025 + 9M 2026 (not adjusted EBITA).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        expected_sales=(599338+193479)/1000
+        other=(473+6738)/1000
+        own_work=(41237+14272)/1000
+        expected_ebit=(127451+39869)/1000
+        # Accept only explicitly reconcilable operating revenue definitions.
+        revenue_variants=(expected_sales,expected_sales+other,
+                          expected_sales+own_work,expected_sales+other+own_work)
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in revenue_variants)>0.6) or
+            (net_sales is not None and abs(net_sales-expected_sales)>0.6) or
+            ebit is None or abs(ebit-expected_ebit)>0.6):
+            return None
+        result={'value':(51043+52135+49913+48995)*1000,
+                'sources':('https://investors-media.lime-technologies.com/wp-content/uploads/2026/10/Lime-Q3-2026-EN.pdf',
+                           'https://investors-media.lime-technologies.com/wp-content/uploads/2026/02/Lime_Q4_2025_EN.pdf'),
+                'ebita_note':'Lime: fyra rapporterade kvartals EBITA före avskrivningar på förvärvade immateriella tillgångar, ej justerad EBITA.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Reported debt includes acquisition liabilities, leases and financial assets.
+        # Also recognize precisely reconstructed cash-only / exclusion variants.
+        debt_variants=(134.969,137.276,102.307,104.614)
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=0.6:
+            result['net_debt']=134969*1000
+            result['debt_note']='Lime: rapporterad nettoskuld inklusive leasing och förvärvsrelaterad skuld, minus finansiella tillgångar.'
+            if ocf is not None and abs(ocf-(140480+57287)/1000)<=0.6:
+                tax_rate=(25624+5456)/(116393+37488)
+                noncash=65590+19973
+                wc=-12662+5242
+                capex=44758+857+14506+56
+                result.update(fcff=(expected_ebit*1000*(1-tax_rate)+noncash+wc-capex)*1000,
+                              fcff_tax_rate=tax_rate,
+                              fcff_note=('Lime R12: EBIT efter effektiv skatt, rapporterade ej kassaflödespåverkande '
+                                         'justeringar och rörelsekapital, minus investeringar i materiella och '
+                                         'immateriella tillgångar inklusive aktiverad utveckling. '
+                                         'Historisk FCFF före leasingamortering; framtida leasinginvesteringar '
+                                         'och engångsposter måste normaliseras före prognos.'))
+        return result
     if symbol=='SINCH.ST':
         # Sinch Q3 2026 pp. 11, 19: consolidated R12, SEK m.
         # Operational EBITA (2,987) includes 207 of EBITDA adjustments.
