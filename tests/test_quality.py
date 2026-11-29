@@ -17,6 +17,19 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_provider_normalized_field_aliases_are_order_independent(self):
+        ns={"re":re,"math":math}
+        load_function("numeric",ns)
+        read=load_function("bd_field",ns)
+        self.assertEqual(read({"operating_Income":10},"operatingIncome"),10)
+        self.assertEqual(read({"operating_Income":10,"operatingIncome":"10"},"operatingIncome"),10)
+        self.assertEqual(read({"operating_Income":0},"operatingIncome"),0)
+        for value in (11,None,"invalid",True,float("nan")):
+            self.assertIsNone(read({"operating_Income":10,"operatingIncome":value},"operatingIncome"))
+            self.assertIsNone(read({"operatingIncome":value,"operating_Income":10},"operatingIncome"))
+        self.assertIsNone(read({"ebita":True},"ebita"))
+        self.assertIsNone(read({"operating_Income":10},"ebita"))
+
     def test_r12_primary_rejects_conflicting_latest_snapshots(self):
         ns={"pd":pd,"re":re,"math":math}
         load_function("numeric",ns)
