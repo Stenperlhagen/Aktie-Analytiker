@@ -896,6 +896,25 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("BERG-B.ST",record,"2026-03-31"))
         self.assertIn("adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.",SOURCE)
 
+    def test_hm_fiscal_r12_official_cash_flow_and_lease_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":220845,"net_Sales":220845,
+                "operating_Income":19826,"cash_Flow_From_Operating_Activities":34930}
+        end="2026-08-31"
+        result=calc("HM-B.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],(19826*(1-4416/17513)+19928-246-8934)*1e6,delta=0.01)
+        self.assertNotIn("value",result)
+        self.assertEqual(len(result["sources"]),2)
+        for key,value in (("currency","EUR"),("net_Sales",228285),
+                          ("revenues",228285),("operating_Income",18395),
+                          ("cash_Flow_From_Operating_Activities",31120)):
+            self.assertIsNone(calc("HM-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("HM-B.ST",record,"2026-09-30"))
+        self.assertIn("adjusted_debt=None  # Historical FCFF excludes new right-of-use investment.",SOURCE)
+
     def test_duni_r12_fcff_requires_ifrs_period_and_cash_anchor(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
