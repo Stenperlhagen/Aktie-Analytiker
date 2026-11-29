@@ -2120,6 +2120,43 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='OEM-B.ST':
+        # OEM International Q3 2026, pp. 8–10, 14–16, 18–20, 25–26.
+        # Consolidated R12 SEK m. Explicit APM reconciliation gives 940;
+        # the segment and ROCE tables give 941 because of reporting rounding.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5941,5946))>1.5) or
+            (net_sales is not None and abs(net_sales-5941)>1.5) or
+            ebit is None or abs(ebit-879)>1.5):
+            return None
+        result={'value':940e6,
+                'sources':('https://attachment.news.eu.nasdaq.com/aaa6150fa2ab4982cd92130ef3d1e4616',),
+                'provider_ebita_variants':(941e6,),
+                'ebita_note':'OEM: EBIT 879 plus förvärvsrelaterade av- och nedskrivningar 61 Mkr enligt APM-avstämningen; segmenttabellen visar 941 Mkr efter avrundning.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Reported interest-bearing debt 180 (balance-sheet rounded components 181),
+        # including 131 of leases; 359 cash and 44 unpaid acquisition consideration.
+        # NCI is a separate book-value proxy, not interest-bearing net debt.
+        debt_variants=tuple(gross-359-lease+acq for gross in (180,181)
+                            for lease in (0,131) for acq in (0,44))
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=1.5:
+            result.update(net_debt=(180-359+44)*1e6,minority_book_value=143e6,
+                          debt_note='OEM: räntebärande nettokassa inklusive leasing och obetalda köpeskillingar; minoritetsintresse 143 Mkr hanteras separat till bokfört värde som modellantagande.')
+            if ocf is not None and abs(ocf-646)<=1.5:
+                tax=185/901
+                result.update(fcff=(879*(1-tax)+156-9-341-243)*1e6,
+                              fcff_tax_rate=tax,
+                              fcff_note=('OEM R12: EBIT efter effektiv skatt plus rapporterade av- och nedskrivningar, '
+                                         'minus bruttoinvesteringar i immateriella och materiella tillgångar samt rapporterad '
+                                         'rörelsekapitalbindning. Historiskt FCFF före förvärv och leasingamortering; '
+                                         'fastighetsinvesteringar, framtida leasing och förvärv behöver normaliseras i prognosen.'))
+        return result
     if symbol=='VIT-B.ST':
         # Vitec Q3 2026 pp. 14, 17, 19, 21, 26. Consolidated SEK thousands.
         if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
@@ -3537,6 +3574,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             if filing.get('fcff_note'): out['fcff_note']=filing['fcff_note']
                             if filing.get('ebita_note'): out['ebita_note']=filing['ebita_note']
                             if filing.get('debt_note'): out['debt_note']=filing['debt_note']
+                            if filing.get('minority_book_value') is not None: out['minority_book_value']=filing['minority_book_value']
                             if filing.get('fcff_tax_rate') is not None: out['fcff_tax_rate']=filing['fcff_tax_rate']
                             if not restated_scope: out['source']+=' + bolagsrapport (avstämd EBITA)'
                         if cash_filing:
@@ -3653,8 +3691,11 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('AddLife: historiskt FCFF före förvärv; normalisera engångsposter, leasing och förvärvsfinansiering före signal')
             if symbol=='ADDT-B.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Addtech: historiskt FCFF före förvärv; verifiera leasing, minoritetsintressen och framtida förvärvsfinansiering innan signal används')
+            if symbol=='OEM-B.ST' and r12_used:
+                audit.append('OEM: minoritetsintresse värderas till rapporterat bokfört värde som modellantagande; verifiera verkligt värde, förvärvsoptioner, investeringar och pro forma konsolidering före signal.')
             out['audit']=audit
             out['inputs']={earnings_label:earnings,'Nettoskuld':debt,'Antal aktier':shares,'FCFF':fcff,'Valutakurs':fx}
+            if out.get('minority_book_value') is not None: out['inputs']['Minoritetsintresse (bokfört värde)']=out['minority_book_value']
             # Preserve operating inputs if later replaced by a P/E reserve.
             out['operating_inputs']=dict(out['inputs'])
             out['operating_period']=out.get('period')
@@ -3668,6 +3709,11 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             adjusted_debt=debt+preferred_market/fx if debt is not None and preferred_market is not None and fx and fx>0 else None
             if symbol=='ROKO-B.ST' and (not r12_used or not out.get('debt_note')):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
+            if symbol=='OEM-B.ST':
+                minority=out.get('minority_book_value')
+                # Consolidated EBITA and FCFF include NCI; without an independently
+                # matched NCI amount, do not attribute 100% of enterprise value to common shares.
+                adjusted_debt=adjusted_debt+minority if adjusted_debt is not None and minority is not None and r12_used else None
             multiple_value=comparable_ev_ebita(earnings,adjusted_debt,shares,effective_multiple,fx)
             if multiple_value is not None: out['models']['EV/EBIT' if use_ebit else 'EV/EBITA']=multiple_value
             else: out['missing'].append('EV/EBITA: jämförbar EBITA, nettoskuld, aktier eller valuta')
