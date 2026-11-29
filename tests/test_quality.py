@@ -17,6 +17,22 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_r12_primary_rejects_conflicting_latest_snapshots(self):
+        ns={"pd":pd,"re":re,"math":math}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("verified_r12_periods",ns)
+        latest={"report_End_Date":"2026-09-30","currency":"SEK",
+                "revenues":100,"operating_Income":10,"number_Of_Shares":5}
+        prior=dict(latest,report_End_Date="2026-06-30")
+        as_of="2026-11-29"
+        self.assertEqual(calc("TEST.ST",[prior,latest,dict(latest)],as_of),[latest,prior])
+        for conflict in (dict(latest,currency="EUR"),dict(latest,revenues=101),
+                         dict(latest,number_Of_Shares=6)):
+            self.assertEqual(calc("TEST.ST",[prior,latest,conflict],as_of),[])
+            self.assertEqual(calc("TEST.ST",[conflict,latest,prior],as_of),[])
+        self.assertEqual(calc("TEST.ST",[prior,latest,dict(prior,revenues=99)],as_of),[latest])
+
     def test_annual_primary_rejects_future_and_ambiguous_snapshots(self):
         ns={"pd":pd,"re":re,"math":math}
         load_function("numeric",ns)
