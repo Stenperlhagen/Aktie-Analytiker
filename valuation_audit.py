@@ -269,6 +269,15 @@ def tests():
     bank=valuation_engine('SEB-A.ST',info,bank_fin,pd.DataFrame(),bank_balance,{},pd.DataFrame())
     assert abs(bank['roe']-.15)<1e-9
     assert abs(bank['inputs']['Motiverat P/B']-1.625)<1e-9
+    # Market cap KPI may be valid even when current shares/other classes are not.
+    for symbol, statements in [('SEB-A.ST',(bank_fin,pd.DataFrame(),bank_balance)),
+                               ('VOLO-TEST.ST',(fin,cash,balance))]:
+        blocked=valuation_engine(symbol,{**info,'_cap_verified':True,'_capital_structure_verified':False,
+                                         'sector':'Industrials'},*statements,{},pd.DataFrame(),use_roic=False)
+        assert blocked.get('target') is None and not blocked.get('models')
+        assert blocked.get('upside') is None and blocked.get('buy_limit') is None
+        assert blocked.get('reverse_growth') is None and blocked.get('unreviewed_target') is None
+        assert any('KPI 50' in note for note in blocked['missing'])
     # Missing profile metadata must not be mistaken for a successful valuation.
     no_currency=valuation_engine('VOLO-TEST.ST',{**info,'financialCurrency':None,'sector':'Industrials'},fin,cash,balance,{},pd.DataFrame(),use_roic=False)
     assert no_currency.get('target') is None
@@ -843,6 +852,7 @@ if __name__=='__main__':
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             v=valuation_engine(symbol,info,fin,cash,balance,quick,hist)
             if v.get('target') is not None:
+                assert info.get('_capital_structure_verified') is True, 'Target with unverified share structure'
                 assert math.isfinite(v['target']) and v['target']>0, 'Invalid target'
                 assert abs(v['target']-sum(v['models'].values())/len(v['models']))<1e-7, 'Inconsistent model target'
                 if v.get('price') and v['price']>0:
@@ -859,7 +869,7 @@ if __name__=='__main__':
             nav_only=v.get('nav_reference') is not None and not v.get('models')
             if nav_only:
                 assert v.get('target') is None and v.get('upside') is None and v.get('buy_limit') is None, 'NAV reference leaked into target or upside'
-            rows.append({'avanza_registry_match':registry_match,'avanza_identity_verified':bool(avanza.get('verified')),'avanza_fresh_quote':fresh,'avanza_quote_status':avanza.get('quote_status') or ('fresh' if fresh else 'unavailable'),'avanza_quote_timestamp':stamp,'nav_reference_only':nav_only,'upside':v.get('upside'),'price_source':info.get('_price_source'),'ticker':symbol,'category':v.get('category'),'target':v.get('target'),'price':v.get('price'),'method':v.get('method'),'period':v.get('period'),'inputs':str(v.get('inputs')),'models':str(v.get('models')),'missing':str(v.get('missing')),'source':v.get('source','Source not recorded'),'fetch_errors':str(errors),'annual_reports':not fin.empty,'price_history':not hist.empty,'report_verified':bool((v.get('r12_ebita_evidence') or {}).get('source') in ('Bolagsrapport (avstämd)','Bolagsrapport (omräknad kvarvarande verksamhet)') or (nav_only and v.get('nav_kind'))),'status':v.get('status'),'audit':str(v.get('audit',[])),'finite_positive_target':bool(v.get('target') is not None and math.isfinite(v['target']) and v['target']>0)})
+            rows.append({'capital_structure_verified':info.get('_capital_structure_verified') is True,'avanza_registry_match':registry_match,'avanza_identity_verified':bool(avanza.get('verified')),'avanza_fresh_quote':fresh,'avanza_quote_status':avanza.get('quote_status') or ('fresh' if fresh else 'unavailable'),'avanza_quote_timestamp':stamp,'nav_reference_only':nav_only,'upside':v.get('upside'),'price_source':info.get('_price_source'),'ticker':symbol,'category':v.get('category'),'target':v.get('target'),'price':v.get('price'),'method':v.get('method'),'period':v.get('period'),'inputs':str(v.get('inputs')),'models':str(v.get('models')),'missing':str(v.get('missing')),'source':v.get('source','Source not recorded'),'fetch_errors':str(errors),'annual_reports':not fin.empty,'price_history':not hist.empty,'report_verified':bool((v.get('r12_ebita_evidence') or {}).get('source') in ('Bolagsrapport (avstämd)','Bolagsrapport (omräknad kvarvarande verksamhet)') or (nav_only and v.get('nav_kind'))),'status':v.get('status'),'audit':str(v.get('audit',[])),'finite_positive_target':bool(v.get('target') is not None and math.isfinite(v['target']) and v['target']>0)})
         except Exception as e:
             failures.append(symbol+': '+str(e))
             rows.append({'ticker':symbol,'missing':type(e).__name__+': '+str(e),'report_verified':False})
@@ -889,6 +899,7 @@ if __name__=='__main__':
     print('Matched R12 EBITA evidence (separate from model):',sum(bool(r.get('r12_ebita_matched')) for r in rows),flush=True)
     print('Live Avanza identity coverage:',sum(bool(r.get('avanza_identity_verified')) for r in rows),'of',len(rows),flush=True)
     print('Live Avanza fresh quote coverage:',sum(bool(r.get('avanza_fresh_quote')) for r in rows),'of',len(rows),flush=True)
+    print('Verified share structure coverage:',sum(bool(r.get('capital_structure_verified')) for r in rows),'of',len(rows),flush=True)
     print('Execution failures:',len(failures),flush=True)
     if not any(row.get('annual_reports') for row in rows) or not any(row.get('price_history') for row in rows):
         raise AssertionError('No live annual reports or price history were loaded')
