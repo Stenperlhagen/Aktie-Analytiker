@@ -326,7 +326,7 @@ def avanza_market_snapshot(symbol):
                       'future_timestamp' if time.time()-timestamp/1000<0 else
                       'stale_timestamp' if time.time()-timestamp/1000>7*86400 else 'fresh')
         if quote_status!='fresh': price=None
-        return {'price':price,'market_cap':None,'currency':currency,'id':iid,'isin':isin,'market':market,'quote_status':quote_status,'quote_timestamp':timestamp if price is not None else None,'verified':True,'url':root+'/aktier/om-aktien.html/'+iid},''
+        return {'price':price,'market_cap':None,'currency':currency,'id':iid,'isin':isin,'market':market,'ticker':str((data.get('listing') or {}).get('tickerSymbol') or ''),'quote_status':quote_status,'quote_timestamp':timestamp if price is not None else None,'verified':True,'url':root+'/aktier/om-aktien.html/'+iid},''
     except Exception as exc:
         return {},'Avanza: '+type(exc).__name__
 
