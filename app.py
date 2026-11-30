@@ -1977,6 +1977,34 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='MIPS.ST':
+        # Mips Q3 2026 pp. 2, 10, 22: consolidated SEK m, rounded.
+        # Historical EBIT-based FCFF indication, not a cash-interest bridge.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-744)>1.5) or
+            (net_sales is not None and abs(net_sales-744)>1.5) or
+            ebit is None or abs(ebit-245)>1.5 or
+            ocf is None or abs(ocf-180)>1.5):
+            return None
+        tax=0.206
+        # FY2025 + 9M2026 - 9M2025; cash-flow signs already reflect delta NWC.
+        wc_cash=(3-10+13)+(-7-78+8)-(2+1+10)
+        capex=(6+10)+(5+10)-(4+9)
+        return {'fcff':(245*(1-tax)+25+wc_cash-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/4a444208-7865-483a-9b6c-c09a0937d56c/mips-ab-q3-interim-report-january-september-2026.pdf',),
+                'fcff_note':('Mips R12: historisk EBIT-baserad FCFF-indikation, modellskatt 20,6 %, '
+                             'rapporterade totala avskrivningar, förändring av rörelsekapital och kontanta bruttoinvesteringar. '
+                             'Exklusive förvärv; andra ej särredovisade icke-kassaposter är inte återlagda. '
+                             'Koroyd, tvistavsättning och framtida leasing måste normaliseras; inte prognosunderlag. '
+                             'Ingen EBITA härleds från kombinerade avskrivningar.')}
+
     if symbol=='RVRC.ST':
         # Q1 2026/27 pp. 2, 14, 16, 26-28, 32; FY2025/26 p. 13.
         # R12 = FY2025/26 + Jul-Sep 2026 - Jul-Sep 2025.
@@ -3842,7 +3870,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4324,6 +4352,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
+            if symbol=='MIPS.ST':
+                audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
             if symbol=='ACAD.ST':
@@ -4367,6 +4397,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
+            if symbol=='MIPS.ST':
+                adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
             if symbol=='ACAD.ST':
