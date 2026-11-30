@@ -958,6 +958,25 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("ELUX-B.ST",record,"2026-06-30"))
         self.assertIn("adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.",SOURCE)
 
+    def test_engcon_r12_historical_cash_flow_reconciles_and_blocks_dcf(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":2065,"net_Sales":2065,
+                "operating_Income":345,"cash_Flow_From_Operating_Activities":341}
+        end="2026-09-30"
+        result=calc("ENGCON-B.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],253146000.0,delta=0.01)
+        self.assertNotIn("value",result)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        for key,value in (("currency","EUR"),("revenues",1889),
+                          ("net_Sales",1889),("operating_Income",347),
+                          ("cash_Flow_From_Operating_Activities",95)):
+            self.assertIsNone(calc("ENGCON-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("ENGCON-B.ST",record,"2025-12-31"))
+        self.assertIn("adjusted_debt=None  # Engcon historical FCFF excludes new right-of-use investment.",SOURCE)
+
     def test_hm_fiscal_r12_official_cash_flow_and_lease_guard(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
