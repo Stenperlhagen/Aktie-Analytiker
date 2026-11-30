@@ -1149,6 +1149,31 @@ class QualityTests(unittest.TestCase):
             self.assertIsNone(calc("KNOW.ST",{**record,key:value},end))
         self.assertIsNone(calc("KNOW.ST",record,"2025-12-31"))
 
+    def test_scandi_standard_r12_filing_and_post_acquisition_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":14937,"net_Sales":14855,
+                "operating_Income":707,"net_Debt":2063,
+                "cash_Flow_From_Operating_Activities":897}
+        result=calc("SCST.ST",record,end)
+        self.assertEqual(result["value"],737e6)
+        self.assertEqual(result["net_debt"],2063e6)
+        self.assertAlmostEqual(result["fcff"],281976000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertIsNotNone(calc("SCST.ST",dict(record,revenues=14855),end))
+        for key,value in (("currency","EUR"),("revenues",14083),("net_Sales",14083),
+                          ("operating_Income",603)):
+            self.assertIsNone(calc("SCST.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("SCST.ST",record,"2025-12-31"))
+        self.assertNotIn("fcff",calc("SCST.ST",dict(record,cash_Flow_From_Operating_Activities=363),end))
+        self.assertNotIn("net_debt",calc("SCST.ST",dict(record,net_Debt=2500),end))
+        self.assertIsNone(market_ev("SCST.ST",9000e6,1,2063e6,737e6))
+        self.assertIn("adjusted_debt=None  # Glenhaven acquired after Q3; pro forma EV bridge not reconciled.",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
