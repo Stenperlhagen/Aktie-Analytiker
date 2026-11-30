@@ -2470,8 +2470,13 @@ def abb_r12_ebita(symbol, record, period):
         sales=bd_field(record,'revenues')
         net_sales=bd_field(record,'net_Sales')
         ebit=bd_field(record,'operating_Income')
+        # The consolidated income statement separately reports net sales 14,855,
+        # other operating revenue 82 and inventory movement 279 (SEK m).
+        # Some standardized revenue fields include all three. Accept the gross
+        # operating-income presentation only with independently matched net sales.
+        revenue_anchors=(14855,14937,15216) if net_sales is not None and abs(net_sales-14855)<=1.5 else (14855,14937)
         if ((sales is None and net_sales is None) or
-            (sales is not None and min(abs(sales-v) for v in (14855,14937))>1.5) or
+            (sales is not None and min(abs(sales-v) for v in revenue_anchors)>1.5) or
             (net_sales is not None and abs(net_sales-14855)>1.5) or
             ebit is None or abs(ebit-707)>1.5):
             return None
