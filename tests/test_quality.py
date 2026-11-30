@@ -1165,6 +1165,12 @@ class QualityTests(unittest.TestCase):
         self.assertAlmostEqual(result["fcff"],281976000.0,delta=0.01)
         self.assertEqual(result["fcff_tax_rate"],0.206)
         self.assertIsNotNone(calc("SCST.ST",dict(record,revenues=14855),end))
+        gross=calc("SCST.ST",dict(record,revenues=15216),end)
+        self.assertEqual(gross["value"],737e6)
+        self.assertAlmostEqual(gross["fcff"],281976000.0,delta=0.01)
+        self.assertIsNone(calc("SCST.ST",dict(record,revenues=15216,net_Sales=None),end))
+        self.assertIsNone(calc("SCST.ST",dict(record,revenues=15216,net_Sales=14083),end))
+        self.assertIsNone(calc("SCST.ST",dict(record,revenues=15300),end))
         for key,value in (("currency","EUR"),("revenues",14083),("net_Sales",14083),
                           ("operating_Income",603)):
             self.assertIsNone(calc("SCST.ST",dict(record,**{key:value}),end))
