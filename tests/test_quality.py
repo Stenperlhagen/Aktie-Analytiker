@@ -1228,6 +1228,30 @@ class QualityTests(unittest.TestCase):
             self.assertTrue("overview_verified_market_ev_ebita(" in line or line.startswith("ev_ebita=None"),line)
         self.assertIn("ebita=ev_ebita=None",section)
 
+    def test_hexpol_r12_reported_ebita_and_historical_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":19602,"net_Sales":19602,
+                "operating_Income":2588,"net_Debt":3263,
+                "cash_Flow_From_Operating_Activities":2595}
+        result=calc("HPOL-B.ST",record,end)
+        self.assertEqual(result["value"],2755e6)
+        self.assertEqual(result["net_debt"],3263e6)
+        self.assertAlmostEqual(result["fcff"],2085872000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        for key,value in (("currency","EUR"),("revenues",19324),("net_Sales",19324),
+                          ("operating_Income",2704)):
+            self.assertIsNone(calc("HPOL-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("HPOL-B.ST",record,"2025-12-31"))
+        self.assertNotIn("fcff",calc("HPOL-B.ST",dict(record,cash_Flow_From_Operating_Activities=2619),end))
+        self.assertNotIn("net_debt",calc("HPOL-B.ST",dict(record,net_Debt=-3263),end))
+        self.assertIsNone(market_ev("HPOL-B.ST",30000e6,1,3263e6,2755e6))
+        self.assertIn("adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
