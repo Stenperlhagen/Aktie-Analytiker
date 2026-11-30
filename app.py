@@ -2367,6 +2367,36 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='SCST.ST':
+        # Scandi Standard Q3 2026 pp. 4, 11, 13, 17, 20; SEK m.
+        # Reported EBITA excludes associate income and includes impairment
+        # addbacks as defined by the company. Do not substitute adjusted EBIT.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (14855,14937))>1.5) or
+            (net_sales is not None and abs(net_sales-14855)>1.5) or
+            ebit is None or abs(ebit-707)>1.5):
+            return None
+        result={'value':737e6,
+                'sources':('https://mb.cision.com/Main/7156/4412002/4326213.pdf',),
+                'ebita_note':'Scandi Standard R12: rapporterad koncern-EBITA 737 Mkr, före av-/nedskrivningar av immateriella tillgångar och resultat från intressebolag enligt bolagets definition; ej justerad EBIT.'}
+        debt=bd_field(record,'net_Debt')
+        if debt is not None and abs(debt-2063)<=1.5:
+            result.update(net_debt=2063e6,debt_note='Historisk räntebärande nettoskuld per 30 september inklusive leasing; före Glenhaven-förvärvet.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-897)<=1.5:
+            tax=0.206
+            # Reverse paid finance and taxes, apply model tax to EBIT
+            # excluding associate income; subtract cash PPE/intangible capex.
+            # No new noncash lease additions or acquisition outflows included.
+            result.update(fcff=(897+135+76-64-617-(707-3)*tax)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Scandi Standard R12: historisk FCFF-indikation från rapporterat kassaflöde före betalda finansposter och skatt, modellskatt 20,6 % på EBIT exklusive intressebolag, kontanta materiella och immateriella investeringar. Före nya leasinginvesteringar och förvärvsbetalningar; normalisering och pro forma Glenhaven krävs.')
+        return result
     if symbol=='SDIP-B.ST':
         # Sdiptech Q3 2026 pp. 1, 10, 12, 19. Consolidated continuing
         # operations, reported SEK m. Distinguish core and adjusted EBITA.
@@ -3746,7 +3776,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'): return None  # Acquisition/put obligations and NCI overlap not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST'): return None  # Acquisition/put obligations and NCI overlap not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4218,6 +4248,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
+            if symbol=='SCST.ST':
+                audit.append('Scandi Standard: före Glenhaven-förvärvet den 9 oktober 2026; verifiera pro forma resultat, finansiering, nyemitterade aktier, leasing och normaliserade investeringar före riktkurs.')
             if symbol=='RVRC.ST':
                 audit.append('RVRC: ICANIWILL-förvärvet förändrar koncernomfattningen; verifiera pro forma resultat, nettoskuld, tilläggsköpeskillingar, minoritetsoptioner och leasing före riktkurs.')
             if symbol=='SDIP-B.ST':
@@ -4252,6 +4284,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
+            if symbol=='SCST.ST':
+                adjusted_debt=None  # Glenhaven acquired after Q3; pro forma EV bridge not reconciled.
             if symbol=='RVRC.ST':
                 adjusted_debt=None  # ICANIWILL partial-period consolidation and acquisition obligations unverified.
             if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SDIP-B.ST'):
