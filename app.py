@@ -1975,6 +1975,37 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='RVRC.ST':
+        # Q1 2026/27 pp. 2, 14, 16, 26-28, 32; FY2025/26 p. 13.
+        # R12 = FY2025/26 + Jul-Sep 2026 - Jul-Sep 2025.
+        # Use the published rounded R12 totals rather than summing rounded quarters.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-2176)>1.5) or
+            (net_sales is not None and abs(net_sales-2176)>1.5) or
+            ebit is None or abs(ebit-365)>1.5 or
+            ocf is None or abs(ocf-303)>1.5):
+            return None
+        # Rounded published cash interest and gross cash capex; excludes the
+        # ICANIWILL acquisition payment and financing flows, not an adjusted EBIT proxy.
+        tax=0.206
+        net_interest=(4-4)+(3-1)-(1-0)
+        capex=(3+2)+(1+0)-(0+0)
+        return {'fcff':(303+net_interest*(1-tax)-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/0964957a-9afe-4d3a-b9a9-72ef12b01a30/rvrc-interim-report-q1-2627-eng.pdf',
+                           'https://storage.mfn.se/a644728c-4ce3-4fad-90c6-c2cb4a6e8909/delarsrapport-q4-2025-26.pdf'),
+                'fcff_note':('RVRC R12: historisk FCFF-indikation från rapporterat operativt kassaflöde, '
+                             'nettoränta efter modellskatt och kontanta bruttoinvesteringar, avrundade Mkr. '
+                             'Exklusive förvärvsbetalning, före nya leasinginvesteringar. '
+                             'ICANIWILL ingår endast del av R12; normalisera koncernomfattning, rörelsekapital, '
+                             'förvärvsåtaganden och leasing före prognos. Ingen separat EBITA härleds från total D&A.')}
+
     if symbol=='ENGCON-B.ST':
         # Engcon Q3 2026 pp. 5, 11, 15 and 22; consolidated SEK m.
         # R12 = FY2025 + 9M2026 - 9M2025. Net operating income/expense
@@ -4187,6 +4218,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
+            if symbol=='RVRC.ST':
+                audit.append('RVRC: ICANIWILL-förvärvet förändrar koncernomfattningen; verifiera pro forma resultat, nettoskuld, tilläggsköpeskillingar, minoritetsoptioner och leasing före riktkurs.')
             if symbol=='SDIP-B.ST':
                 audit.append('Sdiptech: avyttringar, nya förvärv, minoritetsintresse och återkommande investeringar inklusive leasing måste avstämmas före riktkurs.')
             if symbol=='ELUX-B.ST':
@@ -4219,6 +4252,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
+            if symbol=='RVRC.ST':
+                adjusted_debt=None  # ICANIWILL partial-period consolidation and acquisition obligations unverified.
             if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SDIP-B.ST'):
                 adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.
             if symbol=='OEM-B.ST':
