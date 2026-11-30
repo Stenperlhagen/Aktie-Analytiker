@@ -119,19 +119,20 @@ class QualityTests(unittest.TestCase):
             self.assertEqual(calc(record,[conflicting,*quarters[1:]],end),{})
         self.assertEqual(calc(dict(record,ebita=48,EBITA="48"),quarters,end)["capital_Expenditure"],-16)
 
-    def test_unresolved_official_ebita_conflict_is_not_replaced_by_secondary_value(self):
-        # Assert the live valuation engine's conflict branch and both fallback
-        # guards; the test suite extracts functions without importing Streamlit.
-        self.assertIn("ebita_conflict=True\\n                                rebita=None",SOURCE)
-        self.assertIn("if rebita is None and rebit is not None and not ebita_conflict:",SOURCE)
-        self.assertIn("if rebita is None and not ebita_conflict: rebita=bridge.get('ebita')",SOURCE)
-        self.assertIn("EBITA i Börsdata och avstämd bolagsrapport motsäger varandra",SOURCE)
-
         self.assertEqual(calc(record,quarters,"2026-06-30"),{})
         incomplete=[dict(quarters[0],capital_Expenditure=None),*quarters[1:]]
         self.assertNotIn("capital_Expenditure",calc(record,incomplete,end))
         self.assertNotIn("capital_Expenditure",calc(record,[dict(quarters[0],capital_Expenditure=4),*quarters[1:]],end))
         self.assertNotIn("depreciation_And_Amortization",calc(record,[dict(quarters[0],depreciation_And_Amortization=-3),*quarters[1:]],end))
+
+
+    def test_unresolved_official_ebita_conflict_is_not_replaced_by_secondary_value(self):
+        # Assert the live valuation engine's conflict branch and both fallback
+        # guards; the test suite extracts functions without importing Streamlit.
+        self.assertIn("ebita_conflict=True\n                                rebita=None",SOURCE)
+        self.assertIn("if rebita is None and rebit is not None and not ebita_conflict:",SOURCE)
+        self.assertIn("if rebita is None and not ebita_conflict: rebita=bridge.get('ebita')",SOURCE)
+        self.assertIn("EBITA i Börsdata och avstämd bolagsrapport motsäger varandra",SOURCE)
 
 
     def test_market_ev_ebita_includes_matched_minority_and_converts_equity(self):
