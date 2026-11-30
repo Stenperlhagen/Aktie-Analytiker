@@ -1341,6 +1341,29 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("ATT.ST",20000e6,1,15696e6,2187e6))
         self.assertIn("adjusted_debt=None  # Attendo lease investment",SOURCE)
 
+    def test_troax_original_eur_r12_ebita_not_adjusted_ebita(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"EUR","revenues":314.1,"net_Sales":314.1,
+                "operating_Income":25.1,"net_Debt":183.5,
+                "cash_Flow_From_Operating_Activities":30.6}
+        end="2026-09-30"
+        result=calc("TROAX.ST",record,end)
+        self.assertEqual(result["value"],28.4e6)
+        self.assertEqual(result["net_debt"],183.5e6)
+        self.assertEqual(result["provider_ebita_variants"],(39.7e6,))
+        self.assertNotIn("fcff",result)
+        for key,value in (("currency","SEK"),("revenues",3141),
+                          ("net_Sales",300),("operating_Income",39.7)):
+            self.assertIsNone(calc("TROAX.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("TROAX.ST",record,"2025-12-31"))
+        self.assertNotIn("net_debt",calc("TROAX.ST",dict(record,net_Debt=154),end))
+        self.assertIsNone(market_ev("TROAX.ST",5000e6,11,183.5e6,28.4e6))
+        self.assertIn("adjusted_debt=None  # Troax pro forma",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
