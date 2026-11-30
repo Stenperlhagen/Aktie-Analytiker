@@ -688,6 +688,11 @@ def fetch(ticker):
             for field,key in [('totalRevenue','revenues'),('ebitda','ebitda'),('operatingCashflow','cash_Flow_From_Operating_Activities')]:
                 n=bd_field(rec,key)
                 if n is not None: info[field]=n*1e6
+            if ticker=='SCST.ST':
+                filing=abb_r12_ebita(ticker,rec,str(rec.get('report_End_Date') or rec.get('reportEndDate'))[:10])
+                if filing and filing.get('verified_net_sales') is not None:
+                    info['totalRevenue']=filing['verified_net_sales']
+                    info['_revenue_source']='Bolagsrapport (avstämd nettoomsättning R12; bredare providerfält ej avstämt)'
             eps=bd_field(rec,'earnings_Per_Share')
             if eps is not None:
                 info['trailingEps']=eps
@@ -2478,14 +2483,25 @@ def abb_r12_ebita(symbol, record, period):
         # Some standardized revenue fields include all three. Accept the gross
         # operating-income presentation only with independently matched net sales.
         revenue_anchors=(14855,14937,15216) if net_sales is not None and abs(net_sales-14855)<=1.5 else (14855,14937)
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Reconcile the independent IFRS lines without inferring the definition
+        # of an unmapped standardized revenues field. Never use that field
+        # for this filing-specific exception or clear the acquisition gate.
+        revenue_unreconciled=sales is not None and min(abs(sales-v) for v in revenue_anchors)>1.5
+        four_anchors=all(v is not None and abs(v-expected)<=1.5 for v,expected in
+                         ((net_sales,14855),(ebit,707),(ocf,897),(debt,2063)))
         if ((sales is None and net_sales is None) or
-            (sales is not None and min(abs(sales-v) for v in revenue_anchors)>1.5) or
+            (revenue_unreconciled and not four_anchors) or
             (net_sales is not None and abs(net_sales-14855)>1.5) or
             ebit is None or abs(ebit-707)>1.5):
             return None
         result={'value':737e6,
                 'sources':('https://mb.cision.com/Main/7156/4412002/4326213.pdf',),
                 'ebita_note':'Scandi Standard R12: rapporterad koncern-EBITA 737 Mkr, före av-/nedskrivningar av immateriella tillgångar och resultat från intressebolag enligt bolagets definition; ej justerad EBIT.'}
+        if revenue_unreconciled:
+            result.update(verified_net_sales=14855e6,unreconciled_provider_revenues=True)
+            result['ebita_note']+=' Nettoomsättning, EBIT, operativt kassaflöde och nettoskuld avstämda; Börsdatas bredare omsättningsfält är inte avstämt och används inte.'
         debt=bd_field(record,'net_Debt')
         if debt is not None and abs(debt-2063)<=1.5:
             result.update(net_debt=2063e6,debt_note='Historisk räntebärande nettoskuld per 30 september inklusive leasing; före Glenhaven-förvärvet.')
@@ -4167,6 +4183,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                                 ebita_conflict=True
                                 rebita=None
                                 filing=None
+                    if filing and filing.get('verified_net_sales') is not None:
+                        rsales=filing['verified_net_sales']
                     if filing and filing.get('net_debt') is not None:
                         # Use a filing-reconciled, complete debt definition only for this same R12 period.
                         rdebt=filing['net_debt']
