@@ -961,6 +961,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("BERG-B.ST",record,"2026-03-31"))
         self.assertIn("adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.",SOURCE)
 
+    def test_rvrc_historical_r12_cash_flow_after_icaniwill(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        period="2026-09-30"
+        record={"currency":"SEK","revenues":2176,"net_Sales":2176,
+                "operating_Income":365,"cash_Flow_From_Operating_Activities":303}
+        result=calc("RVRC.ST",record,period)
+        self.assertAlmostEqual(result["fcff"],297.794e6,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertEqual(len(result["sources"]),2)
+        self.assertNotIn("ebita",result)
+        for key,value in (("currency","EUR"),("revenues",2018),
+                          ("net_Sales",2018),("operating_Income",443),
+                          ("cash_Flow_From_Operating_Activities",435)):
+            self.assertIsNone(calc("RVRC.ST",dict(record,**{key:value}),period))
+        self.assertIsNone(calc("RVRC.ST",record,"2026-06-30"))
+        self.assertIn("adjusted_debt=None  # ICANIWILL partial-period consolidation and acquisition obligations unverified.",SOURCE)
+
     def test_sdiptech_reported_r12_group_ebita_cash_and_debt(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
