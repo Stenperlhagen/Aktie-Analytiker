@@ -1174,6 +1174,30 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("SCST.ST",9000e6,1,2063e6,737e6))
         self.assertIn("adjusted_debt=None  # Glenhaven acquired after Q3; pro forma EV bridge not reconciled.",SOURCE)
 
+    def test_academedia_r12_ifrs_ebita_and_historical_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":20939,"net_Sales":20939,
+                "operating_Income":1998,"net_Debt":14605,
+                "cash_Flow_From_Operating_Activities":4379}
+        end="2026-09-30"
+        result=calc("ACAD.ST",record,end)
+        self.assertEqual(result["value"],2028e6)
+        self.assertEqual(result["net_debt"],14605e6)
+        self.assertAlmostEqual(result["fcff"],3854412000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        for key,value in (("currency","EUR"),("revenues",20360),("net_Sales",20360),
+                          ("operating_Income",1550)):
+            self.assertIsNone(calc("ACAD.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("ACAD.ST",record,"2026-06-30"))
+        self.assertNotIn("fcff",calc("ACAD.ST",dict(record,cash_Flow_From_Operating_Activities=1918),end))
+        self.assertNotIn("net_debt",calc("ACAD.ST",dict(record,net_Debt=2102),end))
+        self.assertIsNone(market_ev("ACAD.ST",10000e6,1,14605e6,2028e6))
+        self.assertIn("adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.",SOURCE)
+
     def test_market_ev_rejects_unreconciled_capital_bridges(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
