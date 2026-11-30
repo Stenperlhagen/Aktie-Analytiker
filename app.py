@@ -1777,6 +1777,16 @@ def matched_primary_quarter_components(record, quarters, period):
     currency=str(record.get('currency') or '').upper()
     if pd.isna(end) or not end.is_month_end or not currency: return {}
     end=end.normalize()
+    # A conflicting alias is not a missing field. Do not fill it by
+    # overwriting the canonical key with a reconstructed quarterly total.
+    norm=lambda k: re.sub(r'[^a-z0-9]','',str(k).lower())
+    checked=('revenues','net_Sales','operating_Income','cash_Flow_From_Operating_Activities',
+             'ebita','amortization_Of_Intangibles','depreciation_And_Amortization',
+             'capital_Expenditure','change_In_Working_Capital')
+    def ambiguous(row):
+        return any(sum(norm(k)==norm(key) for k in row)>1 and bd_field(row,key) is None
+                   for key in checked)
+    if ambiguous(record): return {}
     dates=[end-pd.offsets.MonthEnd(3*i) for i in range(4)]
     by_date={}
     for q in quarters:
@@ -1784,7 +1794,10 @@ def matched_primary_quarter_components(record, quarters, period):
         date=pd.to_datetime(q.get('report_End_Date') or q.get('reportEndDate'),errors='coerce',utc=True)
         if pd.isna(date) or date.normalize() not in dates: continue
         date=date.normalize()
-        if date in by_date: return {}
+        if date in by_date or ambiguous(q): return {}
+        aliases=[pd.to_datetime(q[k],errors='coerce',utc=True)
+                 for k in ('report_End_Date','reportEndDate') if q.get(k) is not None]
+        if any(pd.isna(d) or d.normalize()!=date for d in aliases): return {}
         if str(q.get('currency') or '').upper()!=currency or str(q.get('period')) not in ('1','2','3','4'): return {}
         by_date[date]=q
     if set(by_date)!=set(dates): return {}
@@ -3881,6 +3894,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     rsales=ramount('revenues')
                     rebita=ramount('ebita')
                     filing=abb_r12_ebita(symbol,rec,rdate)
+                    ebita_conflict=False
                     restated_scope=bool(filing and filing.get('restated_sales') is not None)
                     if restated_scope:
                         rsales=filing['restated_sales']
@@ -3895,18 +3909,22 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             if any(abs(rebita-v)<=0.6e6 for v in filing.get('provider_ebita_variants',())):
                                 rebita=filing['value']
                             else:
+                                # Independent filing and provider disagree. Do not
+                                # retain either EBITA or silently use Yahoo to mask it.
+                                ebita_conflict=True
+                                rebita=None
                                 filing=None
                     if filing and filing.get('net_debt') is not None:
                         # Use a filing-reconciled, complete debt definition only for this same R12 period.
                         rdebt=filing['net_debt']
-                    if rebita is None and rebit is not None:
+                    if rebita is None and rebit is not None and not ebita_conflict:
                         amort=ramount('amortization_Of_Intangibles')
                         if amort is not None: rebita=rebit+abs(amort)
                     # A quarterly reserve is accepted only after exact date, listing, currency and flow reconciliation.
                     bridge={}
                     if not restated_scope and rccy==report and rebit is not None and (rebita is None or not all(ramount(k) is not None for k in ('depreciation_And_Amortization','capital_Expenditure','change_In_Working_Capital'))):
                         bridge=matched_yahoo_r12(symbol,currency,report,rec,str(rdate.date()))
-                        if rebita is None: rebita=bridge.get('ebita')
+                        if rebita is None and not ebita_conflict: rebita=bridge.get('ebita')
                     # PDF layout hits alone do not establish consolidated EBITA or reconcile sales and EBIT.
                     # Preserve matched evidence even if a separate annual model has more complete inputs.
                     if rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
@@ -3963,7 +3981,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             out['fcff_note']=cash_filing['fcff_note']
                             out['fcff_tax_rate']=cash_filing['fcff_tax_rate']
                             out['source']+=' + bolagsrapport (avstämt FCFF)'
-                        if rebita is None: out['missing'].append('R12: separat EBITA saknas.')
+                        if ebita_conflict: out['missing'].append('R12: EBITA i Börsdata och avstämd bolagsrapport motsäger varandra; EBITA spärrad.')
+                        elif rebita is None: out['missing'].append('R12: separat EBITA saknas.')
                         if rfcff is None: out['missing'].append('R12: FCFF saknar komplett underlag.')
                         if rdebt is None: out['missing'].append('R12: nettoskuld saknar komplett underlag.')
             has_complete_model=earnings is not None and earnings_label!='EBIT' and fcff is not None and fcff>0 and debt is not None
