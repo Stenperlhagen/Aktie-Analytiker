@@ -534,6 +534,15 @@ def tests():
         current=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials'},fin,cash,balance,{},pd.DataFrame())
         assert current['operating_period']=='2025-12-31'
         assert current['operating_inputs']['FCFF']>0
+        assert current['r12_integrity_block'] and current['target'] is None and not current['models']
+        assert current.get('upside') is None
+        for wrong in ({'revenues':None},{'operating_Income':None}):
+            globals()['borsapi_r12_records']=lambda *args: [{**r12_record,**wrong}]
+            rejected=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials'},fin,cash,balance,{},pd.DataFrame())
+            assert rejected['r12_integrity_block'] and rejected['target'] is None and not rejected['models']
+        globals()['borsapi_r12_records']=lambda *args: []
+        rejected=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials','_r12_integrity_rejected':True},fin,cash,balance,{},pd.DataFrame())
+        assert rejected['r12_integrity_block'] and rejected['target'] is None and not rejected['models']
     finally:
         globals()['borsapi_r12_records']=old_r12
         globals()['matched_yahoo_r12']=old_yahoo
@@ -860,6 +869,10 @@ if __name__=='__main__':
     expected=set(ALL_COMPANIES.values())
     actual={r['ticker'] for r in rows}
     assert actual==expected and len(rows)==len(expected), 'Incomplete active universe audit'
+    # A finite model marked preliminary by the production engine is not a
+    # fully verified investment target, even when both equations ran.
+    preliminary=[r['ticker'] for r in rows if r.get('finite_positive_target') and r.get('status')=='Preliminär värdering – kontroll krävs']
+    print('Preliminary positive targets requiring review:',len(preliminary),flush=True)
     missing_targets=[r['ticker'] for r in rows if not r.get('finite_positive_target') or r.get('nav_reference_only')]
     missing_upside=[r['ticker'] for r in rows if numeric(r.get('upside')) is None or r.get('nav_reference_only')]
     print('Independent positive model targets:',len(rows)-len(missing_targets),'of',len(rows),flush=True)
@@ -874,7 +887,8 @@ if __name__=='__main__':
                     numeric(r.get('price')) is None or r['price']<=0]
     if missing_quotes:
         print('Avanza quote coverage gaps:',','.join(r['ticker']+':'+str(r.get('avanza_quote_status','unavailable')) for r in rows if r['ticker'] in missing_quotes),flush=True)
-    incomplete=bool(missing_targets or missing_upside or missing_dual or missing_identity or missing_registry or missing_quotes)
+    print('Positive targets without preliminary review flags:',len(rows)-len(missing_targets)-len(preliminary),'of',len(rows),flush=True)
+    incomplete=bool(missing_targets or missing_upside or missing_dual or missing_identity or missing_registry or missing_quotes or preliminary)
     print('Publication coverage gate:', 'NOT READY' if incomplete else 'PASS',flush=True)
     print('Missing independent positive targets:',len(missing_targets),'Missing comparable upside:',len(missing_upside),'Missing applicable dual models:',len(missing_dual),
           'Missing verified identities:',len(missing_identity),'Missing fresh quotes:',len(missing_quotes),flush=True)
