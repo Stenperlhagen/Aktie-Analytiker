@@ -1196,9 +1196,20 @@ class QualityTests(unittest.TestCase):
         self.assertAlmostEqual(gross["fcff"],281976000.0,delta=0.01)
         self.assertIsNone(calc("SCST.ST",dict(record,revenues=15216,net_Sales=None),end))
         self.assertIsNone(calc("SCST.ST",dict(record,revenues=15216,net_Sales=14083),end))
-        self.assertIsNone(calc("SCST.ST",dict(record,revenues=15300),end))
-        for key,value in (("currency","EUR"),("revenues",14083),("net_Sales",14083),
-                          ("operating_Income",603)):
+        # Synthetic unmapped standardized revenue: not a claimed live value.
+        # The four independent public statement anchors must all agree.
+        unknown=dict(record,revenues=15300)
+        independent=calc("SCST.ST",unknown,end)
+        self.assertEqual(independent["verified_net_sales"],14855e6)
+        self.assertTrue(independent["unreconciled_provider_revenues"])
+        self.assertEqual(independent["value"],737e6)
+        self.assertAlmostEqual(independent["fcff"],281976000.0,delta=0.01)
+        for key,value in (("net_Sales",None),("net_Sales",14083),("operating_Income",603),
+                          ("net_Debt",2500),("net_Debt",None),
+                          ("cash_Flow_From_Operating_Activities",363),("cash_Flow_From_Operating_Activities",None),
+                          ("currency","EUR")):
+            self.assertIsNone(calc("SCST.ST",dict(unknown,**{key:value}),end))
+        for key,value in (("currency","EUR"),("net_Sales",14083),("operating_Income",603)):
             self.assertIsNone(calc("SCST.ST",dict(record,**{key:value}),end))
         self.assertIsNone(calc("SCST.ST",record,"2025-12-31"))
         self.assertNotIn("fcff",calc("SCST.ST",dict(record,cash_Flow_From_Operating_Activities=363),end))
