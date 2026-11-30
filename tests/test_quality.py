@@ -896,6 +896,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("BERG-B.ST",record,"2026-03-31"))
         self.assertIn("adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.",SOURCE)
 
+    def test_hemnet_official_r12_ebita_cash_and_debt(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":1270.3,"net_Sales":1268.5,
+                "operating_Income":464.0,"cash_Flow_From_Operating_Activities":415.3,"net_Debt":704.3}
+        result=calc("HEM.ST",record,end)
+        self.assertAlmostEqual(result["value"],544.6e6,delta=0.01)
+        self.assertAlmostEqual(result["fcff"],461.716e6,delta=0.01)
+        self.assertEqual(result["net_debt"],717.5e6)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertEqual(len(result["sources"]),2)
+        for key,value in (("currency","EUR"),("net_Sales",1526.8),
+                          ("revenues",1526.8),("operating_Income",673.8)):
+            self.assertIsNone(calc("HEM.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("HEM.ST",record,"2025-12-31"))
+        self.assertNotIn("fcff",calc("HEM.ST",dict(record,cash_Flow_From_Operating_Activities=598.1),end))
+        self.assertNotIn("net_debt",calc("HEM.ST",dict(record,net_Debt=516.4),end))
+        self.assertIn("adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.",SOURCE)
+
     def test_electrolux_reported_r12_ebita_and_cash_flow_after_rights_issue(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
