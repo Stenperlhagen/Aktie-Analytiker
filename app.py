@@ -1958,6 +1958,39 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='ENGCON-B.ST':
+        # Engcon Q3 2026 pp. 5, 11, 15 and 22; consolidated SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025. Net operating income/expense
+        # is not a second revenue line; reconcile reported net sales.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        expected_sales=1889+1567-1391
+        expected_ebit=321+272-248
+        expected_ocf=95+321-75
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-expected_sales)>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5 or
+            ocf is None or abs(ocf-expected_ocf)>1.5):
+            return None
+        # The cash-flow statement explicitly identifies net paid/received
+        # interest in operating cash flow. Restore after model tax; exclude
+        # financial asset purchases and financing transactions from capex.
+        tax=0.206
+        net_cash_interest=2+14-7
+        gross_cash_capex=(16+21)+(3+83)-(13+15)
+        return {'fcff':(expected_ocf+net_cash_interest*(1-tax)-gross_cash_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/174cd9bc-9f79-4bf2-b41d-8c35eb367c3f/engcon-interim-report-q3-2026.pdf',),
+                'fcff_note':('Engcon R12: historisk FCFF-indikation från operativt kassaflöde, '
+                             'netto betald/räntemottagen ränta efter modellskatt och kontanta bruttoinvesteringar. '
+                             'Före nya nyttjanderättsinvesteringar; normalisera rörelsekapital, skatt och '
+                             'kapacitetsinvesteringar innan DCF. Ingen EBITA härleds från kombinerad avskrivning.')}
+
     if symbol=='HM-B.ST':
         # H&M consolidated original SEK m: Q3 2026 pp. 14, 17 and FY2025 p. 22.
         # The fiscal year ends in November; R12 = FY2025 + 9M2026 - 9M2025.
@@ -4099,6 +4132,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Addnode: pensionsåtaganden ej separat kvantifierade i delårsrapporten; riktkurs spärrad tills komplett EV-brygga verifierats.')
             if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
                 audit.append('H&M: verifiera nya nyttjanderättsinvesteringar, leasingskulder och minoritetsintressen före värdering av historiskt FCFF.')
+            if symbol=='ENGCON-B.ST' and r12_used and out.get('fcff_note'):
+                audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
             if symbol=='ELUX-B.ST':
@@ -4125,6 +4160,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
             if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
                 adjusted_debt=None  # Historical FCFF excludes new right-of-use investment.
+            if symbol=='ENGCON-B.ST' and r12_used and out.get('fcff_note'):
+                adjusted_debt=None  # Engcon historical FCFF excludes new right-of-use investment.
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
