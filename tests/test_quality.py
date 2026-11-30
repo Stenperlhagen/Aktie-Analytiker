@@ -1174,6 +1174,17 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("SCST.ST",9000e6,1,2063e6,737e6))
         self.assertIn("adjusted_debt=None  # Glenhaven acquired after Q3; pro forma EV bridge not reconciled.",SOURCE)
 
+    def test_market_ev_rejects_unreconciled_capital_bridges(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        for symbol in ("SDIP-B.ST","ELUX-B.ST","RVRC.ST","DUNI.ST"):
+            with self.subTest(symbol=symbol):
+                self.assertIsNone(market_ev(symbol,10000e6,1,2500e6,1000e6))
+                self.assertIsNone(market_ev(symbol,10000e6,1,2500e6,1000e6,100e6))
+        self.assertAlmostEqual(market_ev("AAK.ST",10000e6,1,2500e6,1000e6),12.5)
+        self.assertIn("adjusted_debt=None  # Duni: minority interests and new lease commitments not reconciled.",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
