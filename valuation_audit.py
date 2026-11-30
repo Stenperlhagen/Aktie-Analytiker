@@ -606,7 +606,7 @@ if __name__=='__main__':
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
-        for symbol in ('ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST'):
+        for symbol in ('ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST'):
             key=borsapi_key()
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             annual,_=borsapi_reports(symbol,key)
@@ -667,7 +667,7 @@ if __name__=='__main__':
                               'matched components',sorted(bridge),flush=True)
                 except Exception as exc:
                     print(symbol,'Yahoo diagnostic failure',type(exc).__name__,flush=True)
-            if symbol in ('SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST'):
+            if symbol in ('SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST'):
                 # Only compare to public filing figures; never publish licensed provider values.
                 public_anchors={
                     'SCST.ST':{'net_Sales':(14855,), 'revenues':(14855,14937,15216), 'operating_Income':(707,), 'cash_Flow_From_Operating_Activities':(897,), 'net_Debt':(2063,)},
@@ -675,6 +675,7 @@ if __name__=='__main__':
                     'HPOL-B.ST':{'net_Sales':(19602,), 'revenues':(19602,), 'operating_Income':(2588,), 'cash_Flow_From_Operating_Activities':(2595,), 'net_Debt':(3263,)},
                     'ACAD.ST':{'net_Sales':(20939,), 'revenues':(20939,), 'operating_Income':(1998,), 'cash_Flow_From_Operating_Activities':(4379,), 'net_Debt':(14605,)},
                     'ATT.ST':{'net_Sales':(19119,), 'revenues':(19119,19151), 'operating_Income':(2082,), 'cash_Flow_From_Operating_Activities':(3081,), 'net_Debt':(15696,)},
+                    'TROAX.ST':{'net_Sales':(314.1,), 'revenues':(314.1,), 'operating_Income':(25.1,), 'cash_Flow_From_Operating_Activities':(30.6,), 'net_Debt':(183.5,)},
                 }
                 if trailing:
                     record=trailing[0]
@@ -682,12 +683,12 @@ if __name__=='__main__':
                     checks={}
                     for field,expected in public_anchors[symbol].items():
                         actual=bd_field(record,field)
-                        checks[field]='missing' if actual is None else ('match' if min(abs(actual-x) for x in expected)<=1.5 else 'mismatch')
+                        checks[field]='missing' if actual is None else ('match' if min(abs(actual-x) for x in expected)<=(0.15 if symbol=='TROAX.ST' else 1.5) else 'mismatch')
                     filing=abb_r12_ebita(symbol,record,period)
                     cash_filing=official_r12_fcff(symbol,record,period)
                     print(symbol,'public filing anchor checks',checks,
                           'expected period match',period=='2026-09-30',
-                          'report currency match',str(record.get('currency') or '').upper()=='SEK',
+                          'report currency match',str(record.get('currency') or '').upper()==('EUR' if symbol=='TROAX.ST' else 'SEK'),
                           'filing EBITA matched',bool(filing and filing.get('value') is not None),
                           'filing FCFF matched',any(bool(r and r.get('fcff') is not None) for r in (filing,cash_filing)),
                           'matched R12 EBITA evidence',bool(model.get('r12_ebita_evidence')),
