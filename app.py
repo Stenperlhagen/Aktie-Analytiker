@@ -2405,6 +2405,32 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='TROAX.ST':
+        # Troax Q3 2026 pp. 8, 16-17. Original consolidated EUR millions.
+        # R12 reported EBIT plus only separately disclosed acquisition amortisation.
+        # The adjusted EBITA also excludes acquisition and relocation costs.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='EUR':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-314.1)>0.15) or
+            (net_sales is not None and abs(net_sales-314.1)>0.15) or
+            ebit is None or abs(ebit-25.1)>0.15):
+            return None
+        result={'value':28.4e6,
+                'provider_ebita_variants':(39.7e6,),
+                'ebita_tolerance':0.15e6,
+                'sources':('https://storage.mfn.se/6c93df0c-5ad1-4c71-9195-6c0bee09116e/troax-group-interim-report-q3-2026.pdf',),
+                'ebita_note':'Troax R12: rapporterat EBIT 25,1 MEUR plus särredovisade förvärvsavskrivningar 3,3 MEUR (3,6 + 2,4 - 2,7). Justerad EBITA 39,7 MEUR exkluderar även andra poster. Avrundade rapportbelopp.'}
+        debt=bd_field(record,'net_Debt')
+        if debt is not None and abs(debt-183.5)<=0.15:
+            result.update(net_debt=183.5e6,
+                          debt_note='Troax: nettoskuld inklusive leasing och tilläggsköpeskilling 183,5 MEUR. Exklusive leasing 154,0 MEUR är ett annat mått.')
+        # Condensed cash flow combines tax, cash interest and other adjustments;
+        # investments include acquisitions. Do not invent a normalized FCFF.
+        return result
     if symbol=='ATT.ST':
         # Attendo Q3 2026 pp. 6, 18, 20; original consolidated SEK m.
         # R12 = FY2025 + 9M2026 - 9M2025. Keep IFRS 16 and IAC in
@@ -3930,7 +3956,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4208,10 +4234,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     elif filing:
                         if rebita is None:
                             rebita=filing['value']
-                        elif abs(rebita-filing['value'])>0.6e6:
+                        elif abs(rebita-filing['value'])>filing.get('ebita_tolerance',0.6e6):
                             # Normalize only a specifically documented alternate definition,
                             # never silently replace an unexplained provider discrepancy.
-                            if any(abs(rebita-v)<=0.6e6 for v in filing.get('provider_ebita_variants',())):
+                            if any(abs(rebita-v)<=filing.get('ebita_tolerance',0.6e6) for v in filing.get('provider_ebita_variants',())):
                                 rebita=filing['value']
                             else:
                                 # Independent filing and provider disagree. Do not
@@ -4418,6 +4444,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='TROAX.ST':
+                audit.append('Troax: Vichnet ingår endast del av R12; verifiera pro forma resultat, tilläggsköpeskilling, leasing, återköp och separata kassaflödesposter före riktkurs.')
             if symbol=='ATT.ST':
                 audit.append('Attendo: IFRS 16, nya nyttjanderättsinvesteringar, förvärv och aktuell aktiestock efter återköp måste avstämmas; riktkurs spärrad.')
             if symbol=='ACAD.ST':
@@ -4465,6 +4493,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='TROAX.ST':
+                adjusted_debt=None  # Troax pro forma and normalized cash-flow bridge incomplete.
             if symbol=='ATT.ST':
                 adjusted_debt=None  # Attendo lease investment, acquisitions and post-buyback shares not fully reconciled.
             if symbol=='ACAD.ST':
