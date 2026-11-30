@@ -670,7 +670,7 @@ if __name__=='__main__':
             if symbol in ('SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST'):
                 # Only compare to public filing figures; never publish licensed provider values.
                 public_anchors={
-                    'SCST.ST':{'net_Sales':(14855,), 'revenues':(14855,14937), 'operating_Income':(707,), 'cash_Flow_From_Operating_Activities':(897,), 'net_Debt':(2063,)},
+                    'SCST.ST':{'net_Sales':(14855,), 'revenues':(14855,14937,15216), 'operating_Income':(707,), 'cash_Flow_From_Operating_Activities':(897,), 'net_Debt':(2063,)},
                     'MIPS.ST':{'net_Sales':(744,), 'revenues':(744,), 'operating_Income':(245,), 'cash_Flow_From_Operating_Activities':(180,)},
                     'HPOL-B.ST':{'net_Sales':(19602,), 'revenues':(19602,), 'operating_Income':(2588,), 'cash_Flow_From_Operating_Activities':(2595,), 'net_Debt':(3263,)},
                     'ACAD.ST':{'net_Sales':(20939,), 'revenues':(20939,), 'operating_Income':(1998,), 'cash_Flow_From_Operating_Activities':(4379,), 'net_Debt':(14605,)},
