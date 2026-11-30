@@ -1985,6 +1985,34 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='XANO-B.ST':
+        # XANO Q3 2026 pp. 8-9, 12-14; consolidated SEK m, rounded.
+        # Other investment cash flow is net and not separately specified as
+        # gross capex. This is only a historical operating-cash indication.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-3299)>1.5) or
+            (net_sales is not None and abs(net_sales-3299)>1.5) or
+            ebit is None or abs(ebit-206)>1.5 or
+            ocf is None or abs(ocf-201)>1.5):
+            return None
+        tax=0.206
+        # Retain impairments in the total noncash addback, not in EBITA.
+        # R12 cash working capital -84, other investment cash outflow -94.
+        return {'fcff':(206*(1-tax)+169-84-94)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/48/4416538/4346037.pdf',),
+                'fcff_note':('XANO R12: historisk FCFF-indikation med modellskatt 20,6 %, '
+                             'totala av- och nedskrivningar, rörelsekapital och övrigt nettoinvesteringskassaflöde. '
+                             'Ej separat brutto-capex, exklusive förvärv; inte normaliserat FCFF. '
+                             'Ny leasing, Veldkamp pro forma, konvertibler och tilläggsköpeskilling behöver avstämmas. '
+                             'Ingen EBITA härleds från total D&A.')}
+
     if symbol=='MIPS.ST':
         # Mips Q3 2026 pp. 2, 10, 22: consolidated SEK m, rounded.
         # Historical EBIT-based FCFF indication, not a cash-interest bridge.
@@ -3980,7 +4008,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4468,6 +4496,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='XANO-B.ST':
+                audit.append('XANO: verifiera separat immateriell avskrivning, Veldkamp pro forma, konvertibler, A/B-aktier, tilläggsköpeskilling och nya leasinginvesteringar; historisk FCFF-indikation ej prognosunderlag.')
             if symbol=='SOBI.ST':
                 audit.append('Sobi: förvärv, tilläggsköpeskillingar, leasing och normaliserade produktinvesteringar behöver avstämmas.')
             if symbol=='TROAX.ST':
@@ -4519,6 +4549,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='XANO-B.ST':
+                adjusted_debt=None  # XANO convertible debt, acquisition and gross capex bridge unresolved.
             if symbol=='SOBI.ST':
                 adjusted_debt=None  # Sobi acquisition and full enterprise-value bridge unresolved.
             if symbol=='TROAX.ST':
