@@ -2405,6 +2405,30 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='SOBI.ST':
+        # Q3 2026 issuer report, pp. 3-4, 16-17. FY25 + 9M26 - 9M25.
+        # All amounts in original SEK millions, not trading-currency conversions.
+        if str(period)[:10]!='2026-09-30':
+            return None
+        if str(record.get('currency','')).upper()!='SEK':
+            return None
+        revenue=bd_field(record,'revenues')
+        sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if (revenue is None and sales is None) or any(abs(v-31971)>1.5 for v in (revenue,sales) if v is not None) or ebit is None or abs(ebit-9078)>1.5:
+            return None
+        result={'value':12067e6,'provider_ebita_variants':(12519e6,12801e6),
+                'ebita_tolerance':1.5e6,
+                'ebita_note':'R12 IFRS EBIT 9078 + separat immateriell amortering 2989 MSEK; nedskrivning 452 kvar i EBITA. Bolagets APM EBITA 12519 och justerad EBITA 12801 exkluderar ytterligare poster.',
+                'sources':['https://www.sobi.com/sites/sobi/files/pr/202610269994-1.pdf']}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-7889)<=1.5:
+            # EBIT*(1-tax)+D&A incl. impairment+cash working-capital changes
+            # minus intangible, prepaid intangible, tangible and production investments.
+            result.update(fcff=(9078*(1-.206)+3603-2357-1495)*1e6,
+                          fcff_tax_rate=.206,
+                          fcff_note='Historisk R12-indikation: IFRS EBIT, modellskatt 20,6 %, av- och nedskrivningar, kassaflödesförändring rörelsekapital och investeringar inkl. produkträttigheter/förskott. Exkluderar rörelseförvärv och nya leasinginvesteringar; inte normaliserad prognos.')
+        return result
     if symbol=='TROAX.ST':
         # Troax Q3 2026 pp. 8, 16-17. Original consolidated EUR millions.
         # R12 reported EBIT plus only separately disclosed acquisition amortisation.
@@ -3956,7 +3980,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4444,6 +4468,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='SOBI.ST':
+                audit.append('Sobi: förvärv, tilläggsköpeskillingar, leasing och normaliserade produktinvesteringar behöver avstämmas.')
             if symbol=='TROAX.ST':
                 audit.append('Troax: Vichnet ingår endast del av R12; verifiera pro forma resultat, tilläggsköpeskilling, leasing, återköp och separata kassaflödesposter före riktkurs.')
             if symbol=='ATT.ST':
@@ -4493,6 +4519,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='SOBI.ST':
+                adjusted_debt=None  # Sobi acquisition and full enterprise-value bridge unresolved.
             if symbol=='TROAX.ST':
                 adjusted_debt=None  # Troax pro forma and normalized cash-flow bridge incomplete.
             if symbol=='ATT.ST':
