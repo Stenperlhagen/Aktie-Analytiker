@@ -108,6 +108,25 @@ class QualityTests(unittest.TestCase):
             self.assertEqual(calc(record,[dict(quarters[0],**{key:value}),*quarters[1:]],end),{})
         self.assertEqual(calc(record,quarters[:3],end),{})
         self.assertEqual(calc(record,quarters+[quarters[0]],end),{})
+        # A conflicting alias cannot be repaired by overwriting the canonical
+        # value with an otherwise correctly reconciled four-quarter sum.
+        for conflicting in (dict(record,ebita=48,EBITA=99),
+                            dict(record,revenues=400,Revenues=999),
+                            dict(record,capital_Expenditure=-16,capitalExpenditure=16)):
+            self.assertEqual(calc(conflicting,quarters,end),{})
+        for conflicting in (dict(quarters[0],EBITA=99),
+                            dict(quarters[0],reportEndDate="2026-06-30")):
+            self.assertEqual(calc(record,[conflicting,*quarters[1:]],end),{})
+        self.assertEqual(calc(dict(record,ebita=48,EBITA="48"),quarters,end)["capital_Expenditure"],-16)
+
+    def test_unresolved_official_ebita_conflict_is_not_replaced_by_secondary_value(self):
+        # Assert the live valuation engine's conflict branch and both fallback
+        # guards; the test suite extracts functions without importing Streamlit.
+        self.assertIn("ebita_conflict=True\\n                                rebita=None",SOURCE)
+        self.assertIn("if rebita is None and rebit is not None and not ebita_conflict:",SOURCE)
+        self.assertIn("if rebita is None and not ebita_conflict: rebita=bridge.get('ebita')",SOURCE)
+        self.assertIn("EBITA i Börsdata och avstämd bolagsrapport motsäger varandra",SOURCE)
+
         self.assertEqual(calc(record,quarters,"2026-06-30"),{})
         incomplete=[dict(quarters[0],capital_Expenditure=None),*quarters[1:]]
         self.assertNotIn("capital_Expenditure",calc(record,incomplete,end))
