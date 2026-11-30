@@ -1252,6 +1252,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("HPOL-B.ST",30000e6,1,3263e6,2755e6))
         self.assertIn("adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.",SOURCE)
 
+    def test_mips_historical_fcff_requires_same_period_and_no_ebita_proxy(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":744,"net_Sales":744,
+                "operating_Income":245,"cash_Flow_From_Operating_Activities":180}
+        end="2026-09-30"
+        result=calc("MIPS.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],117530000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertNotIn("value",result)
+        for key,value in (("currency","EUR"),("revenues",533),("net_Sales",533),
+                          ("operating_Income",156),("cash_Flow_From_Operating_Activities",148)):
+            self.assertIsNone(calc("MIPS.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("MIPS.ST",record,"2025-12-31"))
+        self.assertIsNone(market_ev("MIPS.ST",10000e6,1,104e6,250e6))
+        self.assertIn("adjusted_debt=None  # Mips contingent consideration",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
