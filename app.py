@@ -680,6 +680,8 @@ def fetch(ticker):
             info['_price_source']='Yahoo Finance (matchad reserv, stängning '+reserve['date']+')'
     records,r12_error=borsapi_r12_response(ticker,borsapi_key())
     if r12_error: errors['Börsdata R12']=r12_error
+    # Distinguish a rejected primary response from an unavailable endpoint.
+    info['_r12_integrity_rejected']=r12_error=='Inga verifierbara historiska R12-perioder.'
     if records:
         rec=records[0]
         if str(rec.get('currency') or '').upper()==info.get('financialCurrency'):
@@ -4056,6 +4058,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             # Prefer a complete, currency-matched trailing report bundle; never mix annual cash flows with R12 earnings.
             r12_sales=None
             r12_used=False
+            r12_integrity_block=bool(use_roic and info.get('_r12_integrity_rejected'))
             if use_roic:
                 records=borsapi_r12_records(symbol,borsapi_key())
                 if records:
@@ -4141,6 +4144,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                                  (not common or rdate>=pd.Timestamp(common[0])) and
                                  bool(rccy) and rccy==report and rebit is not None and
                                  rsales is not None and rsales>0)
+                    # If a current primary report exists but cannot be reconciled,
+                    # annual inputs remain historical references, not a current target.
+                    if not current_r12 and (pd.isna(rdate) or not common or rdate>=pd.Timestamp(common[0])):
+                        r12_integrity_block=True
                     if current_r12:
                         earnings=rebita if rebita is not None else rebit
                         earnings_label='EBITA' if rebita is not None else 'EBIT'
@@ -4179,7 +4186,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             # verified FCFF, or to substitute older hard-coded share counts.
             has_usable_annual=(earnings is not None and debt is not None and
                                (earnings_label!='EBIT' or fcff is not None))
-            allow_report_fallback=(not has_complete_model and not r12_used and not has_usable_annual and
+            allow_report_fallback=(not r12_integrity_block and not has_complete_model and not r12_used and not has_usable_annual and
                                    report=='SEK' and currency=='SEK' and
                                    0<=(pd.Timestamp.today().normalize()-fallback_date).days<=180 and
                                    (pd.isna(model_date) or model_date<=fallback_date))
@@ -4302,6 +4309,9 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Knowit: negativt bokfört minoritetsintresse är inte negativt marknadsvärde; verifiera minoritet, övriga skuldåtaganden och normaliserat kassaflöde före värdering.')
             if symbol=='OEM-B.ST' and r12_used:
                 audit.append('OEM: minoritetsintresse värderas till rapporterat bokfört värde som modellantagande; verifiera verkligt värde, förvärvsoptioner, investeringar och pro forma konsolidering före signal.')
+            if r12_integrity_block:
+                audit.append('R12: primärrapportens period, valuta eller resultatankare ej verifierbara; årsunderlag visas endast historiskt och riktkurs spärras.')
+                out['r12_integrity_block']=True
             out['audit']=audit
             out['inputs']={earnings_label:earnings,'Nettoskuld':debt,'Antal aktier':shares,'FCFF':fcff,'Valutakurs':fx}
             if out.get('minority_book_value') is not None: out['inputs']['Minoritetsintresse (bokfört värde)']=out['minority_book_value']
@@ -4409,6 +4419,9 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             out['models']['Normaliserad P/E (reservmodell)']=normal_profit*fx/shares*pe
             out['inputs']={'Normaliserad stamaktievinst':normal_profit,'Antal aktier':shares,'Valutakurs':fx,'Modell-P/E':pe}
             out['period']=str(sorted(fin.columns,reverse=True)[0])[:10]
+    if out.get('r12_integrity_block'):
+        out['models']={}
+        out.pop('reverse_growth',None)
     if out['models']:
         out['target']=sum(out['models'].values())/len(out['models'])
         out['method']=' + '.join(out['models'])
