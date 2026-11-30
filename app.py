@@ -2405,6 +2405,42 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='ATT.ST':
+        # Attendo Q3 2026 pp. 6, 18, 20; original consolidated SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025. Keep IFRS 16 and IAC in
+        # reported EBIT; add only separately disclosed acquisition amortisation.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (19119,19151))>1.5) or
+            (net_sales is not None and abs(net_sales-19119)>1.5) or
+            ebit is None or abs(ebit-2082)>1.5):
+            return None
+        result={'value':(2082+101+79-75)*1e6,
+                'provider_ebita_variants':(2186e6,2140e6),
+                'sources':('https://storage.mfn.se/6b17c0f2-8e02-49ee-b130-5f369e561fb1/attendo-q3-2026-report.pdf',),
+                'ebita_note':'Attendo R12: rapporterat IFRS EBIT 2 082 Mkr plus särredovisade förvärvsrelaterade immateriella av- och nedskrivningar 105 Mkr. Bolagets EBITA exklusive jämförelsestörande poster 2 140 Mkr och leasingjusterade EBITA är andra mått; avrundning i rapporten.'}
+        debt=bd_field(record,'net_Debt')
+        if debt is not None and abs(debt-15696)<=1.5:
+            result.update(net_debt=15696e6,
+                          debt_note='Attendo: rapporterad nettoskuld inklusive IFRS 16 15 696 Mkr per 30 september; leasingjusterad nettoskuld 2 222 Mkr är inte jämförbar.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-3081)<=1.5:
+            # IFRS OCF includes paid taxes, net cash interest and lease interest.
+            # Reverse those items, apply model tax to EBIT and subtract gross cash capex.
+            # New noncash right-of-use investment is NOT captured here.
+            tax=0.206
+            cash_tax=150+194-154
+            interest=138+92-104
+            lease_interest=680+491-513
+            capex=201+134-144
+            result.update(fcff=(3081+cash_tax+interest+lease_interest-2082*tax-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Attendo R12: historisk IFRS FCFF-indikation före nya nyttjanderättsinvesteringar, med återlagd kassaskatt och betald nettoränta inklusive leasingränta, modellskatt 20,6 % och kontanta bruttoinvesteringar. Bolagets leasingjusterade FCFF 1 370 Mkr är ett separat mått. Normalisering av nya leasingåtaganden, förvärv och aktieåterköp krävs före DCF.')
+        return result
     if symbol=='HPOL-B.ST':
         # HEXPOL Q3 2026 pp. 1, 12-14, 20-22; original consolidated SEK m.
         if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
@@ -3894,7 +3930,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4382,6 +4418,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='ATT.ST':
+                audit.append('Attendo: IFRS 16, nya nyttjanderättsinvesteringar, förvärv och aktuell aktiestock efter återköp måste avstämmas; riktkurs spärrad.')
             if symbol=='ACAD.ST':
                 audit.append('AcadeMedia: historiskt IFRS-kassaflöde före nya nyttjanderättsinvesteringar; verifiera leasing, förvärv, kapitalstruktur och normaliserat investeringsbehov innan riktkurs.')
             if symbol=='SCST.ST':
@@ -4427,6 +4465,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='ATT.ST':
+                adjusted_debt=None  # Attendo lease investment, acquisitions and post-buyback shares not fully reconciled.
             if symbol=='ACAD.ST':
                 adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.
             if symbol=='DUNI.ST':
