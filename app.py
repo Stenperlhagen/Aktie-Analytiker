@@ -2273,6 +2273,39 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='HEM.ST':
+        # Hemnet Q3 2026 pp. 5, 11–12; FY2025 p. 5. Consolidated SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025; amortisation of intangibles only.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        expected_ebit=464.0
+        # Report distinguishes net sales, total income and capitalised own work.
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (1268.5,1270.3,1286.7,1288.5))>0.25) or
+            (net_sales is not None and abs(net_sales-1268.5)>0.25) or
+            ebit is None or abs(ebit-expected_ebit)>0.25):
+            return None
+        result={'value':(expected_ebit+78.7+60.3-58.4)*1e6,
+                'sources':('https://storage.mfn.se/b0091e57-4fad-4e48-beda-f4708d53fcf0/hemnet-quarterly-report-q3-2026-swe.pdf',
+                           'https://www.hemnetgroup.se/files/mfn/2019794a-5d6c-4f5c-b9e2-a9a5b2db58f0/hemnet-quarterly-report-q4-2025-swe.pdf'),
+                'ebita_note':'Hemnet R12: EBIT 464,0 Mkr plus immateriella avskrivningar 80,6 Mkr; beräknad EBITA 544,6 Mkr.'}
+        debt=bd_field(record,'net_Debt')
+        # Reconcile either lease-inclusive or separately disclosed bank net debt.
+        if debt is not None and min(abs(debt-v) for v in (717.5,704.3))<=0.25:
+            result.update(net_debt=717.5e6,debt_note='Hemnet: rapporterad nettoskuld inklusive leasingskulder per 2026-09-30.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-415.3)<=0.25:
+            tax=0.206
+            noncash=94.9+72.0-70.6
+            wc=3.6+51.1-31.8
+            capex=(23.5+19.4-17.9)+(2.2+0.6-1.9)
+            result.update(fcff=(expected_ebit*(1-tax)+noncash+wc-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Hemnet R12: historiskt beräknad FCFF-indikation med modellskatt 20,6 %, rapporterade icke kassaflödespåverkande poster, rörelsekapital och bruttoinvesteringar. Nya nyttjanderättsinvesteringar, återköp och strategiomläggning måste avstämmas före prognos.')
+        return result
     if symbol=='ELUX-B.ST':
         # Electrolux Q3 2026 pp. 18–20, 28: consolidated SEK m.
         # R12 = FY2025 + 9M2026 - 9M2025, not adjusted EBIT.
@@ -4047,6 +4080,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Addnode: pensionsåtaganden ej separat kvantifierade i delårsrapporten; riktkurs spärrad tills komplett EV-brygga verifierats.')
             if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
                 audit.append('H&M: verifiera nya nyttjanderättsinvesteringar, leasingskulder och minoritetsintressen före värdering av historiskt FCFF.')
+            if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
+                audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
             if symbol=='ELUX-B.ST':
                 audit.append('Electrolux: nyemission, samriskbolag, minoritetsintresse 435 Mkr och normaliserat FCFF efter omstrukturering måste avstämmas; riktkurs spärrad.')
             if symbol=='KNOW.ST':
@@ -4071,6 +4106,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
             if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
                 adjusted_debt=None  # Historical FCFF excludes new right-of-use investment.
+            if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
+                adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
             if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'):
