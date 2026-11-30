@@ -1185,6 +1185,25 @@ class QualityTests(unittest.TestCase):
         self.assertAlmostEqual(market_ev("AAK.ST",10000e6,1,2500e6,1000e6),12.5)
         self.assertIn("adjusted_debt=None  # Duni: minority interests and new lease commitments not reconciled.",SOURCE)
 
+    def test_overview_ev_gate_matches_audit_for_all_fallbacks(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("verified_market_ev_ebita",ns)
+        overview=load_function("overview_verified_market_ev_ebita",ns)
+        for info in ({},{"_cap_verified":False}):
+            self.assertIsNone(overview(info,"AAK.ST",10000e6,1,2500e6,1000e6))
+        info={"_cap_verified":True}
+        self.assertAlmostEqual(overview(info,"AAK.ST",10000e6,1,2500e6,1000e6),12.5)
+        self.assertAlmostEqual(overview(info,"AAK.ST",10000e6,2,2500e6,1000e6),7.5)
+        for symbol in ("SDIP-B.ST","ELUX-B.ST","RVRC.ST","DUNI.ST","SCST.ST","OEM-B.ST"):
+            self.assertIsNone(overview(info,symbol,10000e6,1,2500e6,1000e6))
+        self.assertAlmostEqual(overview(info,"OEM-B.ST",10000e6,1,2500e6,1000e6,100e6),12.6)
+        section=SOURCE.split("# EV/EBITA visar endast verifierad beräkning",1)[1].split("def reported_operating_metrics",1)[0]
+        assignments=[line.strip() for line in section.splitlines() if line.strip().startswith("ev_ebita=")]
+        for line in assignments:
+            self.assertTrue("overview_verified_market_ev_ebita(" in line or line.startswith("ev_ebita=None"),line)
+        self.assertIn("ebita=ev_ebita=None",section)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
