@@ -17,6 +17,32 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_capitalization_never_uses_older_share_count_when_latest_missing(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        load_function("numeric",ns)
+        load_function("val",ns)
+        load_function("bd_field",ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        ns["borsapi_instruments"]=lambda *_: ([],"")
+        today=pd.Timestamp.now().normalize()
+        latest={"report_End_Date":str((today-pd.Timedelta(days=30)).date()),"number_Of_Shares":None}
+        prior={"report_End_Date":str((today-pd.Timedelta(days=120)).date()),"number_Of_Shares":10}
+        info={"currentPrice":50,"currency":"SEK","sharesOutstanding":10000000}
+        ns["borsapi_r12_response"]=lambda *_: ([latest,prior],"")
+        result=calc("TEST.ST",info,{},pd.DataFrame(),pd.DataFrame())
+        self.assertIsNone(result["shares"])
+        self.assertFalse(result["verified"])
+        ns["borsapi_r12_response"]=lambda *_: ([dict(latest,number_Of_Shares=12),prior],"")
+        result=calc("TEST.ST",info,{},pd.DataFrame(),pd.DataFrame())
+        self.assertEqual(result["shares"],12e6)
+        self.assertEqual(result["market_cap"],600e6)
+        self.assertTrue(result["verified"])
+        ns["borsapi_r12_response"]=lambda *_: ([],"Inga verifierbara historiska R12-perioder.")
+        result=calc("AAK.ST",info,{},pd.DataFrame(),pd.DataFrame())
+        self.assertIsNone(result["shares"])
+        self.assertFalse(result["verified"])
+
     def test_provider_normalized_field_aliases_are_order_independent(self):
         ns={"re":re,"math":math}
         load_function("numeric",ns)
