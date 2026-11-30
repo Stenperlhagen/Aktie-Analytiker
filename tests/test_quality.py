@@ -961,6 +961,29 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("BERG-B.ST",record,"2026-03-31"))
         self.assertIn("adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.",SOURCE)
 
+    def test_sdiptech_reported_r12_group_ebita_cash_and_debt(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        end="2026-09-30"
+        record={"currency":"SEK","revenues":5312,"net_Sales":5182,
+                "operating_Income":900,"cash_Flow_From_Operating_Activities":773,"net_Debt":3089}
+        result=calc("SDIP-B.ST",record,end)
+        self.assertEqual(result["value"],1058e6)
+        self.assertIn(1053e6,result["provider_ebita_variants"])
+        self.assertAlmostEqual(result["fcff"],883.6e6,delta=0.01)
+        self.assertEqual(result["net_debt"],3810e6)
+        self.assertEqual(result["minority_book_value"],8e6)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        for key,value in (("currency","EUR"),("revenues",4877),
+                          ("net_Sales",4877),("operating_Income",454)):
+            self.assertIsNone(calc("SDIP-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("SDIP-B.ST",record,"2025-12-31"))
+        self.assertNotIn("fcff",calc("SDIP-B.ST",dict(record,cash_Flow_From_Operating_Activities=886),end))
+        self.assertNotIn("net_debt",calc("SDIP-B.ST",dict(record,net_Debt=3016),end))
+        self.assertIn("('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SDIP-B.ST')",SOURCE)
+
     def test_hemnet_official_r12_ebita_cash_and_debt(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
