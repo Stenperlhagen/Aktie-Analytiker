@@ -2336,6 +2336,40 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='SDIP-B.ST':
+        # Sdiptech Q3 2026 pp. 1, 10, 12, 19. Consolidated continuing
+        # operations, reported SEK m. Distinguish core and adjusted EBITA.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5182,5312))>1.5) or
+            (net_sales is not None and abs(net_sales-5182)>1.5) or
+            ebit is None or abs(ebit-900)>1.5):
+            return None
+        result={'value':1058e6,
+                'provider_ebita_variants':(1053e6,1057e6),
+                'sources':('https://storage.mfn.se/a9a080ef-5e18-49c1-a73f-a4c63c087543/sdiptech-interim-report-q3.pdf',),
+                'ebita_note':'Sdiptech R12: rapporterad koncern-EBITA 1 058 Mkr; EBIT 900 Mkr. Justerad EBITA 1 053 Mkr och kärnverksamhetens EBITA är separata mått. Bolagets EBITA inkluderar återläggning av immateriella av- och nedskrivningar enligt bryggan på s. 19.'}
+        debt=bd_field(record,'net_Debt')
+        # Net financial debt 3,089 includes leases and derivatives.
+        # Add contingent consideration 721 only once; minority book
+        # equity 8 is not necessarily its market value.
+        if debt is not None and min(abs(debt-v) for v in (3014,3089,3735,3810))<=1.5:
+            result.update(net_debt=3810e6,minority_book_value=8e6,
+                          debt_note='Sdiptech: rapporterad total räntebärande nettoskuld 3 810 Mkr inklusive leasing, derivat och villkorade köpeskillingar. Minoritetsintresse 8 Mkr bokfört; marknadsvärde och övriga åtaganden behöver verifieras.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-773)<=1.5:
+            tax=0.206
+            da=186+157
+            wc=-7-168+172
+            capex=70+101
+            result.update(fcff=(900*(1-tax)+da+wc-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Sdiptech R12: historisk FCFF-indikation från rapporterat EBIT, modellskatt 20,6 %, av- och nedskrivningar, rörelsekapital och bruttoinvesteringar. Före förvärv och leasingamortering; avyttringseffekter, villkorade köpeskillingar, framtida förvärv och investeringar måste normaliseras före prognos.')
+        return result
     if symbol=='HEM.ST':
         # Hemnet Q3 2026 pp. 5, 11–12; FY2025 p. 5. Consolidated SEK m.
         # R12 = FY2025 + 9M2026 - 9M2025; amortisation of intangibles only.
@@ -4153,6 +4187,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
+            if symbol=='SDIP-B.ST':
+                audit.append('Sdiptech: avyttringar, nya förvärv, minoritetsintresse och återkommande investeringar inklusive leasing måste avstämmas före riktkurs.')
             if symbol=='ELUX-B.ST':
                 audit.append('Electrolux: nyemission, samriskbolag, minoritetsintresse 435 Mkr och normaliserat FCFF efter omstrukturering måste avstämmas; riktkurs spärrad.')
             if symbol=='KNOW.ST':
@@ -4183,7 +4219,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
-            if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'):
+            if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SDIP-B.ST'):
                 adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.
             if symbol=='OEM-B.ST':
                 minority=out.get('minority_book_value')
