@@ -1315,6 +1315,32 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MIPS.ST",10000e6,1,104e6,250e6))
         self.assertIn("adjusted_debt=None  # Mips contingent consideration",SOURCE)
 
+    def test_attendo_r12_ifrs_ebita_and_cash_flow_not_lease_adjusted(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":19151,"net_Sales":19119,
+                "operating_Income":2082,"net_Debt":15696,
+                "cash_Flow_From_Operating_Activities":3081}
+        end="2026-09-30"
+        result=calc("ATT.ST",record,end)
+        self.assertEqual(result["value"],2187e6)
+        self.assertEqual(result["net_debt"],15696e6)
+        self.assertAlmostEqual(result["fcff"],3435108000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertIn(2140e6,result["provider_ebita_variants"])
+        self.assertEqual(calc("ATT.ST",dict(record,revenues=19119),end)["value"],2187e6)
+        for key,value in (("currency","EUR"),("revenues",18991),("net_Sales",18991),
+                          ("operating_Income",2036)):
+            self.assertIsNone(calc("ATT.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("ATT.ST",record,"2025-12-31"))
+        self.assertNotIn("fcff",calc("ATT.ST",dict(record,cash_Flow_From_Operating_Activities=1554),end))
+        self.assertNotIn("net_debt",calc("ATT.ST",dict(record,net_Debt=2222),end))
+        self.assertIsNone(market_ev("ATT.ST",20000e6,1,15696e6,2187e6))
+        self.assertIn("adjusted_debt=None  # Attendo lease investment",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
