@@ -1905,23 +1905,26 @@ def verified_capitalization(symbol,info,quick,fin,history):
         'BOL.ST':(283962452,'2026-09-30','Boliden Q3: utestående aktier'),
         'WBGR-B.ST':(175988388,'2026-09-30','Wästbygg Q3: efter emission')
     }
-    if symbol in known:
+    # Never fill a missing latest share count with an older quarter: issuance,
+    # buybacks and splits may have changed the denominator between periods.
+    records,share_error=borsapi_r12_response(symbol,borsapi_key()) if borsapi_key() else ([],None)
+    latest=records[0] if records else {}
+    latest_date=str(latest.get('report_End_Date') or latest.get('reportEndDate') or '')[:10]
+    rejected=share_error=='Inga verifierbara historiska R12-perioder.'
+    if symbol in known and not rejected:
         n,d,label=known[symbol]
-        if 0<=(pd.Timestamp.now().normalize()-pd.Timestamp(d)).days<=180:
+        if (not latest_date or d>=latest_date) and 0<=(pd.Timestamp.now().normalize()-pd.Timestamp(d)).days<=180:
             shares,date,source=float(n),d,label
-    if shares is None and borsapi_key():
-        for record in borsapi_r12_records(symbol,borsapi_key()):
-            d=str(record.get('report_End_Date') or record.get('reportEndDate') or '')[:10]
-            try: age=(pd.Timestamp.now().normalize()-pd.Timestamp(d)).days
-            except (ValueError,TypeError): continue
-            n=bd_field(record,'number_Of_Shares')
-            if 0<=age<=180 and n is not None and 0<n<1000000:
-                shares,date,source=n*1e6,d,'Börsdata R12: rapporterat aktieantal'
-                break
+    if shares is None and latest and not rejected:
+        try: age=(pd.Timestamp.now().normalize()-pd.Timestamp(latest_date)).days
+        except (ValueError,TypeError): age=-1
+        n=bd_field(latest,'number_Of_Shares')
+        if 0<=age<=180 and n is not None and 0<n<1000000:
+            shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
     result={'market_cap':None,'shares':shares,'source':source or 'Aktuellt aktieantal ej verifierat',
             'warnings':[],'verified':False}
     if shares is None:
-        result['warnings'].append('Ingen kontrollerbar aktiestock: Yahoo-börsvärde underkänns.')
+        result['warnings'].append('Ingen kontrollerbar aktuell aktiestock: äldre kvartal eller Yahoo-aktieantal används inte.')
         return result
     if price is None or price<=0 or not (info.get('currency') or quick.get('currency')):
         result['warnings'].append('Aktuell aktiekurs eller handelsvaluta saknas.')
