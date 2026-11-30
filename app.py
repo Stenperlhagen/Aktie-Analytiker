@@ -765,13 +765,17 @@ def fetch(ticker):
     info['_cap_source']=capitalization['source']
     info['_cap_warnings']=capitalization['warnings']
     info['_cap_verified']=capitalization['verified']
+    # A provider market cap (KPI 50) is not evidence of the share denominator
+    # or the rights/value of additional equity classes.
+    info['_capital_structure_verified']=capital_structure_verified
     info['_preferred_cap']=capitalization.get('preferred_cap') if capital_structure_verified else None
     info['_common_cap']=capitalization.get('common_cap')
     info['marketCap']=capitalization['market_cap']
     quick['market_cap']=capitalization['market_cap']
-    if capitalization['shares'] is not None:
-        info['sharesOutstanding']=capitalization['shares']
-        quick['shares']=capitalization['shares']
+    # Explicitly overwrite both slots, including None: an unmatched Yahoo
+    # share count must not survive the failed primary-source share check.
+    info['sharesOutstanding']=capitalization['shares']
+    quick['shares']=capitalization['shares']
     return info or {}, history, fin, cash, balance, quick or {}, errors
 
 @st.cache_data(ttl=3600,show_spinner=False)
@@ -4736,10 +4740,15 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     if out.get('audit'):
         out['missing'].extend(out['audit'])
         if target is not None: out['unreviewed_target']=target
-    if not info.get('_cap_verified'):
+    if info.get('_capital_structure_verified') is False:
+        out.setdefault('audit',[]).append('Aktuell aktiestock eller övriga aktieslag ej verifierade; börsvärde från KPI 50 räcker inte för riktkurs.')
+        out['missing'].append(out['audit'][-1])
+    if not info.get('_cap_verified') or info.get('_capital_structure_verified') is False:
         out['target']=None
         target=None
         out['models']={}
+        out.pop('reverse_growth',None)
+        out.pop('unreviewed_target',None)
     if target is not None and price is not None and price>0:
         out['upside']=(target/price-1)*100
         out['buy_limit']=target*0.8
