@@ -46,6 +46,36 @@ class QualityTests(unittest.TestCase):
             self.assertEqual(calc("TEST.ST",[conflict,latest,prior],as_of),[])
         self.assertEqual(calc("TEST.ST",[prior,latest,dict(prior,revenues=99)],as_of),[latest])
 
+    def test_primary_conflicting_end_date_aliases_block_current_snapshot(self):
+        ns={"pd":pd,"re":re,"math":math}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("verified_r12_periods",ns)
+        current={"report_End_Date":"2026-09-30","currency":"SEK","revenues":100}
+        prior=dict(current,report_End_Date="2026-06-30")
+        for other in ("2026-06-30","2099-09-30","invalid"):
+            conflict=dict(current,reportEndDate=other)
+            self.assertEqual(calc("TEST.ST",[prior,conflict],"2026-11-30"),[])
+            self.assertEqual(calc("TEST.ST",[current,prior,conflict],"2026-11-30"),[])
+            self.assertEqual(calc("TEST.ST",[conflict,prior,current],"2026-11-30"),[])
+        identical=dict(current,reportEndDate="2026-09-30T00:00:00Z")
+        self.assertEqual(calc("TEST.ST",[prior,identical],"2026-11-30"),[identical,prior])
+        old=dict(prior,reportEndDate="2026-03-31")
+        self.assertEqual(calc("TEST.ST",[old,current],"2026-11-30"),[current])
+
+        annual=load_function("borsapi_annual_frames",ns)
+        latest={"period":5,"currency":"SEK","report_End_Date":"2025-12-31",
+                "revenues":100,"operating_Income":10,"total_Equity":40}
+        previous=dict(latest,report_End_Date="2024-12-31")
+        for other in ("2024-12-31","2099-12-31","invalid"):
+            conflict=dict(latest,reportEndDate=other)
+            ns["borsapi_reports"]=lambda *_, c=conflict: ({"periods":[previous,c]},"")
+            self.assertIsNone(annual("TEST.ST","test")[0])
+            ns["borsapi_reports"]=lambda *_, c=conflict: ({"periods":[latest,previous,c]},"")
+            self.assertIsNone(annual("TEST.ST","test")[0])
+        ns["borsapi_reports"]=lambda *_: ({"periods":[dict(latest,reportEndDate="2025-12-31T00:00:00Z"),previous]},"")
+        self.assertEqual(annual("TEST.ST","test")[0][0],"SEK")
+
     def test_annual_primary_rejects_future_and_ambiguous_snapshots(self):
         ns={"pd":pd,"re":re,"math":math}
         load_function("numeric",ns)
