@@ -79,7 +79,22 @@ def live_audit_adapters(adapters):
     return {name:adapter if name in uncached else lru_cache(maxsize=512)(adapter)
             for name,adapter in adapters.items()}
 
+def avanza_registry_identity_matches(entry, snapshot):
+    # Compare independently observed listing evidence, including actual API ticker.
+    normalize=lambda value: re.sub(r'[^A-Z0-9]','',str(value or '').upper())
+    return bool(snapshot.get('verified') and entry.get('orderbook_id') and
+                str(entry['orderbook_id'])==str(snapshot.get('id')) and
+                entry.get('isin') and entry['isin']==snapshot.get('isin') and
+                entry.get('currency') and entry['currency']==snapshot.get('currency') and
+                entry.get('market_code') and entry['market_code']==snapshot.get('market') and
+                normalize(entry.get('ticker')) and normalize(entry.get('ticker'))==normalize(snapshot.get('ticker')))
+
 def tests():
+    entry={'orderbook_id':'123','isin':'SE0011337708','currency':'SEK','market_code':'XSTO','ticker':'AAK B'}
+    snapshot={'verified':True,'id':'123','isin':'SE0011337708','currency':'SEK','market':'XSTO','ticker':'AAK-B'}
+    assert avanza_registry_identity_matches(entry,snapshot)
+    for key,value in [('verified',False),('id','124'),('isin','SE0000000000'),('currency','EUR'),('market','FNSE'),('ticker','AAK A'),('ticker',None)]:
+        assert not avanza_registry_identity_matches(entry,{**snapshot,key:value})
     # Exercise the actual live setup, not only the pure reconciliation function.
     # Different records for the same instrument/period must not reuse a result.
     calls=[]
@@ -171,7 +186,7 @@ def tests():
                 assert not snapshot and error
             else:
                 assert not error and snapshot['id']=='900001' and snapshot['price']==123
-                assert snapshot['quote_timestamp']>0 and snapshot['verified']
+                assert snapshot['quote_timestamp']>0 and snapshot['verified'] and snapshot['ticker']=='AAK'
     # Yahoo is a last-resort quote, never an unverified ticker lookup.
     class FakeYahooQuote:
         def __init__(self, ticker='AAK.ST', currency='SEK', exchange='STO',
@@ -860,9 +875,7 @@ if __name__=='__main__':
                     assert abs(v['upside']-(v['target']/v['price']-1)*100)<1e-7, 'Inconsistent upside'
             avanza=info.get('_avanza_snapshot') or {}
             entry=registry[symbol]
-            registry_match=bool(avanza.get('verified') and str(entry.get('orderbook_id'))==str(avanza.get('id')) and
-                                entry.get('isin')==avanza.get('isin') and entry.get('currency')==avanza.get('currency') and
-                                entry.get('market_code')==avanza.get('market'))
+            registry_match=avanza_registry_identity_matches(entry,avanza)
             stamp=numeric(avanza.get('quote_timestamp'))
             quote_age=dt.datetime.now(dt.timezone.utc).timestamp()-stamp/1000 if stamp is not None else None
             fresh=bool(avanza.get('verified') and numeric(avanza.get('price')) is not None and avanza['price']>0 and quote_age is not None and 0<=quote_age<=7*86400 and avanza.get('currency')==v.get('currency'))
@@ -901,6 +914,17 @@ if __name__=='__main__':
     print('Live Avanza fresh quote coverage:',sum(bool(r.get('avanza_fresh_quote')) for r in rows),'of',len(rows),flush=True)
     print('Verified share structure coverage:',sum(bool(r.get('capital_structure_verified')) for r in rows),'of',len(rows),flush=True)
     print('Execution failures:',len(failures),flush=True)
+    # Emit only public tickers and Boolean diagnostic classifications, never licensed financial data.
+    for label,select in (
+        ('Unverified share structure',lambda r:not r.get('capital_structure_verified')),
+        ('Missing applicable EBITA',lambda r:r.get('ebita_status')=='Saknas EBITA'),
+        ('Missing comparable EV/EBITA',lambda r:r.get('ebita_status')=='Saknas jämförbar EV/EBITA'),
+        ('Missing applicable FCFF',lambda r:r.get('fcff_status')=='Saknas FCFF'),
+        ('Nonpositive applicable FCFF',lambda r:r.get('fcff_status')=='FCFF <= 0'),
+        ('Preliminary model review',lambda r:r.get('status')=='Preliminär värdering – kontroll krävs'),
+        ('Missing independent target',lambda r:not r.get('finite_positive_target')),
+    ):
+        print(label+' tickers:',','.join(sorted(r['ticker'] for r in rows if select(r))) or 'none',flush=True)
     if not any(row.get('annual_reports') for row in rows) or not any(row.get('price_history') for row in rows):
         raise AssertionError('No live annual reports or price history were loaded')
     if not any(row.get('finite_positive_target') for row in rows):
