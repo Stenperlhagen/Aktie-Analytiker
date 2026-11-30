@@ -1798,16 +1798,23 @@ def matched_primary_quarter_components(record, quarters, period):
                    for key in checked)
     if ambiguous(record): return {}
     dates=[end-pd.offsets.MonthEnd(3*i) for i in range(4)]
+    # Validate all date aliases before selecting the desired four quarters.
+    # Otherwise an out-of-window first alias can hide a conflicting snapshot
+    # whose second alias actually points into the valuation window.
+    def date_aliases(row):
+        return [pd.to_datetime(row[k],errors='coerce',utc=True)
+                for k in ('report_End_Date','reportEndDate') if row.get(k) is not None]
+    primary_aliases=date_aliases(record)
+    if any(pd.isna(d) or d.normalize()!=end for d in primary_aliases): return {}
     by_date={}
     for q in quarters:
         if not isinstance(q,dict): continue
-        date=pd.to_datetime(q.get('report_End_Date') or q.get('reportEndDate'),errors='coerce',utc=True)
-        if pd.isna(date) or date.normalize() not in dates: continue
-        date=date.normalize()
+        aliases=date_aliases(q)
+        candidate_dates={d.normalize() for d in aliases if not pd.isna(d)}
+        if not candidate_dates.intersection(dates): continue
+        if len(candidate_dates)!=1 or any(pd.isna(d) for d in aliases): return {}
+        date=next(iter(candidate_dates))
         if date in by_date or ambiguous(q): return {}
-        aliases=[pd.to_datetime(q[k],errors='coerce',utc=True)
-                 for k in ('report_End_Date','reportEndDate') if q.get(k) is not None]
-        if any(pd.isna(d) or d.normalize()!=date for d in aliases): return {}
         if str(q.get('currency') or '').upper()!=currency or str(q.get('period')) not in ('1','2','3','4'): return {}
         by_date[date]=q
     if set(by_date)!=set(dates): return {}
