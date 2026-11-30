@@ -1388,6 +1388,27 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("SOBI.ST",100000e6,1,14781e6,12067e6))
         self.assertIn("adjusted_debt=None  # Sobi acquisition",SOURCE)
 
+    def test_xano_cash_flow_indication_uses_r12_not_total_da_as_ebita(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":3299,"net_Sales":3299,
+                "operating_Income":206,"cash_Flow_From_Operating_Activities":201}
+        end="2026-09-30"
+        result=calc("XANO-B.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],154564000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],.206)
+        self.assertNotIn("value",result)
+        self.assertIn("Ej separat brutto-capex",result["fcff_note"])
+        for key,value in (("currency","EUR"),("revenues",3402),("net_Sales",2455),
+                          ("operating_Income",216),("cash_Flow_From_Operating_Activities",66)):
+            self.assertIsNone(calc("XANO-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("XANO-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("XANO-B.ST",3000e6,1,746e6,300e6))
+        self.assertIn("adjusted_debt=None  # XANO convertible debt",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
