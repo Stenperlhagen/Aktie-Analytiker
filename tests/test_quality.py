@@ -148,6 +148,21 @@ class QualityTests(unittest.TestCase):
                             dict(quarters[0],reportEndDate="2026-06-30")):
             self.assertEqual(calc(record,[conflicting,*quarters[1:]],end),{})
         self.assertEqual(calc(dict(record,ebita=48,EBITA="48"),quarters,end)["capital_Expenditure"],-16)
+        # A record with a hidden in-window alias must not be ignored, regardless
+        # of which date field appears first or where the row is in the response.
+        for outside in ("2025-09-30","2027-03-31","invalid"):
+            extra=dict(quarters[0],report_End_Date=outside,reportEndDate=end)
+            reverse=dict(quarters[0],reportEndDate=outside)
+            for suspect in (extra,reverse):
+                self.assertEqual(calc(record,quarters+[suspect],end),{})
+                self.assertEqual(calc(record,[suspect]+quarters,end),{})
+        for wrong in ("2026-06-30","invalid"):
+            self.assertEqual(calc(dict(record,report_End_Date=wrong),quarters,end),{})
+            self.assertEqual(calc(dict(record,report_End_Date=end,reportEndDate=wrong),quarters,end),{})
+        same=dict(record,report_End_Date=end,reportEndDate=end+"T00:00:00Z")
+        self.assertEqual(calc(same,quarters,end)["ebita"],48)
+        unrelated=dict(quarters[0],report_End_Date="2025-09-30",reportEndDate="2025-06-30")
+        self.assertEqual(calc(record,quarters+[unrelated],end)["ebita"],48)
 
         self.assertEqual(calc(record,quarters,"2026-06-30"),{})
         incomplete=[dict(quarters[0],capital_Expenditure=None),*quarters[1:]]
