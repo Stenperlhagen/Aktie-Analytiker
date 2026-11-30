@@ -1364,6 +1364,30 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("TROAX.ST",5000e6,11,183.5e6,28.4e6))
         self.assertIn("adjusted_debt=None  # Troax pro forma",SOURCE)
 
+    def test_sobi_r12_ebita_retains_impairment_and_fcff_includes_product_rights(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":31971,"net_Sales":31971,
+                "operating_Income":9078,"cash_Flow_From_Operating_Activities":7889,
+                "net_Debt":14781}
+        end="2026-09-30"
+        result=calc("SOBI.ST",record,end)
+        self.assertEqual(result["value"],12067e6)
+        self.assertEqual(result["provider_ebita_variants"],(12519e6,12801e6))
+        self.assertAlmostEqual(result["fcff"],6958932000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],.206)
+        self.assertNotIn("net_debt",result)
+        for key,value in (("currency","EUR"),("revenues",32000),
+                          ("net_Sales",32000),("operating_Income",9000)):
+            self.assertIsNone(calc("SOBI.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("SOBI.ST",record,"2026-06-30"))
+        self.assertNotIn("fcff",calc("SOBI.ST",dict(record,cash_Flow_From_Operating_Activities=7800),end))
+        self.assertIsNone(market_ev("SOBI.ST",100000e6,1,14781e6,12067e6))
+        self.assertIn("adjusted_debt=None  # Sobi acquisition",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
