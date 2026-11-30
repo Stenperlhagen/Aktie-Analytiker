@@ -1677,9 +1677,15 @@ def borsapi_annual_frames(symbol,api_key):
     for record in data.get('periods',[]):
         if not isinstance(record,dict) or str(record.get('period'))!='5' or not record.get('currency'):
             continue
-        date=pd.to_datetime(record.get('report_End_Date') or record.get('reportEndDate'),errors='coerce',utc=True)
-        if pd.isna(date) or date.normalize()>today: continue
-        date=date.tz_localize(None).normalize()
+        aliases=[pd.to_datetime(record[k],errors='coerce',utc=True)
+                 for k in ('report_End_Date','reportEndDate') if record.get(k) is not None]
+        dates={d.normalize() for d in aliases if not pd.isna(d)}
+        if len(dates)!=1 or any(pd.isna(d) for d in aliases):
+            conflicting.update(d.tz_localize(None) for d in dates if d<=today)
+            continue
+        date=next(iter(dates))
+        if date>today: continue
+        date=date.tz_localize(None)
         # Identical duplicates are harmless; conflicting snapshots cannot overwrite
         # one another by response order.
         if date in by_date and by_date[date]!=record:
@@ -1721,12 +1727,17 @@ def verified_r12_periods(symbol, records, as_of=None):
     if pd.isna(today): return []
     today=today.normalize()
     valid=[]
+    conflicting=set()
     for original in records:
         if not isinstance(original,dict): continue
         raw=original.get('report_End_Date') or original.get('reportEndDate')
-        date=pd.to_datetime(raw,errors='coerce',utc=True)
-        if pd.isna(date): continue
-        date=date.normalize()
+        aliases=[pd.to_datetime(original[k],errors='coerce',utc=True)
+                 for k in ('report_End_Date','reportEndDate') if original.get(k) is not None]
+        dates={d.normalize() for d in aliases if not pd.isna(d)}
+        if len(dates)!=1 or any(pd.isna(d) for d in aliases):
+            conflicting.update(d for d in dates if d<=today)
+            continue
+        date=next(iter(dates))
         record=original
         if date>today:
             # Live Rusta R12 payload uses fiscal YEAR 2027 as calendar year
@@ -1752,7 +1763,6 @@ def verified_r12_periods(symbol, records, as_of=None):
     # payloads agree. Never select a conflicting snapshot by response order.
     valid.sort(key=lambda pair:(pair[0],not bool(pair[1].get('_provider_report_end_date'))),reverse=True)
     by_date={}
-    conflicting=set()
     def payload(record):
         metadata={'report_End_Date','reportEndDate','_provider_report_end_date','_period_verification_source'}
         return {k:v for k,v in record.items() if k not in metadata}
@@ -1764,7 +1774,7 @@ def verified_r12_periods(symbol, records, as_of=None):
             by_date[date]=record
     # Do not silently replace the newest ambiguous period with an older
     # report for a current valuation, capitalization or R12 EPS.
-    if by_date and max(by_date) in conflicting: return []
+    if conflicting and (not by_date or max(conflicting)>=max(by_date)): return []
     return [record for date,record in by_date.items() if date not in conflicting]
 
 def matched_primary_quarter_components(record, quarters, period):
