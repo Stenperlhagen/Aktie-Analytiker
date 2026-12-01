@@ -188,6 +188,24 @@ class QualityTests(unittest.TestCase):
         frames["CORE-D.ST"]=frames["CORE-D.ST"].set_axis([today-pd.Timedelta(days=1)])
         self.assertFalse(run()["verified"])
 
+    def test_reverse_dcf_uses_verified_common_cap_and_full_debt_bridge(self):
+        ns={"math":math}
+        load_function("numeric",ns)
+        calc=load_function("reverse_dcf_market_ev",ns)
+        # 100 common shares in two classes priced at 10 and 20.
+        # Common cap 1500, preferred cap 300 already in adjusted debt.
+        info={"_capital_structure_verified":True,"_common_cap":1500,
+              "_preferred_cap":300,"sharesOutstanding":100,"currentPrice":20,
+              "marketCap":1800}
+        self.assertEqual(calc(info,2,350),1100)
+        self.assertEqual(calc(dict(info,currentPrice=10),2,350),1100)
+        self.assertIsNone(calc(dict(info,_capital_structure_verified=False),2,350))
+        self.assertIsNone(calc(dict(info,_common_cap=None),2,350))
+        self.assertIsNone(calc(info,0,350))
+        self.assertIsNone(calc(info,2,None))
+        self.assertIsNone(calc(info,2,-800))
+        self.assertIn("market_ev=reverse_dcf_market_ev(info,fx,adjusted_debt)",SOURCE)
+
     def test_unverified_capital_structure_does_not_expose_partial_denominator(self):
         self.assertIn("info['sharesOutstanding']=capitalization['shares'] if capital_structure_verified else None",SOURCE)
         self.assertIn("quick['shares']=info['sharesOutstanding']",SOURCE)
