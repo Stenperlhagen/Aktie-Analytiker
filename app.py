@@ -1930,60 +1930,85 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
-    if symbol=='SAGA-B.ST':
-        # Sagax issuer announcement 2026-11-30, after conversion of 34,000 A shares.
-        # https://www.sagax.se/press/new-number-votes-2501413
-        # The 2m B treasury shares have no external economic claim. D is
-        # legally common equity but economically distinct (limited dividend).
-        result={'market_cap':None,'shares':None,'source':'Sagax: aktieslag ej verifierade',
+    if symbol in ('SAGA-B.ST','CORE-B.ST'):
+        # D shares have limited dividends; never multiply the total share
+        # count by the B price. All class prices must refer to one close.
+        if symbol=='SAGA-B.ST':
+            # Sagax issuer announcement 2026-11-30:
+            # https://www.sagax.se/press/new-number-votes-2501413
+            issuer='Sagax'
+            asof=pd.Timestamp('2026-11-30')
+            max_age=31
+            classes={
+                'SAGA-A.ST':('SE0004635878',26075263,0),
+                'SAGA-B.ST':('SE0005127818',314372334,2000000),
+                'SAGA-D.ST':('SE0009161052',156261329,0),
+            }
+        else:
+            # Corem Q3 2026 p. 14: issued and treasury counts by class.
+            # https://www.corem.se/app/uploads/2026/10/interim-report-january-september-2026-corem-property-group-ab-publ.pdf
+            # The ordinary buyback programme remains active, so identify
+            # the dated report basis, not a live count.
+            issuer='Corem'
+            asof=pd.Timestamp('2026-09-30')
+            max_age=90
+            classes={
+                'CORE-A.ST':('SE0010714279',90210440,0),
+                'CORE-B.ST':('SE0010714287',1163750254,25000007),
+                'CORE-D.ST':('SE0015961594',7358622,43533),
+                'CORE-PREF.ST':('SE0010714311',12249674,43762),
+            }
+        result={'market_cap':None,'shares':None,'source':issuer+': aktieslag ej verifierade',
                 'warnings':[],'verified':False}
-        asof=pd.Timestamp('2026-11-30')
         today=pd.Timestamp.now().normalize()
         n=bd_field(latest,'number_Of_Shares')
-        # Q3 issued/outstanding aggregate, or A+B aggregate. The later
-        # A/B conversion does not change either aggregate.
-        acceptable=(496.708926,494.708926,340.447597,338.447597)
-        if (rejected or latest_date!='2026-09-30' or
-            str(latest.get('currency') or '').upper()!='SEK' or
-            n is None or min(abs(n-v) for v in acceptable)>0.01 or
-            not 0<=(today-asof).days<=31 or
-            str(info.get('currency') or quick.get('currency') or '').upper()!='SEK'):
-            result['warnings'].append('Sagax: rapportperiod, aktieantal, valuta eller aktualitet kunde inte avstämmas.')
+        common_classes=[cls for cls in classes if cls.endswith(('-A.ST','-B.ST'))]
+        # Provider count can represent all shares or the A/B aggregate,
+        # issued or outstanding. No acceptance of an unmatched count.
+        acceptable=[sum(classes[k][1]-(classes[k][2] if net else 0) for k in group)/1e6
+                    for group in (list(classes),common_classes) for net in (False,True)]
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-present',n is not None),
+            ('provider-count-reconciled',n is not None and min(abs(n-v) for v in acceptable)<=0.01),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(today-asof).days<=max_age),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+        )
+        if not all(passed for _,passed in checks):
+            result['warnings'].extend(issuer+' kontroll: '+label for label,passed in checks if not passed)
             return result
-        classes={
-            'SAGA-A.ST':('SE0004635878',26075263),
-            'SAGA-B.ST':('SE0005127818',314372334-2000000),
-            'SAGA-D.ST':('SE0009161052',156261329),
-        }
         closes={}
         dates=set()
-        for cls,(isin,count) in classes.items():
+        for cls,(isin,issued,treasury) in classes.items():
             ident,error=borsapi_instrument(cls,borsapi_key())
             if (error or str(ident.get('isin') or '').upper()!=isin or
                 str(ident.get('stockPriceCurrency') or '').upper()!='SEK'):
-                result['warnings'].append('Sagax: instrumentidentitet eller valuta ej verifierad för '+cls)
+                result['warnings'].append(issuer+' kontroll: instrument-identity '+cls)
                 return result
-            # One source and one close date for the entire class calculation.
             frame,error=borsapi_history(cls,borsapi_key())
             if error or frame.empty or 'Close' not in frame.columns:
-                result['warnings'].append('Sagax: kurs saknas för '+cls)
+                result['warnings'].append(issuer+' kontroll: quote-missing '+cls)
                 return result
             close_date=pd.Timestamp(frame.index[-1]).tz_localize(None).normalize()
             close=numeric(frame.Close.iloc[-1])
             if close is None or close<=0 or close_date<asof or not 0<=(today-close_date).days<=7:
-                result['warnings'].append('Sagax: ogiltig eller inaktuell kurs för '+cls)
+                result['warnings'].append(issuer+' kontroll: quote-stale-or-invalid '+cls)
                 return result
             dates.add(close_date)
-            closes[cls]=close*count
+            closes[cls]=close*(issued-treasury)
         if len(dates)!=1:
-            result['warnings'].append('Sagax: stängningskurser måste avse samma handelsdag.')
+            result['warnings'].append(issuer+' kontroll: quote-date-mismatch')
             return result
-        common=closes['SAGA-A.ST']+closes['SAGA-B.ST']
-        separate=closes['SAGA-D.ST']
+        common=sum(closes[cls] for cls in common_classes)
+        separate=sum(value for cls,value in closes.items() if cls not in common_classes)
         result.update(market_cap=common+separate,common_cap=common,preferred_cap=separate,
-                      shares=classes['SAGA-A.ST'][1]+classes['SAGA-B.ST'][1],
-                      source='Sagax 2026-11-30: A/B/D efter avdrag för egna aktier; Börsdata stängningskurser',
+                      shares=sum(classes[cls][1]-classes[cls][2] for cls in common_classes),
+                      source=issuer+' '+str(asof.date())+': aktieslag efter avdrag för egna aktier; Börsdata stängningskurser',
                       verified=True)
+        if issuer=='Corem':
+            result['warnings'].append('Corem: aktieantal per 2026-09-30; fortsatt återköpsmandat, inte ett realtidsantal.')
         return result
     # NP3 has a separate preferential equity claim. The issuer confirmed the
     # class counts on 2026-06-30 and again in Q3 2026, page 24.
