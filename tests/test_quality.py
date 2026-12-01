@@ -1577,6 +1577,31 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("XANO-B.ST",3000e6,1,746e6,300e6))
         self.assertIn("adjusted_debt=None  # XANO convertible debt",SOURCE)
 
+    def test_asker_r12_ebita_excludes_adjustments_and_fcff_is_historical(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":18639,"net_Sales":18639,
+                "operating_Income":1252,"cash_Flow_From_Operating_Activities":1439}
+        end="2026-09-30"
+        result=calc("ASKER.ST",record,end)
+        self.assertEqual(result["value"],1756e6)
+        self.assertEqual(result["provider_ebita_variants"],(1855e6,))
+        self.assertEqual(result["verified_net_sales"],18639e6)
+        self.assertAlmostEqual(result["fcff"],1152088000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],.206)
+        self.assertNotIn("net_debt",result)
+        self.assertEqual(calc("ASKER.ST",dict(record,revenues=18718),end)["value"],1756e6)
+        for key,value in (("currency","EUR"),("revenues",18000),
+                          ("net_Sales",18718),("operating_Income",1200)):
+            self.assertIsNone(calc("ASKER.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("ASKER.ST",record,"2026-06-30"))
+        self.assertNotIn("fcff",calc("ASKER.ST",dict(record,cash_Flow_From_Operating_Activities=1738),end))
+        self.assertIsNone(market_ev("ASKER.ST",30000e6,1,4637e6,1756e6))
+        self.assertIn("adjusted_debt=None  # Asker full acquisition",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
