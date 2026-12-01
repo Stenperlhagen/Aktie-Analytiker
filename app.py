@@ -1981,11 +1981,17 @@ def verified_capitalization(symbol,info,quick,fin,history):
             groups.append(['SAGA-B.ST'])
         acceptable=[sum(report_classes[k][1]-(report_classes[k][2] if net else 0) for k in group)/1e6
                     for group in groups for net in (False,True)]
+        # Sagax Q3 p. 23 also discloses R12 weighted averages (millions):
+        # A+B 338.4, D 135.1. A provider R12 denominator can reflect these
+        # rather than the closing count. Compare only to published rounding;
+        # never use weighted averages for market cap or current share count.
+        rounded_r12_match=(issuer=='Sagax' and n is not None and
+                           (abs(n-338.4)<=0.05+1e-9 or abs(n-(338.4+135.1))<=0.10+1e-9))
         checks=(
             ('report-period',latest_date=='2026-09-30'),
             ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
             ('provider-count-present',n is not None),
-            ('provider-count-reconciled',n is not None and min(abs(n-v) for v in acceptable)<=0.01),
+            ('provider-count-reconciled',n is not None and (min(abs(n-v) for v in acceptable)<=0.01 or rounded_r12_match)),
             ('provider-period-accepted',not rejected),
             ('issuer-count-date',0<=(today-asof).days<=max_age),
             ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
