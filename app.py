@@ -2583,6 +2583,35 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='ASKER.ST':
+        # Asker Q3 2026, pp. 1, 11, 15, 22-23. Consolidated original SEK m.
+        # Reported EBITA includes all intangible amortisation, not IAC adjustments.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (18639,18718))>1.5) or
+            (net_sales is not None and abs(net_sales-18639)>1.5) or
+            ebit is None or abs(ebit-1252)>1.5):
+            return None
+        result={'value':1756e6,'provider_ebita_variants':(1855e6,),
+                'ebita_tolerance':1.5e6,'verified_net_sales':18639e6,
+                'sources':('https://www.asker.com/files/Main/23418/4419750/asker_interim_report_q3_2026.pdf',),
+                'ebita_note':'Asker R12: rapporterat EBIT 1 252 + förvärvsrelaterad immateriell amortering 379 + operativ immateriell amortering 125 = EBITA 1 756 Mkr. Justerad EBITA 1 855 Mkr exkluderar ytterligare poster.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-1439)<=1.5:
+            # FY25 + 9M26 - 9M25; reverse paid tax and net cash interest,
+            # apply model tax to EBIT, subtract gross cash intangible/tangible capex.
+            # Keep contingent payments already included in operating cash flow.
+            cash_tax=337+221-261
+            net_interest=(201+181-148)-(10+9-7)
+            capex=(223+102-183)+(367+222-183)
+            result.update(fcff=(1439+cash_tax+net_interest-1252*.206-capex)*1e6,
+                          fcff_tax_rate=.206,
+                          fcff_note='Asker: historisk R12 FCFF-indikation efter kontanta bruttoinvesteringar, återlagd kassaskatt och nettoränta samt modellskatt 20,6 %. Villkorade köpeskillingar i löpande kassaflöde kvarstår; förvärv i investeringsverksamheten och nya nyttjanderättsinvesteringar ingår inte. Ej normaliserad prognos.')
+        return result
     if symbol=='SOBI.ST':
         # Q3 2026 issuer report, pp. 3-4, 16-17. FY25 + 9M26 - 9M25.
         # All amounts in original SEK millions, not trading-currency conversions.
@@ -4158,7 +4187,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4658,6 +4687,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='ASKER.ST':
+                audit.append('Asker: rapporterad nettoskuld 4 637 Mkr exkluderar leasing, utestående och villkorade köpeskillingar samt minoritetsoptioner. Avstäm full EV-brygga, minoritetsintresse, efterföljande förvärv och normaliserat FCFF före riktkurs.')
             if symbol=='XANO-B.ST':
                 audit.append('XANO: verifiera separat immateriell avskrivning, Veldkamp pro forma, konvertibler, A/B-aktier, tilläggsköpeskilling och nya leasinginvesteringar; historisk FCFF-indikation ej prognosunderlag.')
             if symbol=='SOBI.ST':
@@ -4711,6 +4742,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='ASKER.ST':
+                adjusted_debt=None  # Asker full acquisition, lease and NCI bridge unresolved.
             if symbol=='XANO-B.ST':
                 adjusted_debt=None  # XANO convertible debt, acquisition and gross capex bridge unresolved.
             if symbol=='SOBI.ST':
