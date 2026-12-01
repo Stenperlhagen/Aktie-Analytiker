@@ -2660,6 +2660,23 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='SALIX.ST':
+        # Salix Group Q3 2026 pp. 3, 15, 19. Consolidated SEK m.
+        # Reported EBITA excludes acquisition-related amortization.
+        # The issuer's operating cash flow KPI is not IFRS operating cash flow.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-4575)>1.5) or
+            (net_sales is not None and abs(net_sales-4575)>1.5) or
+            ebit is None or abs(ebit-398)>1.5):
+            return None
+        return {'value':466e6,'ebita_tolerance':1.5e6,'verified_net_sales':4575e6,
+                'sources':('https://storage.mfn.se/bf5c82ef-946e-4763-8a58-15ccb134e315/salix-group-q3-rapport-2026.pdf',),
+                'ebita_note':'Salix Group R12: rapporterad EBIT 398 + avskrivningar hänförliga till förvärvade övervärden 68 = EBITA 466 Mkr. Förvärvens pro forma-resultat, jämförelsestörande poster och fristående kapitalstruktur måste avstämmas. Nettoinvesteringar är inte bruttoinvesteringar.'}
     if symbol=='MMGR-B.ST':
         # Momentum Group Q3 2026 and Q4 2025, consolidated SEK m.
         # R12 = Q4 2025 + Jan-Sep 2026. No comparability items in these periods.
@@ -4302,7 +4319,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4802,6 +4819,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='SALIX.ST':
+                audit.append('Salix Group: förvärvens pro forma-resultat, leasing, minoritetsintressen, fristående finansiering och normaliserade bruttoinvesteringar ej avstämda; riktkurs spärrad.')
             if symbol=='AQ.ST':
                 audit.append('AQ Group: verifiera separat immateriell amortering, leasing, minoritetsintressen, förvärvens pro forma-resultat och normaliserat rörelsekapital före riktkurs.')
             if symbol=='MMGR-B.ST':
@@ -4865,6 +4884,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='SALIX.ST':
+                adjusted_debt=None  # Salix standalone capital structure and acquisition bridge unresolved.
             if symbol=='AQ.ST':
                 adjusted_debt=None  # AQ Group: incomplete lease, NCI and acquisition bridge.
             if symbol=='MMGR-B.ST':
