@@ -873,6 +873,27 @@ if __name__=='__main__':
                 if v.get('price') and v['price']>0:
                     assert abs(v['buy_limit']-v['target']*.8)<1e-7, 'Inconsistent buy limit'
                     assert abs(v['upside']-(v['target']/v['price']-1)*100)<1e-7, 'Inconsistent upside'
+            # Only emit fixed diagnostic labels, never provider values or raw warnings.
+            if not info.get('_capital_structure_verified'):
+                cap_warnings=info.get('_cap_warnings') or []
+                checks=(
+                    ('NP3 kontroll: period','report-period'),
+                    ('NP3 kontroll: currency','report-currency'),
+                    ('NP3 kontroll: provider count present','share-count-missing'),
+                    ('NP3 kontroll: provider count reconciled','share-count-conflict'),
+                    ('NP3 kontroll: provider period accepted','provider-period-rejected'),
+                    ('Ingen kontrollerbar aktuell aktiestock','unverified-share-count'),
+                    ('Aktuell aktiekurs eller handelsvaluta saknas','common-quote'),
+                    ('Instrumentregistret kunde inte kontrolleras','instrument-registry'),
+                    ('Separat aktieslag','additional-class-count'),
+                    ('NP3: preferensaktiens ISIN','preferred-identity'),
+                    ('Aktuell preferensaktiekurs saknas','preferred-quote'),
+                    ('NP3: stängningskurser','quote-date-mismatch'),
+                    ('Ogiltig preferensaktiekurs','invalid-preferred-quote'),
+                    ('Ogiltig stamaktiekurs','invalid-common-quote'),
+                )
+                labels=[label for prefix,label in checks if any(str(w).startswith(prefix) for w in cap_warnings)]
+                print(symbol,'share structure blockers',','.join(labels) or 'unclassified',flush=True)
             avanza=info.get('_avanza_snapshot') or {}
             entry=registry[symbol]
             registry_match=avanza_registry_identity_matches(entry,avanza)
