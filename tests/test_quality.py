@@ -1690,6 +1690,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("MMGR-B.ST",record,"2026-06-30"))
         self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
 
+    def test_duni_r12_acquisition_ebita_matches_filing(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":7633,"net_Sales":7586,
+                "operating_Income":318}
+        end="2026-09-30"
+        result=calc("DUNI.ST",record,end)
+        self.assertEqual(result["value"],391e6)
+        self.assertEqual(result["verified_net_sales"],7586e6)
+        self.assertNotIn("net_debt",result)
+        self.assertNotIn("fcff",result)
+        self.assertEqual(calc("DUNI.ST",dict(record,revenues=7586),end),result)
+        for key,value in (("currency","EUR"),("revenues",7700),("net_Sales",7633),("operating_Income",459)):
+            self.assertIsNone(calc("DUNI.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("DUNI.ST",dict(record,revenues=None,net_Sales=None),end))
+        self.assertIsNone(calc("DUNI.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("DUNI.ST",10000e6,1,1000e6,391e6))
+        self.assertIn("adjusted_debt=None  # Duni: minority interests",SOURCE)
+
     def test_salix_r12_ebita_matches_issuer_and_blocks_unreconciled_ev(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
