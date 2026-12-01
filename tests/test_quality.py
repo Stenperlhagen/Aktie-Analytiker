@@ -1658,6 +1658,8 @@ class QualityTests(unittest.TestCase):
         result=calc("MMGR-B.ST",record,end)
         self.assertEqual(result["value"],366e6)
         self.assertEqual(result["verified_net_sales"],3219e6)
+        self.assertEqual(calc("MMGR-B.ST",dict(record,revenues=3225),end),result)
+        self.assertIsNone(calc("MMGR-B.ST",dict(record,revenues=3240),end))
         self.assertNotIn("fcff",result)
         self.assertNotIn("net_debt",result)
         for key,value in (("currency","EUR"),("revenues",3097),
