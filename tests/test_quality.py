@@ -1646,6 +1646,27 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("SAAB-B.ST",300000e6,1,-8679e6,10000e6))
         self.assertIn("adjusted_debt=None  # Saab customer advances",SOURCE)
 
+    def test_momentum_r12_ebita_matches_issuer_and_blocks_unreconciled_ev(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":3219,"net_Sales":3219,
+                "operating_Income":305}
+        end="2026-09-30"
+        result=calc("MMGR-B.ST",record,end)
+        self.assertEqual(result["value"],366e6)
+        self.assertEqual(result["verified_net_sales"],3219e6)
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("net_debt",result)
+        for key,value in (("currency","EUR"),("revenues",3097),
+                          ("net_Sales",2427),("operating_Income",279)):
+            self.assertIsNone(calc("MMGR-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("MMGR-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("MMGR-B.ST",10000e6,1,678e6,366e6))
+        self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
