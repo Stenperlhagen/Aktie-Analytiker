@@ -1646,6 +1646,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("SAAB-B.ST",300000e6,1,-8679e6,10000e6))
         self.assertIn("adjusted_debt=None  # Saab customer advances",SOURCE)
 
+    def test_momentum_r12_fcff_gross_capex_and_period_guards(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":3225,"net_Sales":3219,
+                "operating_Income":305,"cash_Flow_From_Operating_Activities":420}
+        end="2026-09-30"
+        result=calc("MMGR-B.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],436375000)
+        self.assertAlmostEqual(result["fcff_tax_rate"],63/280)
+        self.assertNotIn("value",result)
+        self.assertNotIn("net_debt",result)
+        self.assertEqual(calc("MMGR-B.ST",dict(record,revenues=3219),end),result)
+        for key,value in (("currency","EUR"),("revenues",3097),
+                          ("net_Sales",2427),("operating_Income",279),
+                          ("cash_Flow_From_Operating_Activities",347),
+                          ("cash_Flow_From_Operating_Activities",None)):
+            self.assertIsNone(calc("MMGR-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("MMGR-B.ST",record,"2026-06-30"))
+        self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
+
     def test_momentum_r12_ebita_matches_issuer_and_blocks_unreconciled_ev(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
