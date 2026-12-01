@@ -892,7 +892,17 @@ if __name__=='__main__':
                     ('Ogiltig preferensaktiekurs','invalid-preferred-quote'),
                     ('Ogiltig stamaktiekurs','invalid-common-quote'),
                 )
-                labels=[label for prefix,label in checks if any(str(w).startswith(prefix) for w in cap_warnings)]
+                class_checks=(
+                    ('report-period','report-period'),('report-currency','report-currency'),
+                    ('provider-count-present','share-count-missing'),('provider-count-reconciled','share-count-conflict'),
+                    ('provider-period-accepted','provider-period-rejected'),('issuer-count-date','issuer-count-stale'),
+                    ('listing-currency','listing-currency'),('instrument-identity','class-identity'),
+                    ('quote-missing','class-quote-missing'),('quote-stale-or-invalid','class-quote-invalid'),
+                    ('quote-date-mismatch','quote-date-mismatch'),
+                )
+                checks+=tuple((issuer+' kontroll: '+prefix,label)
+                              for issuer in ('Sagax','Corem') for prefix,label in class_checks)
+                labels=sorted({label for prefix,label in checks if any(str(w).startswith(prefix) for w in cap_warnings)})
                 print(symbol,'share structure blockers',','.join(labels) or 'unclassified',flush=True)
             avanza=info.get('_avanza_snapshot') or {}
             entry=registry[symbol]
