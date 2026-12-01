@@ -2660,6 +2660,22 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='DUNI.ST':
+        # Q3 2026 pp. 16, 28: consolidated SEK millions, R12 through September.
+        # Acquisition-related intangible amortization only; do not infer other amortization.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (7586,7633))>1.5) or
+            (net_sales is not None and abs(net_sales-7586)>1.5) or
+            ebit is None or abs(ebit-318)>1.5):
+            return None
+        return {'value':391e6,'ebita_tolerance':1.5e6,'verified_net_sales':7586e6,
+                'sources':('https://www.dunigroup.com/files/Main/295/4414464/interim-report-january-1--september-30-2026.pdf',),
+                'ebita_note':'Duni R12: beräknad EBITA på förvärvsbasis, IFRS EBIT 318 + förvärvsrelaterad immateriell amortering 73 = 391 Mkr. Övrig immateriell avskrivning är inte särredovisad. Operativt resultat 459 Mkr exkluderar även omstrukturering och derivatvärdeförändring. Minoritetsintressen och leasing måste avstämmas före värdering.'}
     if symbol=='SALIX.ST':
         # Salix Group Q3 2026 pp. 3, 15, 19. Consolidated SEK m.
         # Reported EBITA excludes acquisition-related amortization.
