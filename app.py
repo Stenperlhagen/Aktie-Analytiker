@@ -2660,6 +2660,31 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='CLAS-B.ST':
+        # Clas Ohlson Q1 2026/27 pp. 8, 10, 14, 17, 19. SEK m, R12 July.
+        # Reported acquisition-related EBITA; the issuer's rounded components
+        # sum to 1662.6 but its independently reported total is 1662.5.
+        if str(period)[:10]!='2026-07-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (12977.9,12978.0))>0.6) or
+            (net_sales is not None and abs(net_sales-12977.9)>0.6) or
+            ebit is None or abs(ebit-1642.4)>0.6):
+            return None
+        result={'value':1662.5e6,'ebita_tolerance':0.6e6,
+                'verified_net_sales':12977.9e6,
+                'sources':('https://storage.mfn.se/02bda707-80df-42bf-ad91-09a4715e7cbe/clas-ohlson-delarsrapport-q1-202627.pdf',),
+                'ebita_note':'Clas Ohlson R12: rapporterad EBITA 1 662,5 Mkr före förvärvsrelaterade immateriella avskrivningar. EBIT 1 642,4 och separat amortering 20,2 Mkr är avrundade. Övrig immateriell amortering är inte uppskattad.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-2313.4)<=0.6:
+            tax=.206
+            result.update(fcff=(2313.4+(78.9-35.8)*(1-tax)-54.6-261.5)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Clas Ohlson R12: historisk FCFF-indikation utifrån operativt kassaflöde, betald nettoränta efter modellskatt 20,6 % och kontanta bruttoinvesteringar. Exkl. förvärv, leasingamortering och nya nyttjanderättsinvesteringar. Bolagets eget fria kassaflöde har annan definition; förvärvsoptioner och leasing måste avstämmas före värdering.')
+        return result
     if symbol=='EKTA-B.ST':
         # Elekta Q2 2026/27 pp. 15, 27: consolidated original SEK m.
         # Fiscal R12 ends October 31; separately disclosed amortization
@@ -4405,7 +4430,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4905,6 +4930,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='CLAS-B.ST':
+                audit.append('Clas Ohlson: R12 till juli 2026. Köp-/säljoptioner i förvärvade bolag, leasing och normaliserade investeringar måste avstämmas före riktkurs.')
             if symbol=='SALIX.ST':
                 audit.append('Salix Group: förvärvens pro forma-resultat, leasing, minoritetsintressen, fristående finansiering och normaliserade bruttoinvesteringar ej avstämda; riktkurs spärrad.')
             if symbol=='AQ.ST':
@@ -4970,6 +4997,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='CLAS-B.ST':
+                adjusted_debt=None  # Clas Ohlson: acquisition options, lease reinvestment and current capital bridge unresolved.
             if symbol=='EKTA-B.ST':
                 adjusted_debt=None  # Elekta: lease investments, NCI and financing bridge unresolved.
             if symbol=='ELAN-B.ST':

@@ -1758,6 +1758,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MMGR-B.ST",10000e6,1,678e6,366e6))
         self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
 
+    def test_clas_ohlson_july_r12_reported_ebita_and_cash_flow(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":12978.0,"net_Sales":12977.9,
+                "operating_Income":1642.4,"cash_Flow_From_Operating_Activities":2313.4}
+        end="2026-07-31"
+        result=calc("CLAS-B.ST",record,end)
+        self.assertEqual(result["value"],1662.5e6)
+        self.assertAlmostEqual(result["fcff"],2031.5214e6,delta=0.01)
+        self.assertNotIn("fcff",calc("CLAS-B.ST",{**record,"cash_Flow_From_Operating_Activities":2000},end))
+        for key,value in (("currency","EUR"),("revenues",12514),
+                          ("net_Sales",12514),("operating_Income",1527.1)):
+            self.assertIsNone(calc("CLAS-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("CLAS-B.ST",record,"2026-10-31"))
+        self.assertIsNone(market_ev("CLAS-B.ST",10000e6,1,-336.5e6,1662.5e6))
+        self.assertIn("adjusted_debt=None  # Clas Ohlson:",SOURCE)
+
     def test_elekta_fiscal_r12_separate_amortization_and_cash_flow(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
