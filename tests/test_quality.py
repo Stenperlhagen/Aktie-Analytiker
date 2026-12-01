@@ -125,6 +125,15 @@ class QualityTests(unittest.TestCase):
             self.assertTrue(run()["verified"])
             self.assertEqual(run()["shares"],338447597)
             self.assertEqual(run()["common_cap"],26075263*192+312372334*194)
+        # Q3 p. 23 explicitly reports the R12 weighted averages; they
+        # reconcile provider evidence, but must never become closing shares.
+        for weighted in (338.4,473.5):
+            record['number_Of_Shares']=weighted
+            self.assertTrue(run()['verified'])
+            self.assertEqual(run()['shares'],338447597)
+            self.assertEqual(run()['market_cap'],26075263*192+312372334*194+156261329*33)
+        record['number_Of_Shares']=473.7
+        self.assertFalse(run()['verified'])
         # November B count must not reconcile a September record.
         record["number_Of_Shares"]=314.372334
         self.assertFalse(run()["verified"])
