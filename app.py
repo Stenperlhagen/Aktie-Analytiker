@@ -1965,8 +1965,22 @@ def verified_capitalization(symbol,info,quick,fin,history):
         common_classes=[cls for cls in classes if cls.endswith(('-A.ST','-B.ST'))]
         # Provider count can represent all shares or the A/B aggregate,
         # issued or outstanding. No acceptance of an unmatched count.
-        acceptable=[sum(classes[k][1]-(classes[k][2] if net else 0) for k in group)/1e6
-                    for group in (list(classes),common_classes) for net in (False,True)]
+        # Match the provider's Q3 share count against the Q3 issuer report,
+        # not a subsequent A-to-B conversion. The provider may expose only
+        # the selected B listing. Use that count solely for reconciliation;
+        # total market capitalization still uses every separately verified class.
+        report_classes=classes
+        groups=[list(classes),common_classes]
+        if issuer=='Sagax':
+            # Q3 2026 p. 19: https://www.sagax.se/sites/default/files/pr/20261022-ad9b1b33-471f-44bf-b81a-89aca025e14b-1.pdf
+            report_classes={
+                'SAGA-A.ST':('SE0004635878',26109263,0),
+                'SAGA-B.ST':('SE0005127818',314338334,2000000),
+                'SAGA-D.ST':('SE0009161052',156261329,0),
+            }
+            groups.append(['SAGA-B.ST'])
+        acceptable=[sum(report_classes[k][1]-(report_classes[k][2] if net else 0) for k in group)/1e6
+                    for group in groups for net in (False,True)]
         checks=(
             ('report-period',latest_date=='2026-09-30'),
             ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
