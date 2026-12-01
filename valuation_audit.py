@@ -701,7 +701,7 @@ if __name__=='__main__':
                     'ATT.ST':{'net_Sales':(19119,), 'revenues':(19119,19151), 'operating_Income':(2082,), 'cash_Flow_From_Operating_Activities':(3081,), 'net_Debt':(15696,)},
                     'TROAX.ST':{'net_Sales':(314.1,), 'revenues':(314.1,), 'operating_Income':(25.1,), 'cash_Flow_From_Operating_Activities':(30.6,), 'net_Debt':(183.5,)},
                     'SOBI.ST':{'net_Sales':(31971,), 'revenues':(31971,), 'operating_Income':(9078,), 'cash_Flow_From_Operating_Activities':(7889,), 'net_Debt':(14781,)},
-                    'MMGR-B.ST':{'net_Sales':(3219,), 'revenues':(3219,), 'operating_Income':(305,)},
+                    'MMGR-B.ST':{'net_Sales':(3219,), 'revenues':(3219,3225), 'operating_Income':(305,), 'cash_Flow_From_Operating_Activities':(420,)},
                     'SAAB-B.ST':{'net_Sales':(92867,), 'revenues':(92867,), 'operating_Income':(9920,), 'cash_Flow_From_Operating_Activities':(21226,)},
                     'NOLA-B.ST':{'net_Sales':(9583,), 'revenues':(9583,), 'operating_Income':(954,), 'cash_Flow_From_Operating_Activities':(1154,), 'net_Debt':(1537,1725,1792,1980)},
                     'ASKER.ST':{'net_Sales':(18639,), 'revenues':(18639,18718), 'operating_Income':(1252,), 'cash_Flow_From_Operating_Activities':(1439,)},
