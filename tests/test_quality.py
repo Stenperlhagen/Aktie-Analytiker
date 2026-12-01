@@ -1602,6 +1602,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("ASKER.ST",30000e6,1,4637e6,1756e6))
         self.assertIn("adjusted_debt=None  # Asker full acquisition",SOURCE)
 
+    def test_nolato_reported_ebita_not_adjusted_or_net_capex(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":9583,"net_Sales":9583,
+                "operating_Income":954,"cash_Flow_From_Operating_Activities":1154}
+        end="2026-09-30"
+        result=calc("NOLA-B.ST",record,end)
+        self.assertEqual(result["value"],997e6)
+        self.assertEqual(result["provider_ebita_variants"],(1005e6,))
+        self.assertEqual(result["verified_net_sales"],9583e6)
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("net_debt",result)
+        for key,value in (("currency","EUR"),("revenues",9600),
+                          ("net_Sales",9462),("operating_Income",1024)):
+            self.assertIsNone(calc("NOLA-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("NOLA-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("NOLA-B.ST",15000e6,1,1980e6,997e6))
+        self.assertIn("adjusted_debt=None  # Nolato acquisition scope",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
