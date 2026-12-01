@@ -1758,6 +1758,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MMGR-B.ST",10000e6,1,678e6,366e6))
         self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
 
+    def test_elekta_fiscal_r12_separate_amortization_and_cash_flow(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":16898,"net_Sales":16898,
+                "operating_Income":631,"cash_Flow_From_Operating_Activities":2239}
+        end="2026-10-31"
+        result=calc("EKTA-B.ST",record,end)
+        self.assertEqual(result["value"],1498e6)
+        self.assertAlmostEqual(result["fcff"],1444.096e6,delta=0.01)
+        self.assertNotIn("fcff",calc("EKTA-B.ST",{**record,"cash_Flow_From_Operating_Activities":2000},end))
+        for key,value in (("currency","EUR"),("revenues",16718),
+                          ("net_Sales",16718),("operating_Income",2410)):
+            self.assertIsNone(calc("EKTA-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("EKTA-B.ST",record,"2026-09-30"))
+        self.assertIsNone(market_ev("EKTA-B.ST",10000e6,1,4938e6,1498e6))
+        self.assertIn("adjusted_debt=None  # Elekta:",SOURCE)
+
     def test_elanders_r12_filing_and_incomplete_ev_guard(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)

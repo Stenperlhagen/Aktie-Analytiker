@@ -2660,6 +2660,31 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='EKTA-B.ST':
+        # Elekta Q2 2026/27 pp. 15, 27: consolidated original SEK m.
+        # Fiscal R12 ends October 31; separately disclosed amortization
+        # excludes impairment and tangible depreciation.
+        if str(period)[:10]!='2026-10-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-16898)>1.5) or
+            (net_sales is not None and abs(net_sales-16898)>1.5) or
+            ebit is None or abs(ebit-631)>1.5):
+            return None
+        result={'value':(631+732+135)*1e6,'ebita_tolerance':1.5e6,
+                'verified_net_sales':16898e6,
+                'sources':('https://storage.mfn.se/7a5fb21a-a9c3-4e8c-be9c-bda6299a418c/elekta-q2-report-2026-2027-eng.pdf',),
+                'ebita_note':'Elekta R12: rapporterat EBIT 631 + separat amortering av utvecklingsutgifter 732 + övriga immateriella tillgångar 135 = EBITA 1 498 Mkr. Nedskrivningar 1 096 Mkr och materiella avskrivningar återläggs inte i EBITA. Ej justerad EBIT eller EBITC.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-2239)<=1.5:
+            tax=.206
+            result.update(fcff=(2239+184*(1-tax)-821-120)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Elekta R12: historisk FCFF-indikation utifrån operativt kassaflöde, betald nettoränta efter modellskatt 20,6 % och kontanta investeringar i immateriella och materiella tillgångar. Exkl. förvärv och nya leasinginvesteringar; ej normaliserat prognosunderlag. Nedskrivningar, kundförskott, leasing och minoritetsintressen kräver separat avstämning.')
+        return result
     if symbol=='ELAN-B.ST':
         # Elanders Q3 2026 pp. 3, 12, 24: consolidated SEK m.
         # R12 reported EBITA includes comparability items.
@@ -4380,7 +4405,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4945,6 +4970,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='EKTA-B.ST':
+                adjusted_debt=None  # Elekta: lease investments, NCI and financing bridge unresolved.
             if symbol=='ELAN-B.ST':
                 adjusted_debt=None  # Elanders: lease investment, NCI and financing bridge unresolved.
             if symbol=='BHG.ST':
