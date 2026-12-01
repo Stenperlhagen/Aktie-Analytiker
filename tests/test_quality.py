@@ -133,6 +133,43 @@ class QualityTests(unittest.TestCase):
         frames["SAGA-D.ST"]=frames["SAGA-D.ST"].set_axis([today+pd.Timedelta(days=1)])
         self.assertFalse(run()["verified"])
 
+    def test_corem_four_classes_exclude_treasury_and_require_same_close(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":1273.568990,"currency":"SEK"}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        today=pd.Timestamp.now().normalize()
+        isins={"CORE-A.ST":"SE0010714279","CORE-B.ST":"SE0010714287",
+               "CORE-D.ST":"SE0015961594","CORE-PREF.ST":"SE0010714311"}
+        identities={k:{"isin":v,"stockPriceCurrency":"SEK"} for k,v in isins.items()}
+        ns["borsapi_instrument"]=lambda sym,*_: (identities[sym],"")
+        frames={k:pd.DataFrame({"Close":[p]},index=[today])
+                for k,p in zip(isins,(3.19,2.05,211.,223.))}
+        ns["borsapi_history"]=lambda sym,*_: (frames[sym],"")
+        def run():
+            return calc("CORE-B.ST",{"currentPrice":2.05,"currency":"SEK"},{},pd.DataFrame(),frames["CORE-B.ST"])
+        if not 0<=(today-pd.Timestamp("2026-09-30")).days<=90:
+            self.assertFalse(run()["verified"])
+            return
+        result=run()
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["shares"],90210440+1163750254-25000007)
+        self.assertAlmostEqual(result["common_cap"],90210440*3.19+(1163750254-25000007)*2.05,places=3)
+        self.assertAlmostEqual(result["preferred_cap"],(7358622-43533)*211+(12249674-43762)*223,places=3)
+        self.assertAlmostEqual(result["market_cap"],result["common_cap"]+result["preferred_cap"],places=3)
+        record["number_Of_Shares"]=100
+        self.assertIn("Corem kontroll: provider-count-reconciled",run()["warnings"])
+        self.assertFalse(run()["verified"])
+        record["number_Of_Shares"]=1273.568990
+        identities["CORE-PREF.ST"]["isin"]=isins["CORE-D.ST"]
+        self.assertFalse(run()["verified"])
+        identities["CORE-PREF.ST"]["isin"]=isins["CORE-PREF.ST"]
+        frames["CORE-D.ST"]=frames["CORE-D.ST"].set_axis([today-pd.Timedelta(days=1)])
+        self.assertFalse(run()["verified"])
+
     def test_unverified_capital_structure_does_not_expose_partial_denominator(self):
         self.assertIn("info['sharesOutstanding']=capitalization['shares'] if capital_structure_verified else None",SOURCE)
         self.assertIn("quick['shares']=info['sharesOutstanding']",SOURCE)
