@@ -1770,7 +1770,7 @@ class QualityTests(unittest.TestCase):
         result=calc("BHG.ST",record,end)
         self.assertAlmostEqual(result["value"],489.7e6)
         self.assertEqual(result["provider_ebita_variants"],(459e6,))
-        self.assertAlmostEqual(result["fcff"],549.4824e6)
+        self.assertAlmostEqual(result["fcff"],549.4824e6,delta=0.01)  # SEK; tolerate binary floating-point representation
         self.assertEqual(calc("BHG.ST",{**record,"revenues":11209.7},end),result)
         self.assertNotIn("fcff",calc("BHG.ST",{**record,"cash_Flow_From_Operating_Activities":700},end))
         for key,value in (("currency","EUR"),("revenues",10666.4),
