@@ -2135,6 +2135,31 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='SAAB-B.ST':
+        # Saab Q3 2026 pp. 2, 18, 27. Consolidated original SEK m.
+        # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025. Note 11 explicitly
+        # excludes tax and other financial items but includes lease repayments.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-92867)>1.5) or
+            (net_sales is not None and abs(net_sales-92867)>1.5) or
+            ebit is None or abs(ebit-9920)>1.5 or
+            ocf is None or abs(ocf-21226)>1.5):
+            return None
+        tax=.206
+        pre_tax_operating_cash=12460+14276-3912
+        lease_principal=726+591-541
+        gross_capex=(1110+6112)+(664+5897)-(930+4021)
+        return {'fcff':(pre_tax_operating_cash+lease_principal-9920*tax-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.saab.com/globalassets/cision/documents/2026/20261023-saab-q3-results-2026positioned-to-capture-growing-demand-en-0-5449176.pdf',),
+                'fcff_note':('Saab R12: historisk FCFF-indikation utifrån not 11:s kassaflöde före skatt och finansiella poster, återlagd leasingamortering, modellskatt 20,6 % på rapporterat EBIT och kontanta bruttoinvesteringar inklusive utvecklingsutgifter. Exklusive nya leasinginvesteringar och förvärv; kundförskott, kontraktstillgångar, avyttring och intressebolag måste normaliseras. Ej prognos. Immateriell amortering och nedskrivning redovisas tillsammans; ingen separat EBITA härledd.')}
+
     if symbol=='XANO-B.ST':
         # XANO Q3 2026 pp. 8-9, 12-14; consolidated SEK m, rounded.
         # Other investment cash flow is net and not separately specified as
@@ -4206,7 +4231,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4706,6 +4731,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='SAAB-B.ST':
+                audit.append('Saab: not 11 visar kraftig påverkan från kundförskott och kontraktstillgångar. Avstäm separat immateriell amortering, intressebolag, minoritetsintresse, leasing, avyttring och normaliserat rörelsekapital innan riktkurs.')
             if symbol=='NOLA-B.ST':
                 audit.append('Nolato: rapporterad nettoskuld inklusive pension och leasing 1 980 Mkr; Qualtech och Unitron konsolideras från september. Full tilläggsköpeskillingsbrygga, pro forma-resultat och kontanta bruttoinvesteringar måste verifieras före riktkurs.')
             if symbol=='ASKER.ST':
@@ -4763,6 +4790,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='SAAB-B.ST':
+                adjusted_debt=None  # Saab customer advances, nonoperating investments, NCI and lease bridge unresolved.
             if symbol=='NOLA-B.ST':
                 adjusted_debt=None  # Nolato acquisition scope and contingent consideration bridge unresolved.
             if symbol=='ASKER.ST':
