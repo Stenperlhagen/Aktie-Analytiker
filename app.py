@@ -4176,6 +4176,18 @@ def overview_operating_basis(valuation):
         return valuation['operating_inputs'],valuation.get('operating_period')
     return inputs,valuation.get('period')
 
+def reverse_dcf_market_ev(info,fx,adjusted_debt):
+    # The EV-to-common-equity bridge already includes preferred capital.
+    # Do not multiply the selected listing's quote by all common shares:
+    # different common classes may have different verified closing prices.
+    if info.get('_capital_structure_verified') is not True: return None
+    common=numeric(info.get('_common_cap'))
+    rate=numeric(fx)
+    debt=numeric(adjusted_debt)
+    if common is None or common<=0 or rate is None or rate<=0 or debt is None: return None
+    enterprise=common/rate+debt
+    return enterprise if enterprise>0 and math.isfinite(enterprise) else None
+
 def comparable_ev_ebita(ebita_amount,net_debt_amount,share_count,multiple,fx):
     values=[numeric(v) for v in (ebita_amount,net_debt_amount,share_count,multiple,fx)]
     if any(v is None for v in values): return None
@@ -4732,8 +4744,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     return sum(v/(1+rate)**t for t,v in enumerate(flows,1))+flows[-1]*1.02/(rate-0.02)/(1+rate)**5
                 dcf=(ev(g/100)-adjusted_debt)*fx/shares if adjusted_debt is not None else 0
                 if dcf>0: out['models']['DCF']=dcf
-                if price and price>0:
-                    market_ev=price*shares/fx+adjusted_debt if adjusted_debt is not None else float('inf')
+                market_ev=reverse_dcf_market_ev(info,fx,adjusted_debt)
+                if market_ev is not None:
                     lo,hi=-0.5,0.5
                     if ev(lo)<=market_ev<=ev(hi):
                         for _ in range(60):
