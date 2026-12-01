@@ -630,7 +630,7 @@ if __name__=='__main__':
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
-        for symbol in ('ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST'):
+        for symbol in ('ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST'):
             key=borsapi_key()
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             annual,_=borsapi_reports(symbol,key)
@@ -691,9 +691,12 @@ if __name__=='__main__':
                               'matched components',sorted(bridge),flush=True)
                 except Exception as exc:
                     print(symbol,'Yahoo diagnostic failure',type(exc).__name__,flush=True)
-            if symbol in ('SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST'):
+            if symbol in ('SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST'):
                 # Only compare to public filing figures; never publish licensed provider values.
                 public_anchors={
+                    'DUNI.ST':{'net_Sales':(7586,), 'revenues':(7586,7633), 'operating_Income':(318,), 'cash_Flow_From_Operating_Activities':(104,)},
+                    'SALIX.ST':{'net_Sales':(4575,), 'revenues':(4575,), 'operating_Income':(398,)},
+                    'AQ.ST':{'net_Sales':(9823,), 'revenues':(9823,9969), 'operating_Income':(955,), 'cash_Flow_From_Operating_Activities':(753,)},
                     'SCST.ST':{'net_Sales':(14855,), 'revenues':(14855,14937,15216), 'operating_Income':(707,), 'cash_Flow_From_Operating_Activities':(897,), 'net_Debt':(2063,)},
                     'MIPS.ST':{'net_Sales':(744,), 'revenues':(744,), 'operating_Income':(245,), 'cash_Flow_From_Operating_Activities':(180,)},
                     'HPOL-B.ST':{'net_Sales':(19602,), 'revenues':(19602,), 'operating_Income':(2588,), 'cash_Flow_From_Operating_Activities':(2595,), 'net_Debt':(3263,)},
