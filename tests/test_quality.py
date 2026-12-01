@@ -1624,6 +1624,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("NOLA-B.ST",15000e6,1,1980e6,997e6))
         self.assertIn("adjusted_debt=None  # Nolato acquisition scope",SOURCE)
 
+    def test_saab_r12_fcff_reconciles_note_11_and_does_not_infer_ebita(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":92867,"net_Sales":92867,
+                "operating_Income":9920,"cash_Flow_From_Operating_Activities":21226}
+        end="2026-09-30"
+        result=calc("SAAB-B.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],12724480000.0,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],.206)
+        self.assertNotIn("value",result)
+        self.assertIn("ingen separat EBITA",result["fcff_note"])
+        for key,value in (("currency","USD"),("revenues",93000),
+                          ("net_Sales",65170),("operating_Income",6659),
+                          ("cash_Flow_From_Operating_Activities",12761)):
+            self.assertIsNone(calc("SAAB-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("SAAB-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("SAAB-B.ST",300000e6,1,-8679e6,10000e6))
+        self.assertIn("adjusted_debt=None  # Saab customer advances",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
