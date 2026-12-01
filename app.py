@@ -1930,6 +1930,20 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    # NP3 has a separate preferential equity claim. The issuer confirmed the
+    # class counts on 2026-06-30 and again in Q3 2026, page 24.
+    # https://www.np3fastigheter.se/en/media/press-releases/2026/change-in-the-number-of-shares-and-votes-in-np3-fastigheter/
+    # https://www.np3fastigheter.se/files/mfn/8cd073ba-e4ae-40a8-9c30-fbbea6535b7f/interim-report-january-september-2026.pdf
+    # Only use the filing in its matching report period and reconcile the
+    # provider count (which may represent all shares or the ordinary class).
+    if symbol=='NP3.ST':
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        if (not rejected and latest_date=='2026-09-30' and
+            str(latest.get('currency') or '').upper()=='SEK' and
+            0<=(pd.Timestamp.now().normalize()-pd.Timestamp(latest_date)).days<=120 and
+            n is not None and min(abs(n-61.634607),abs(n-131.634607))<=0.01):
+            shares,date,source=61634607.0,latest_date,'NP3 Q3: stamaktier (separat preferensaktie)'
     result={'market_cap':None,'shares':shares,'source':source or 'Aktuellt aktieantal ej verifierat',
             'warnings':[],'verified':False}
     if shares is None:
@@ -1941,7 +1955,10 @@ def verified_capitalization(symbol,info,quick,fin,history):
     cap=price*shares
     result['common_cap']=cap
     result['preferred_cap']=0.0
-    instruments,_=borsapi_instruments(borsapi_key())
+    instruments,instrument_error=borsapi_instruments(borsapi_key())
+    if instrument_error:
+        result['warnings'].append('Instrumentregistret kunde inte kontrolleras för övriga aktieslag.')
+        return result
     base=symbol.removesuffix('.ST').split('-')[0]
     pref_symbols=set()
     for inst in instruments:
@@ -1950,19 +1967,39 @@ def verified_capitalization(symbol,info,quick,fin,history):
             if raw in (base+' PREF',base+'-PREF',base+'-P',base+' PREF A',base+'-D',base+' D'):
                 pref_symbols.add(raw.replace(' ','-')+'.ST')
     if symbol=='VOLO.ST': pref_symbols.add('VOLO-PREF.ST')
+    if symbol=='NP3.ST': pref_symbols.add('NP3-PREF.ST')
     for pref_symbol in sorted(pref_symbols):
         pref_shares=1603774 if symbol=='VOLO.ST' and pref_symbol=='VOLO-PREF.ST' and date=='2026-09-30' else None
+        if symbol=='NP3.ST' and pref_symbol=='NP3-PREF.ST' and date=='2026-09-30':
+            pref_shares=70000000
+            # Exchange-confirmed preference ISIN; do not infer currency from
+            # the ordinary share or accept a different instrument.
+            # https://view.news.eu.nasdaq.com/view?id=b8367f644cc3ba7e4935a4685724800ca&lang=en&src=cnsRedirect
+            pref_identity,_=borsapi_instrument(pref_symbol,borsapi_key())
+            if (str(pref_identity.get('isin') or '').upper()!='SE0010820514' or
+                str(pref_identity.get('stockPriceCurrency') or '').upper()!='SEK' or
+                str(info.get('currency') or quick.get('currency') or '').upper()!='SEK'):
+                result['warnings'].append('NP3: preferensaktiens ISIN eller handelsvaluta kunde inte verifieras.')
+                return result
         if pref_shares is None:
             result['warnings'].append('Separat aktieslag '+pref_symbol+' kräver verifierat aktieantal; totalt börsvärde spärrat.')
             return result
         pref_history,_=borsapi_history(pref_symbol,borsapi_key())
         if pref_history.empty:
             pref_history=pd.DataFrame()
-        if pref_history.empty or (pd.Timestamp.now().normalize()-pd.Timestamp(pref_history.index[-1]).tz_localize(None).normalize()).days>7:
+        if pref_history.empty or not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp(pref_history.index[-1]).tz_localize(None).normalize()).days<=7:
             result['warnings'].append('Aktuell preferensaktiekurs saknas; totalt börsvärde spärrat.')
             return result
         pref_price=numeric(pref_history.Close.iloc[-1])
         if pref_price is None or pref_price<=0: return result
+        if symbol=='NP3.ST':
+            if history.empty or pd.Timestamp(history.index[-1]).tz_localize(None).normalize()!=pd.Timestamp(pref_history.index[-1]).tz_localize(None).normalize():
+                result['warnings'].append('NP3: stängningskurser för stam- och preferensaktie måste avse samma handelsdag.')
+                return result
+            common_close=numeric(history.Close.iloc[-1])
+            if common_close is None or common_close<=0: return result
+            cap=common_close*shares
+            result['common_cap']=cap
         result['preferred_cap']+=pref_shares*pref_price
     cap+=result['preferred_cap']
     if yahoo_cap and abs(cap/yahoo_cap-1)>0.08:
