@@ -2135,6 +2135,35 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='MMGR-B.ST':
+        # Momentum Group Q3 2026 pp. 12, 14: R12 consolidated SEK m.
+        # EBIT-based historical FCFF indication. Gross purchases exclude sales
+        # of assets; neither acquisition payments nor lease principal are capex.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (3219,3225))>1.5) or
+            (net_sales is not None and abs(net_sales-3219)>1.5) or
+            ebit is None or abs(ebit-305)>1.5 or
+            ocf is None or abs(ocf-420)>1.5):
+            return None
+        tax=63/280
+        da=177
+        wc=40
+        gross_capex=17
+        return {'fcff':(305*(1-tax)+da+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/516bf8d9-bf37-4cf2-ad94-7c7ada6f2931/momentum-group-interim-report-q3-2026.pdf',),
+                'fcff_note':('Momentum Group R12: historisk FCFF-indikation utifrån EBIT efter rapporterad effektiv skatt, '
+                             'av- och nedskrivningar inklusive nyttjanderättstillgångar, rörelsekapitalets kassaflöde '
+                             'och kontanta bruttoinvesteringar. Övriga ej kassaflödespåverkande poster ej särredovisade; '
+                             'ej avstämd kassaräntebrygga eller normaliserat FCFF. Förvärv, leasinginvesteringar, '
+                             'optioner och minoritetsintressen kräver separat avstämning före värdering.')}
+
     if symbol=='SAAB-B.ST':
         # Saab Q3 2026 pp. 2, 18, 27. Consolidated original SEK m.
         # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025. Note 11 explicitly
