@@ -71,7 +71,13 @@ class QualityTests(unittest.TestCase):
         record["number_Of_Shares"]=61.634607
         self.assertTrue(run()["verified"])
         record["number_Of_Shares"]=100
-        self.assertFalse(run()["verified"])
+        failed=run()
+        self.assertFalse(failed["verified"])
+        self.assertIn("NP3 kontroll: provider count reconciled",failed["warnings"])
+        record["number_Of_Shares"]=None
+        failed=run()
+        self.assertFalse(failed["verified"])
+        self.assertIn("NP3 kontroll: provider count present",failed["warnings"])
         record["number_Of_Shares"]=131.634607
         ns["borsapi_history"]=lambda *_: (preferred.set_axis([today-pd.Timedelta(days=1)]),"")
         self.assertFalse(run()["verified"])
@@ -83,6 +89,11 @@ class QualityTests(unittest.TestCase):
         ns["borsapi_instrument"]=lambda *_: ({"isin":"SE0010820514","stockPriceCurrency":"SEK"},"")
         ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
         self.assertFalse(run()["verified"])
+
+    def test_unverified_capital_structure_does_not_expose_partial_denominator(self):
+        self.assertIn("info['sharesOutstanding']=capitalization['shares'] if capital_structure_verified else None",SOURCE)
+        self.assertIn("quick['shares']=info['sharesOutstanding']",SOURCE)
+        self.assertIn("info['_common_cap']=capitalization.get('common_cap') if capital_structure_verified else None",SOURCE)
 
     def test_provider_normalized_field_aliases_are_order_independent(self):
         ns={"re":re,"math":math}
