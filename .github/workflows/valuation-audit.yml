@@ -24,7 +24,8 @@ jobs:
     # Fork pull requests cannot access the repository's API secret.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    # Live provider retries and expanded filing checks can exceed six minutes.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
