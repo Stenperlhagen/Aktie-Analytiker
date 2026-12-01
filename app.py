@@ -2660,6 +2660,34 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='BHG.ST':
+        # BHG Q3 2026 pp. 2, 19, 22, 32, 39. Consolidated original SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025. Retain all comparability items.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (11209.7,11249.0))>0.6) or
+            (net_sales is not None and abs(net_sales-11209.7)>0.6) or
+            ebit is None or abs(ebit-399.6)>0.6):
+            return None
+        result={'value':489.7e6,'provider_ebita_variants':(459e6,),
+                'ebita_tolerance':0.6e6,'verified_net_sales':11209.7e6,
+                'sources':('https://storage.mfn.se/226d0cc8-9089-4a81-a140-fa2c5bc667da/bhg-interim-report-q3-january-september-2026.pdf',),
+                'ebita_note':'BHG R12: rapporterat EBIT 399,6 + förvärvsrelaterad immateriell amortering 90,1 = EBITA 489,7 Mkr. Justerat EBIT 459,0 Mkr exkluderar även jämförelsestörande poster. Övrig immateriell amortering är inte särredovisad.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-750.7)<=0.6:
+            # Cash interest paid is financing; interest received is investing.
+            # The issuer's cash conversion definition confirms other fixed asset
+            # investments as gross capex (disposals are on a separate line).
+            cash_tax=12.7+36.1-34.8
+            capex=141.0+87.7-95.8
+            result.update(fcff=(750.7+cash_tax-399.6*.206-capex)*1e6,
+                          fcff_tax_rate=.206,
+                          fcff_note='BHG R12: historiskt FCFF före förvärv och leasingamortering, med återlagd kassaskatt och modellskatt 20,6 %, bruttoinvesteringar enligt bolagets capex-definition. Ränta ligger redan utanför löpande kassaflöde. Minoritetsintressen, förvärvsåtaganden, leasing och normalisering måste avstämmas före värdering.')
+        return result
     if symbol=='DUNI.ST':
         # Q3 2026 pp. 16, 28: consolidated SEK millions, R12 through September.
         # Acquisition-related intangible amortization only; do not infer other amortization.
@@ -4335,7 +4363,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4900,6 +4928,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='BHG.ST':
+                adjusted_debt=None  # BHG: acquisition liabilities, lease and NCI valuation bridge unresolved.
             if symbol=='SALIX.ST':
                 adjusted_debt=None  # Salix standalone capital structure and acquisition bridge unresolved.
             if symbol=='AQ.ST':
