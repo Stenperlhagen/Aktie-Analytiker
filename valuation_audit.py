@@ -984,9 +984,11 @@ if __name__=='__main__':
     if missing_quotes:
         print('Avanza quote coverage gaps:',','.join(r['ticker']+':'+str(r.get('avanza_quote_status','unavailable')) for r in rows if r['ticker'] in missing_quotes),flush=True)
     print('Positive targets without preliminary review flags:',len(rows)-len(missing_targets)-len(preliminary),'of',len(rows),flush=True)
-    incomplete=bool(missing_targets or missing_upside or missing_dual or missing_identity or missing_registry or missing_quotes or preliminary)
+    missing_capital=[r['ticker'] for r in rows if not r.get('capital_structure_verified')]
+    incomplete=bool(missing_targets or missing_upside or missing_dual or missing_identity or missing_registry or missing_quotes or missing_capital or preliminary)
+    print('Missing verified capital structures:',len(missing_capital),flush=True)
     print('Publication coverage gate:', 'NOT READY' if incomplete else 'PASS',flush=True)
     print('Missing independent positive targets:',len(missing_targets),'Missing comparable upside:',len(missing_upside),'Missing applicable dual models:',len(missing_dual),
           'Missing verified identities:',len(missing_identity),'Missing fresh quotes:',len(missing_quotes),flush=True)
     if '--require-complete' in sys.argv and incomplete:
-        raise AssertionError('Publication coverage gate failed: incomplete targets, models, identities or prices')
+        raise AssertionError('Publication coverage gate failed: incomplete targets, models, capital structures, identities or prices')
