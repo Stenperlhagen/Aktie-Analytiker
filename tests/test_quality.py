@@ -1758,6 +1758,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MMGR-B.ST",10000e6,1,678e6,366e6))
         self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
 
+    def test_elanders_r12_filing_and_incomplete_ev_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":11883,"net_Sales":11790,
+                "operating_Income":658,"cash_Flow_From_Operating_Activities":1254}
+        end="2026-09-30"
+        result=calc("ELAN-B.ST",record,end)
+        self.assertEqual(result["value"],741e6)
+        self.assertEqual(result["provider_ebita_variants"],(830e6,))
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("net_debt",result)
+        self.assertEqual(calc("ELAN-B.ST",dict(record,revenues=11790),end),result)
+        for key,value in (("currency","EUR"),("revenues",12201),
+                          ("net_Sales",8737),("operating_Income",741)):
+            self.assertIsNone(calc("ELAN-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("ELAN-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("ELAN-B.ST",10000e6,1,7895e6,741e6))
+        self.assertIn("adjusted_debt=None  # Elanders:",SOURCE)
+
     def test_bhg_r12_filing_and_incomplete_ev_guard(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
