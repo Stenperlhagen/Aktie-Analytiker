@@ -119,6 +119,15 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(result["market_cap"],result["common_cap"]+result["preferred_cap"])
         record["number_Of_Shares"]=496.708926
         self.assertTrue(run()["verified"])
+        # The provider may report only the listed B class at the Q3 date.
+        for q3_count in (314.338334,312.338334,338.447597):
+            record["number_Of_Shares"]=q3_count
+            self.assertTrue(run()["verified"])
+            self.assertEqual(run()["shares"],338447597)
+            self.assertEqual(run()["common_cap"],26075263*192+312372334*194)
+        # November B count must not reconcile a September record.
+        record["number_Of_Shares"]=314.372334
+        self.assertFalse(run()["verified"])
         record["number_Of_Shares"]=100
         self.assertFalse(run()["verified"])
         record["number_Of_Shares"]=494.708926
