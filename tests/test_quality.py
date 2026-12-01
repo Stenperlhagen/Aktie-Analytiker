@@ -1278,6 +1278,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("HM-B.ST",record,"2026-09-30"))
         self.assertIn("adjusted_debt=None  # Historical FCFF excludes new right-of-use investment.",SOURCE)
 
+    def test_aq_group_r12_fcff_requires_matched_cash_and_scope(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":9969,"net_Sales":9823,
+                "operating_Income":955,"cash_Flow_From_Operating_Activities":753}
+        end="2026-09-30"
+        result=calc("AQ.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],(955*(1-193/948)+350-450-254)*1e6)
+        self.assertNotIn("value",result)
+        self.assertEqual(len(result["sources"]),1)
+        self.assertEqual(calc("AQ.ST",dict(record,revenues=9823),end),result)
+        for key,value in (("currency","EUR"),("net_Sales",9969),
+                          ("revenues",9600),("operating_Income",900),
+                          ("cash_Flow_From_Operating_Activities",631)):
+            self.assertIsNone(calc("AQ.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("AQ.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("AQ.ST",10000e6,1,1000e6,1000e6))
+        self.assertIn("adjusted_debt=None  # AQ Group",SOURCE)
+
     def test_duni_r12_fcff_requires_ifrs_period_and_cash_anchor(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
