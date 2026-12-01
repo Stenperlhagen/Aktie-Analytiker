@@ -2135,6 +2135,29 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='AQ.ST':
+        # AQ Group Q3 2026 pp. 9, 12: consolidated SEK m.
+        # R12 cash components = FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (9823,9969))>1.5) or
+            (net_sales is not None and abs(net_sales-9823)>1.5) or
+            ebit is None or abs(ebit-955)>1.5 or
+            ocf is None or abs(ocf-753)>1.5):
+            return None
+        tax=193/948
+        da=350
+        wc=-106-318-26
+        capex=(8+4-5)+(233+197-183)
+        return {'fcff':(955*(1-tax)+da+wc-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/11536/4408713/4317820.pdf',),
+                'fcff_note':'AQ Group R12: historisk EBIT-baserad FCFF-indikation med rapporterad effektiv skatt, samlade av- och nedskrivningar, rörelsekapitalets kassaflöde och kontanta bruttoinvesteringar. Övriga icke-kassapåverkande poster ej återlagda. Ej avstämd kassaräntebrygga eller normaliserat FCFF; leasing, minoritetsintressen och förvärvens pro forma-effekter måste avstämmas före värdering. Ingen separat EBITA härledd.'}
     if symbol=='MMGR-B.ST':
         # Momentum Group Q3 2026 pp. 12, 14: R12 consolidated SEK m.
         # EBIT-based historical FCFF indication. Gross purchases exclude sales
@@ -4279,7 +4302,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4779,6 +4802,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='AQ.ST':
+                audit.append('AQ Group: verifiera separat immateriell amortering, leasing, minoritetsintressen, förvärvens pro forma-resultat och normaliserat rörelsekapital före riktkurs.')
             if symbol=='MMGR-B.ST':
                 audit.append('Momentum Group: rapporterad finansiell nettolåneskuld 678 Mkr respektive operationell nettolåneskuld 450 Mkr är olika skuldmått. Förvärvsoptioner, minoritetsintressen, leasing och förvärvens pro forma-effekter måste avstämmas före riktkurs.')
             if symbol=='SAAB-B.ST':
@@ -4840,6 +4865,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='AQ.ST':
+                adjusted_debt=None  # AQ Group: incomplete lease, NCI and acquisition bridge.
             if symbol=='MMGR-B.ST':
                 adjusted_debt=None  # Momentum acquisition options, lease and NCI bridge unresolved.
             if symbol=='SAAB-B.ST':
