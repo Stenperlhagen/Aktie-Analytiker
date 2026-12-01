@@ -1930,6 +1930,61 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    if symbol=='SAGA-B.ST':
+        # Sagax issuer announcement 2026-11-30, after conversion of 34,000 A shares.
+        # https://www.sagax.se/press/new-number-votes-2501413
+        # The 2m B treasury shares have no external economic claim. D is
+        # legally common equity but economically distinct (limited dividend).
+        result={'market_cap':None,'shares':None,'source':'Sagax: aktieslag ej verifierade',
+                'warnings':[],'verified':False}
+        asof=pd.Timestamp('2026-11-30')
+        today=pd.Timestamp.now().normalize()
+        n=bd_field(latest,'number_Of_Shares')
+        # Q3 issued/outstanding aggregate, or A+B aggregate. The later
+        # A/B conversion does not change either aggregate.
+        acceptable=(496.708926,494.708926,340.447597,338.447597)
+        if (rejected or latest_date!='2026-09-30' or
+            str(latest.get('currency') or '').upper()!='SEK' or
+            n is None or min(abs(n-v) for v in acceptable)>0.01 or
+            not 0<=(today-asof).days<=31 or
+            str(info.get('currency') or quick.get('currency') or '').upper()!='SEK'):
+            result['warnings'].append('Sagax: rapportperiod, aktieantal, valuta eller aktualitet kunde inte avstämmas.')
+            return result
+        classes={
+            'SAGA-A.ST':('SE0004635878',26075263),
+            'SAGA-B.ST':('SE0005127818',314372334-2000000),
+            'SAGA-D.ST':('SE0009161052',156261329),
+        }
+        closes={}
+        dates=set()
+        for cls,(isin,count) in classes.items():
+            ident,error=borsapi_instrument(cls,borsapi_key())
+            if (error or str(ident.get('isin') or '').upper()!=isin or
+                str(ident.get('stockPriceCurrency') or '').upper()!='SEK'):
+                result['warnings'].append('Sagax: instrumentidentitet eller valuta ej verifierad för '+cls)
+                return result
+            # One source and one close date for the entire class calculation.
+            frame,error=borsapi_history(cls,borsapi_key())
+            if error or frame.empty or 'Close' not in frame.columns:
+                result['warnings'].append('Sagax: kurs saknas för '+cls)
+                return result
+            close_date=pd.Timestamp(frame.index[-1]).tz_localize(None).normalize()
+            close=numeric(frame.Close.iloc[-1])
+            if close is None or close<=0 or close_date<asof or not 0<=(today-close_date).days<=7:
+                result['warnings'].append('Sagax: ogiltig eller inaktuell kurs för '+cls)
+                return result
+            dates.add(close_date)
+            closes[cls]=close*count
+        if len(dates)!=1:
+            result['warnings'].append('Sagax: stängningskurser måste avse samma handelsdag.')
+            return result
+        common=closes['SAGA-A.ST']+closes['SAGA-B.ST']
+        separate=closes['SAGA-D.ST']
+        result.update(market_cap=common+separate,common_cap=common,preferred_cap=separate,
+                      shares=classes['SAGA-A.ST'][1]+classes['SAGA-B.ST'][1],
+                      source='Sagax 2026-11-30: A/B/D efter avdrag för egna aktier; Börsdata stängningskurser',
+                      verified=True)
+        return result
     # NP3 has a separate preferential equity claim. The issuer confirmed the
     # class counts on 2026-06-30 and again in Q3 2026, page 24.
     # https://www.np3fastigheter.se/en/media/press-releases/2026/change-in-the-number-of-shares-and-votes-in-np3-fastigheter/
