@@ -2612,18 +2612,19 @@ def abb_r12_ebita(symbol, record, period):
         # Momentum Group Q3 2026 and Q4 2025, consolidated SEK m.
         # R12 = Q4 2025 + Jan-Sep 2026. No comparability items in these periods.
         # Reported EBITA excludes acquisition-related intangible amortization.
+        # Q3 2026 p. 12: net sales 3219 + other operating income 6 = 3225.
         if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
             return None
         sales=bd_field(record,'revenues')
         net_sales=bd_field(record,'net_Sales')
         ebit=bd_field(record,'operating_Income')
         if ((sales is None and net_sales is None) or
-            (sales is not None and abs(sales-3219)>1.5) or
+            (sales is not None and min(abs(sales-v) for v in (3219,3225))>1.5) or
             (net_sales is not None and abs(net_sales-3219)>1.5) or
             ebit is None or abs(ebit-305)>1.5):
             return None
         return {'value':366e6,'ebita_tolerance':1.5e6,'verified_net_sales':3219e6,
-                'sources':('https://www.momentum.group/en/report/q3-2026/',
+                'sources':('https://storage.mfn.se/516bf8d9-bf37-4cf2-ad94-7c7ada6f2931/momentum-group-interim-report-q3-2026.pdf',
                            'https://www.momentum.group/en/report/q4-2025/'),
                 'ebita_note':'Momentum Group R12: rapporterad EBIT 305 + förvärvsrelaterad immateriell amortering 61 = EBITA 366 Mkr. Inga jämförelsestörande poster i de ingående perioderna. Förvärvsoptioner, minoritetsintressen och leasing kräver separat avstämning före värdering.'}
     if symbol=='NOLA-B.ST':
