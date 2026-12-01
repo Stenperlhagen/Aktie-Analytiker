@@ -1758,6 +1758,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MMGR-B.ST",10000e6,1,678e6,366e6))
         self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
 
+    def test_bhg_r12_filing_and_incomplete_ev_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":11249.0,"net_Sales":11209.7,
+                "operating_Income":399.6,"cash_Flow_From_Operating_Activities":750.7}
+        end="2026-09-30"
+        result=calc("BHG.ST",record,end)
+        self.assertAlmostEqual(result["value"],489.7e6)
+        self.assertEqual(result["provider_ebita_variants"],(459e6,))
+        self.assertAlmostEqual(result["fcff"],549.4824e6)
+        self.assertEqual(calc("BHG.ST",{**record,"revenues":11209.7},end),result)
+        self.assertNotIn("fcff",calc("BHG.ST",{**record,"cash_Flow_From_Operating_Activities":700},end))
+        for key,value in (("currency","EUR"),("revenues",10666.4),
+                          ("net_Sales",8172.5),("operating_Income",459)):
+            self.assertIsNone(calc("BHG.ST",{**record,key:value},end))
+        self.assertIsNone(calc("BHG.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("BHG.ST",10000e6,1,1606.3e6,489.7e6,234.6e6))
+        self.assertIn("adjusted_debt=None  # BHG:",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
