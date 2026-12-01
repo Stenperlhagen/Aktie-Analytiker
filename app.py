@@ -2583,6 +2583,25 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='NOLA-B.ST':
+        # Nolato Q3 2026 pp. 2, 11, 19: consolidated SEK m.
+        # Issuer EBITA reverses acquisition-related intangible amortization only.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-9583)>1.5) or
+            (net_sales is not None and abs(net_sales-9583)>1.5) or
+            ebit is None or abs(ebit-954)>1.5):
+            return None
+        # The condensed cash flow statement reports net investment, not gross capex.
+        # Do not silently substitute that amount for gross capex or cash interest.
+        return {'value':997e6,'provider_ebita_variants':(1005e6,),
+                'ebita_tolerance':1.5e6,'verified_net_sales':9583e6,
+                'sources':('https://www.nolato.com/files/mfn/8d2fc370-61f9-46a1-8885-0d1e697f374f/nolato-q3-2026-interim-report.pdf',),
+                'ebita_note':'Nolato R12: rapporterad EBIT 954 + förvärvsrelaterad immateriell amortering 43 = EBITA 997 Mkr. Justerad EBITA 1 005 Mkr inkluderar återlagda engångsposter. Bruttoinvesteringar och kassaflödesbrygga ej särredovisade.'}
     if symbol=='ASKER.ST':
         # Asker Q3 2026, pp. 1, 11, 15, 22-23. Consolidated original SEK m.
         # Reported EBITA includes all intangible amortisation, not IAC adjustments.
@@ -4187,7 +4206,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4687,6 +4706,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='NOLA-B.ST':
+                audit.append('Nolato: rapporterad nettoskuld inklusive pension och leasing 1 980 Mkr; Qualtech och Unitron konsolideras från september. Full tilläggsköpeskillingsbrygga, pro forma-resultat och kontanta bruttoinvesteringar måste verifieras före riktkurs.')
             if symbol=='ASKER.ST':
                 audit.append('Asker: rapporterad nettoskuld 4 637 Mkr exkluderar leasing, utestående och villkorade köpeskillingar samt minoritetsoptioner. Avstäm full EV-brygga, minoritetsintresse, efterföljande förvärv och normaliserat FCFF före riktkurs.')
             if symbol=='XANO-B.ST':
@@ -4742,6 +4763,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='NOLA-B.ST':
+                adjusted_debt=None  # Nolato acquisition scope and contingent consideration bridge unresolved.
             if symbol=='ASKER.ST':
                 adjusted_debt=None  # Asker full acquisition, lease and NCI bridge unresolved.
             if symbol=='XANO-B.ST':
