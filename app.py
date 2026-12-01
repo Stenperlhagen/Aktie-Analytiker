@@ -769,13 +769,13 @@ def fetch(ticker):
     # or the rights/value of additional equity classes.
     info['_capital_structure_verified']=capital_structure_verified
     info['_preferred_cap']=capitalization.get('preferred_cap') if capital_structure_verified else None
-    info['_common_cap']=capitalization.get('common_cap')
+    info['_common_cap']=capitalization.get('common_cap') if capital_structure_verified else None
     info['marketCap']=capitalization['market_cap']
     quick['market_cap']=capitalization['market_cap']
     # Explicitly overwrite both slots, including None: an unmatched Yahoo
     # share count must not survive the failed primary-source share check.
-    info['sharesOutstanding']=capitalization['shares']
-    quick['shares']=capitalization['shares']
+    info['sharesOutstanding']=capitalization['shares'] if capital_structure_verified else None
+    quick['shares']=info['sharesOutstanding']
     return info or {}, history, fin, cash, balance, quick or {}, errors
 
 @st.cache_data(ttl=3600,show_spinner=False)
@@ -1944,9 +1944,14 @@ def verified_capitalization(symbol,info,quick,fin,history):
             0<=(pd.Timestamp.now().normalize()-pd.Timestamp(latest_date)).days<=120 and
             n is not None and min(abs(n-61.634607),abs(n-131.634607))<=0.01):
             shares,date,source=61634607.0,latest_date,'NP3 Q3: stamaktier (separat preferensaktie)'
+        np3_share_checks=(('period',latest_date=='2026-09-30'),('currency',str(latest.get('currency') or '').upper()=='SEK'),
+                          ('provider count present',n is not None),('provider count reconciled',n is not None and min(abs(n-61.634607),abs(n-131.634607))<=0.01),
+                          ('provider period accepted',not rejected))
     result={'market_cap':None,'shares':shares,'source':source or 'Aktuellt aktieantal ej verifierat',
             'warnings':[],'verified':False}
     if shares is None:
+        if symbol=='NP3.ST':
+            result['warnings'].extend('NP3 kontroll: '+label for label,passed in np3_share_checks if not passed)
         result['warnings'].append('Ingen kontrollerbar aktuell aktiestock: äldre kvartal eller Yahoo-aktieantal används inte.')
         return result
     if price is None or price<=0 or not (info.get('currency') or quick.get('currency')):
@@ -1991,13 +1996,17 @@ def verified_capitalization(symbol,info,quick,fin,history):
             result['warnings'].append('Aktuell preferensaktiekurs saknas; totalt börsvärde spärrat.')
             return result
         pref_price=numeric(pref_history.Close.iloc[-1])
-        if pref_price is None or pref_price<=0: return result
+        if pref_price is None or pref_price<=0:
+            result['warnings'].append('Ogiltig preferensaktiekurs; totalt börsvärde spärrat.')
+            return result
         if symbol=='NP3.ST':
             if history.empty or pd.Timestamp(history.index[-1]).tz_localize(None).normalize()!=pd.Timestamp(pref_history.index[-1]).tz_localize(None).normalize():
                 result['warnings'].append('NP3: stängningskurser för stam- och preferensaktie måste avse samma handelsdag.')
                 return result
             common_close=numeric(history.Close.iloc[-1])
-            if common_close is None or common_close<=0: return result
+            if common_close is None or common_close<=0:
+                result['warnings'].append('Ogiltig stamaktiekurs; totalt börsvärde spärrat.')
+                return result
             cap=common_close*shares
             result['common_cap']=cap
         result['preferred_cap']+=pref_shares*pref_price
