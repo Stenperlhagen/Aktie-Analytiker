@@ -43,6 +43,47 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(result["shares"])
         self.assertFalse(result["verified"])
 
+    def test_np3_capitalization_separates_preference_shares(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        ns["borsapi_instruments"]=lambda *_: ([],"")
+        ns["borsapi_instrument"]=lambda *_: ({"isin":"SE0010820514","stockPriceCurrency":"SEK"},"")
+        today=pd.Timestamp.now().normalize()
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":131.634607,"currency":"SEK"}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        common=pd.DataFrame({"Close":[250.]},index=[today])
+        preferred=pd.DataFrame({"Close":[30.]},index=[today])
+        ns["borsapi_history"]=lambda *_: (preferred,"")
+        info={"currentPrice":250,"currency":"SEK"}
+        def run():
+            return calc("NP3.ST",info,{},pd.DataFrame(),common)
+        if not 0<=(today-pd.Timestamp("2026-09-30")).days<=120:
+            self.assertFalse(run()["verified"])
+            return
+        result=run()
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["shares"],61634607)
+        self.assertEqual(result["preferred_cap"],2100000000)
+        self.assertEqual(result["market_cap"],61634607*250+2100000000)
+        record["number_Of_Shares"]=61.634607
+        self.assertTrue(run()["verified"])
+        record["number_Of_Shares"]=100
+        self.assertFalse(run()["verified"])
+        record["number_Of_Shares"]=131.634607
+        ns["borsapi_history"]=lambda *_: (preferred.set_axis([today-pd.Timedelta(days=1)]),"")
+        self.assertFalse(run()["verified"])
+        ns["borsapi_history"]=lambda *_: (preferred.set_axis([today+pd.Timedelta(days=1)]),"")
+        self.assertFalse(run()["verified"])
+        ns["borsapi_history"]=lambda *_: (preferred,"")
+        ns["borsapi_instrument"]=lambda *_: ({"isin":"SE0010820514","stockPriceCurrency":"EUR"},"")
+        self.assertFalse(run()["verified"])
+        ns["borsapi_instrument"]=lambda *_: ({"isin":"SE0010820514","stockPriceCurrency":"SEK"},"")
+        ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
+        self.assertFalse(run()["verified"])
+
     def test_provider_normalized_field_aliases_are_order_independent(self):
         ns={"re":re,"math":math}
         load_function("numeric",ns)
