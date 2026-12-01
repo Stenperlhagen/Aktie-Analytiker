@@ -90,6 +90,49 @@ class QualityTests(unittest.TestCase):
         ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
         self.assertFalse(run()["verified"])
 
+    def test_sagax_class_counts_and_synchronous_prices(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":494.708926,"currency":"SEK"}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        today=pd.Timestamp.now().normalize()
+        isins={"SAGA-A.ST":"SE0004635878","SAGA-B.ST":"SE0005127818","SAGA-D.ST":"SE0009161052"}
+        identities={k:{"isin":v,"stockPriceCurrency":"SEK"} for k,v in isins.items()}
+        ns["borsapi_instrument"]=lambda sym,*_: (identities[sym],"")
+        frames={k:pd.DataFrame({"Close":[p]},index=[today])
+                for k,p in zip(isins,(192.,194.,33.))}
+        ns["borsapi_history"]=lambda sym,*_: (frames[sym],"")
+        info={"currentPrice":195.,"currency":"SEK"}
+        def run():
+            return calc("SAGA-B.ST",info,{},pd.DataFrame(),frames["SAGA-B.ST"])
+        if not 0<=(today-pd.Timestamp("2026-11-30")).days<=31:
+            self.assertFalse(run()["verified"])
+            return
+        result=run()
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["shares"],338447597)
+        self.assertEqual(result["common_cap"],26075263*192+312372334*194)
+        self.assertEqual(result["preferred_cap"],156261329*33)
+        self.assertEqual(result["market_cap"],result["common_cap"]+result["preferred_cap"])
+        record["number_Of_Shares"]=496.708926
+        self.assertTrue(run()["verified"])
+        record["number_Of_Shares"]=100
+        self.assertFalse(run()["verified"])
+        record["number_Of_Shares"]=494.708926
+        identities["SAGA-D.ST"]["isin"]="SE0005127818"
+        self.assertFalse(run()["verified"])
+        identities["SAGA-D.ST"]["isin"]=isins["SAGA-D.ST"]
+        identities["SAGA-A.ST"]["stockPriceCurrency"]="EUR"
+        self.assertFalse(run()["verified"])
+        identities["SAGA-A.ST"]["stockPriceCurrency"]="SEK"
+        frames["SAGA-D.ST"]=frames["SAGA-D.ST"].set_axis([today-pd.Timedelta(days=1)])
+        self.assertFalse(run()["verified"])
+        frames["SAGA-D.ST"]=frames["SAGA-D.ST"].set_axis([today+pd.Timedelta(days=1)])
+        self.assertFalse(run()["verified"])
+
     def test_unverified_capital_structure_does_not_expose_partial_denominator(self):
         self.assertIn("info['sharesOutstanding']=capitalization['shares'] if capital_structure_verified else None",SOURCE)
         self.assertIn("quick['shares']=info['sharesOutstanding']",SOURCE)
