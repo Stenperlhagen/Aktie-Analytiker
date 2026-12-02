@@ -5797,7 +5797,7 @@ _signal_title,_signal_color,_assessment_rows,_assessment_score,_signal_detail = 
 # Den äldre historiska poängmodellen visas enbart som jämförelse under Analys om bolaget.
 
 # Finansiell översikt: jämförbara nyckeltal utan konstruerade EBITA-värden.
-ebita = statement_value(fin, ['EBITA', 'Adjusted EBITA', 'Normalized EBITA'])
+ebita = statement_value(fin, ['EBITA'])
 sales_history = _annual_series(fin, ['Total Revenue', 'Operating Revenue']) if '_annual_series' in globals() else pd.Series(dtype='float64')
 sales_growth_pct = _annual_growth(sales_history)*100 if len(sales_history)>=2 and _annual_growth(sales_history) is not None else None
 netdebt_ebitda = netdebt/ebitda if netdebt is not None and ebitda is not None and ebitda>0 else None
@@ -5887,23 +5887,14 @@ if _roic_income and market_cap is not None and market_cap>0 and quote_ccy:
             'bs_cash_and_cash_equivalents','cash_and_cash_equivalents',
             'cash_and_short_term_investments','bs_cash_cash_equivalents_and_short_term_investments',
             'bs_cash_and_short_term_investments','cash_and_cash_equivalents_and_short_term_investments'))
-        debt_source='ROIC årsbalans'
-        # Yahoo-balansräkning används bara när rapportvalutan uttryckligen är densamma.
-        yahoo_balance_currency=report_ccy
-        if yahoo_balance_currency==report_currency:
-            if debt_annual is None:
-                debt_annual=_annual_balance_value(balance,(
-                    'Total Debt'),report_date)
-                if debt_annual is not None: debt_source='ROIC EBITA + Yahoo årsbalans'
-            if cash_annual is None:
-                cash_annual=_annual_balance_value(balance,(
-                    'Cash And Cash Equivalents',
-                    'Cash Cash Equivalents And Short Term Investments'),report_date)
-                if cash_annual is not None: debt_source='ROIC EBITA + Yahoo årsbalans'
+        # Never combine partial debt and cash from different providers. The
+        # primary matched annual fallback below can supply its own complete pair.
         rate=fx_rate(quote_ccy,report_currency)
         if debt_annual is not None and cash_annual is not None and rate is not None and rate>0:
-            ev_ebita=(market_cap*rate+debt_annual-cash_annual)/ebita_annual
-            ev_ebita_source=debt_source+' '+report_date+'; '+quote_ccy+' omräknat till '+report_currency
+            ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,debt_annual-cash_annual,ebita_annual)
+            if ev_ebita is not None:
+                ebita=ebita_annual
+                ev_ebita_source='ROIC årsbalans '+report_date+'; '+quote_ccy+' omräknat till '+report_currency
 # Tre kompletterande nyckeltal: kassagenerering, kapitalavkastning och utdelning.
 free_cash_flow = statement_value(cash,['Free Cash Flow'])
 if free_cash_flow is None:
