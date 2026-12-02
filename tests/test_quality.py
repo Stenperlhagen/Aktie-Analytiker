@@ -1758,6 +1758,25 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MMGR-B.ST",10000e6,1,678e6,366e6))
         self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
 
+    def test_betsson_r12_eur_ebita_from_separate_amortisation(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"EUR","revenues":1226.0,"net_Sales":1226.0,
+                "operating_Income":175.5}
+        result=calc("BETS-B.ST",record,"2026-09-30")
+        self.assertAlmostEqual(result["value"],229.7e6,delta=0.01)
+        self.assertNotIn("fcff",result)
+        for key,value in (("currency","SEK"),("revenues",12260),
+                          ("net_Sales",1197),("operating_Income",253.1),
+                          ("operating_Income",None)):
+            self.assertIsNone(calc("BETS-B.ST",{**record,key:value},"2026-09-30"))
+        self.assertIsNone(calc("BETS-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("BETS-B.ST",12e9,11,-98.3e6,229.7e6))
+        self.assertIn("adjusted_debt=None  # Betsson",SOURCE)
+
     def test_new_wave_r12_filing_cash_flow_not_ebita(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
