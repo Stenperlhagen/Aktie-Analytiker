@@ -17,6 +17,31 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_quarter_frames_match_currency_date_and_fiscal_period(self):
+        ns={"pd":pd,"math":math,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        frames=load_function("verified_quarter_frames",ns)
+        q={"period":3,"currency":"SEK","report_End_Date":"2026-09-30","revenues":100,"earnings_Per_Share":2,"net_Debt":30,"total_Debt":50}
+        old=dict(q,period=2,report_End_Date="2026-06-30",revenues=80)
+        future=dict(q,period=4,report_End_Date="2026-12-31",revenues=999)
+        annual=dict(q,period=5,revenues=999)
+        for records in ([q,old,q,future,annual],[old,annual,q,future,q]):
+            result=frames(records,"SEK","2026-11-30")
+            income=result["quarterly_income"]
+            self.assertEqual(income.loc["Total Revenue"].tolist(),[100e6,80e6])
+            self.assertEqual(income.loc["Basic EPS"].tolist(),[2,2])
+            self.assertEqual(income.attrs["fiscal_periods"][pd.Timestamp("2026-09-30")],3)
+            self.assertEqual(result["quarterly_balance"].iloc[:,0]["Total Debt"],50e6)
+        for conflict in (dict(q,revenues=101),dict(q,period=2),dict(q,currency="EUR"),dict(q,reportEndDate="2026-10-01")):
+            result=frames([old,q,conflict],"SEK","2026-11-30")
+            self.assertTrue(result["quarterly_income"].empty)
+        result=frames([old,dict(old,revenues=81),q],"SEK","2026-11-30")
+        self.assertEqual(result["quarterly_income"].loc["Total Revenue"].tolist(),[100e6])
+        self.assertTrue(frames([q],None,"2026-11-30")["quarterly_income"].empty)
+        self.assertTrue(frames([q],"EUR","2026-11-30")["quarterly_income"].empty)
+
+
     def test_primary_daily_prices_reject_conflicts_and_future_rows(self):
         import datetime as dt
         ns={"pd":pd,"math":math,"dt":dt}
