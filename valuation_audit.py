@@ -17,7 +17,7 @@ from functools import lru_cache
 
 # Load exact production definitions without executing Streamlit UI.
 tree=ast.parse(pathlib.Path('app.py').read_text(encoding='utf-8'))
-names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','fill_matching_statement_periods','abb_r12_ebita','official_r12_fcff','reported_operating_metrics','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','reverse_dcf_market_ev','valuation_engine'}
+names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','fill_matching_statement_periods','abb_r12_ebita','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','reverse_dcf_market_ev','valuation_engine'}
 nodes=[]
 for node in tree.body:
     if isinstance(node,ast.FunctionDef) and node.name in names:
@@ -323,11 +323,16 @@ def tests():
     assert recovered.get('target') is not None
     assert 'VOLV-A.ST' not in ALL_COMPANIES.values() and 'VOLV-B.ST' in ALL_COMPANIES.values()
     reported={'currency':'SEK','operating_Income':100,'net_Debt':50,'free_Cash_Flow':20}
-    assert reported_operating_metrics(reported,'SEK','SEK',950e6)=={
+    # Use the same verified capitalization and enterprise-value gate as the app.
+    assert reported_operating_metrics(reported,'SEK','SEK',950e6,info,'VOLO-TEST.ST')=={
         'ebit':100e6,'net_debt':50e6,'free_cash_flow':20e6,'ev_ebit':10.0,
     }
-    assert reported_operating_metrics(reported,'USD','SEK',950e6)=={}
-    assert reported_operating_metrics({**reported,'operating_Income':-100},'SEK','SEK',950e6)['ev_ebit'] is None
+    assert reported_operating_metrics(reported,'USD','SEK',950e6,info,'VOLO-TEST.ST')=={}
+    assert reported_operating_metrics({**reported,'operating_Income':-100},'SEK','SEK',950e6,info,'VOLO-TEST.ST')['ev_ebit'] is None
+    for context,symbol in (({**info,'_cap_verified':False},'VOLO-TEST.ST'),(info,'CLAS-B.ST'),(info,'OEM-B.ST')):
+        gated=reported_operating_metrics(reported,'SEK','SEK',950e6,context,symbol)
+        assert gated['ev_ebit'] is None
+        assert gated['ebit']==100e6 and gated['free_cash_flow']==20e6
     abb=abb_r12_ebita('ABB.ST',{'currency':'USD','operating_Income':6716},'2026-09-30')
     assert abb['value']==6911e6
     assert abs(abb['fcff']-(6716*(1-1601/6702)+880-1077+208)*1e6)<1
