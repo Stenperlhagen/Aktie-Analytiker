@@ -6230,7 +6230,18 @@ if report_fallback and ev_ebita is not None:
 elif ev_ebita is not None and ev_ebita_source.startswith('Börsdata årsrapport '):
     ebita_period_label=ev_ebita_source.split()[2][:4]
 ev_ebita_label='EV/EBITA'+(' ('+ebita_period_label+')' if ebita_period_label else '')
-def reported_operating_metrics(record, report_currency, trade_currency, market_cap):
+def matched_balance_ratio(frame, numerator_labels, denominator_labels):
+    """Use only the latest balance date; never combine rows from different periods."""
+    if frame.empty or not len(frame.columns):
+        return None
+    period=max(frame.columns)
+    numerator=_annual_balance_value(frame,numerator_labels,period)
+    denominator=_annual_balance_value(frame,denominator_labels,period)
+    if numerator is None or denominator is None or denominator<=0:
+        return None
+    return 100*numerator/denominator
+
+def reported_operating_metrics(record, report_currency, trade_currency, market_cap, info, symbol):
     if not record or str(record.get('currency') or '').upper()!=report_currency:
         return {}
     def amount(field):
@@ -6238,13 +6249,15 @@ def reported_operating_metrics(record, report_currency, trade_currency, market_c
         return value*1e6 if value is not None else None
     ebit=amount('operating_Income')
     debt=amount('net_Debt')
-    fx=fx_rate(trade_currency,report_currency) if market_cap is not None else None
-    enterprise_value=market_cap*fx+debt if fx and debt is not None else None
+    # The EV/EBIT reserve requires the same EV bridge and verified market cap as EV/EBITA.
+    # The denominator is reported EBIT, not a substitute for missing EBITA.
+    rate=fx_rate(report_currency,trade_currency) if market_cap is not None else None
+    ev_ebit=overview_verified_market_ev_ebita(info,symbol,market_cap,rate,debt,ebit)
     return {
         'ebit':ebit,
         'net_debt':debt,
         'free_cash_flow':amount('free_Cash_Flow'),
-        'ev_ebit':enterprise_value/ebit if enterprise_value is not None and ebit and ebit>0 else None,
+        'ev_ebit':ev_ebit,
     }
 
 display_ccy='SEK' if ticker.endswith('.ST') else quote_ccy or report_ccy
@@ -6421,7 +6434,7 @@ if overview_category in ('Fastigheter','Försäkring','Forskningsbolag','Läkeme
         noi=sector_metric(fin,['Net Operating Income','Property Net Operating Income'])
         property_value=sector_metric(balance,['Investment Properties','Investment Property'])
         debt=sector_metric(balance,['Net Debt'])
-        overview_items=common+[money_metric('Hyresintäkter',rental),money_metric('Driftnetto',noi),money_metric('Fastighetsvärde',property_value),money_metric('Nettoskuld',debt),ratio_metric('Nettobelåningsgrad',100*debt/property_value if debt is not None and property_value and property_value>0 else None),money_metric('Förvaltningsresultat',sector_metric(fin,['Income From Property Management','Property Management Income'])),money_metric('Eget kapital',eq),overview_items[-1]]
+        overview_items=common+[money_metric('Hyresintäkter',rental),money_metric('Driftnetto',noi),money_metric('Fastighetsvärde',property_value),money_metric('Nettoskuld',debt),ratio_metric('Nettobelåningsgrad',matched_balance_ratio(balance,['Net Debt'],['Investment Properties','Investment Property'])),money_metric('Förvaltningsresultat',sector_metric(fin,['Income From Property Management','Property Management Income'])),money_metric('Eget kapital',eq),overview_items[-1]]
     elif overview_category=='Försäkring':
         overview_items=common+[money_metric('Premieintäkter',sector_metric(fin,['Net Premiums Earned','Insurance Revenue'])),money_metric('Försäkringsresultat',sector_metric(fin,['Insurance Service Result','Underwriting Income'])),ratio_metric('Totalkostnadsprocent',val(info,'combinedRatio')*100 if val(info,'combinedRatio') is not None and 0<val(info,'combinedRatio')<2 else None),money_metric('Nettoresultat',net_income),money_metric('Eget kapital',eq),ratio_metric('ROE',roe_overview),overview_items[8],overview_items[-1]]
     elif overview_category in ('Forskningsbolag','Läkemedel – royalty och pipeline'):
@@ -6437,7 +6450,7 @@ if overview_category in ('Fastigheter','Försäkring','Forskningsbolag','Läkeme
 
 if overview_category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
     if bd_overview and bd_overview_period:
-        reported=reported_operating_metrics(bd_overview[0],report_ccy,quote_ccy,market_cap)
+        reported=reported_operating_metrics(bd_overview[0],report_ccy,quote_ccy,market_cap,info,ticker)
         actual_ebit=reported.get('ebit')
         actual_multiple=reported.get('ev_ebit')
         if ebita is None and actual_ebit is not None:
