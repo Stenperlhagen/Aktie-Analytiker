@@ -307,6 +307,18 @@ def tests():
     bank=valuation_engine('SEB-A.ST',info,bank_fin,pd.DataFrame(),bank_balance,{},pd.DataFrame())
     assert abs(bank['roe']-.15)<1e-9
     assert abs(bank['inputs']['Motiverat P/B']-1.625)<1e-9
+    # Annual NOPAT must use consecutive opening and closing invested capital.
+    roic_fin=fin.copy()
+    roic_fin.loc['Tax Provision',p]=18e6
+    roic_fin.loc['Pretax Income',p]=90e6
+    for previous,expected in ((q,14.4),(pd.Timestamp('2023-12-31'),None)):
+        roic_balance=pd.DataFrame({p:[200e6,600e6],previous:[150e6,400e6]},
+                                  index=['Net Debt','Invested Capital'])
+        # Include the matching annual income date, but not a fabricated profit.
+        roic_frame=roic_fin.reindex(columns=[p,previous])
+        model=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials'},roic_frame,cash,roic_balance,{},pd.DataFrame(),use_roic=False)
+        if expected is None: assert model['roic'] is None
+        else: assert abs(model['roic']-expected)<1e-9
     # Market cap KPI may be valid even when current shares/other classes are not.
     for symbol, statements in [('SEB-A.ST',(bank_fin,pd.DataFrame(),bank_balance)),
                                ('VOLO-TEST.ST',(fin,cash,balance))]:
@@ -592,6 +604,15 @@ def tests():
             globals()['borsapi_r12_records']=lambda *args: [{**r12_record,**wrong}]
             rejected=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials'},fin,cash,balance,{},pd.DataFrame())
             assert rejected['r12_integrity_block'] and rejected['target'] is None and not rejected['models']
+        # R12 evidence from before the model date or outside the 180-day
+        # freshness window is not counted as current EBITA coverage.
+        for date,blocked in (('2024-12-31',False),('2025-12-31',True),('2099-12-31',True),('invalid',True)):
+            globals()['borsapi_r12_records']=lambda *args: [{**r12_record,'report_End_Date':date}]
+            outdated=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials'},fin,cash,balance,{},pd.DataFrame())
+            assert not outdated.get('r12_ebita_evidence'),date
+            assert outdated['operating_period']=='2025-12-31',date
+            if blocked:
+                assert outdated['r12_integrity_block'] and outdated['target'] is None and not outdated['models'],date
         globals()['borsapi_r12_records']=lambda *args: []
         rejected=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials','_r12_integrity_rejected':True},fin,cash,balance,{},pd.DataFrame())
         assert rejected['r12_integrity_block'] and rejected['target'] is None and not rejected['models']
