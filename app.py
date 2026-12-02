@@ -2710,7 +2710,7 @@ def abb_r12_ebita(symbol, record, period):
             wc=4.2-1.1-0.8
             gross_capex=(8.7+9.4-8.7)+(16.4+6.4-15.7)
             result.update(fcff=(92.1*(1-tax)+da+wc-gross_capex)*1e6,
-                          fcff_tax_rate=tax,
+                          fcff_independent_of_ebita=True, fcff_tax_rate=tax,
                           fcff_note='Softronic R12: historisk EBIT-baserad FCFF-indikation med modellskatt, rapporterade avskrivningar, rörelsekapitalets kassaflöde och kontanta bruttoinvesteringar. Separat nedskrivning och andra icke-kassaposter har inte återlagts. Ej avstämd kassaräntebrygga; leasing, villkorad köpeskilling och normaliserade investeringar måste verifieras före riktkurs.')
         return result
     if symbol=='BETS-B.ST':
@@ -2754,7 +2754,7 @@ def abb_r12_ebita(symbol, record, period):
         if ocf is not None and abs(ocf-2313.4)<=0.6:
             tax=.206
             result.update(fcff=(2313.4+(78.9-35.8)*(1-tax)-54.6-261.5)*1e6,
-                          fcff_tax_rate=tax,
+                          fcff_independent_of_ebita=True, fcff_tax_rate=tax,
                           fcff_note='Clas Ohlson R12: historisk FCFF-indikation utifrån operativt kassaflöde, betald nettoränta efter modellskatt 20,6 % och kontanta bruttoinvesteringar. Exkl. förvärv, leasingamortering och nya nyttjanderättsinvesteringar. Bolagets eget fria kassaflöde har annan definition; förvärvsoptioner och leasing måste avstämmas före värdering.')
         return result
     if symbol=='EKTA-B.ST':
@@ -2779,7 +2779,7 @@ def abb_r12_ebita(symbol, record, period):
         if ocf is not None and abs(ocf-2239)<=1.5:
             tax=.206
             result.update(fcff=(2239+184*(1-tax)-821-120)*1e6,
-                          fcff_tax_rate=tax,
+                          fcff_independent_of_ebita=True, fcff_tax_rate=tax,
                           fcff_note='Elekta R12: historisk FCFF-indikation utifrån operativt kassaflöde, betald nettoränta efter modellskatt 20,6 % och kontanta investeringar i immateriella och materiella tillgångar. Exkl. förvärv och nya leasinginvesteringar; ej normaliserat prognosunderlag. Nedskrivningar, kundförskott, leasing och minoritetsintressen kräver separat avstämning.')
         return result
     if symbol=='ELAN-B.ST':
@@ -4784,6 +4784,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     rebita=ramount('ebita')
                     filing=abb_r12_ebita(symbol,rec,rdate)
                     ebita_conflict=False
+                    independent_cash_filing=None
                     restated_scope=bool(filing and filing.get('restated_sales') is not None)
                     if restated_scope:
                         rsales=filing['restated_sales']
@@ -4802,6 +4803,11 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                                 # retain either EBITA or silently use Yahoo to mask it.
                                 ebita_conflict=True
                                 rebita=None
+                                # Preserve only explicitly independent, cash-anchored
+                                # FCFF evidence; discard conflicting EBITA and all
+                                # other filing overrides. Never reuse adjusted EBITA.
+                                if filing.get('fcff_independent_of_ebita') is True and filing.get('fcff') is not None:
+                                    independent_cash_filing={k:filing[k] for k in ('fcff','fcff_tax_rate','fcff_note','sources')}
                                 filing=None
                     if filing and filing.get('verified_net_sales') is not None:
                         rsales=filing['verified_net_sales']
@@ -4834,7 +4840,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             rfcff=rebit*(1-0.206)+rda-abs(rcapex)+rwc
                     # Prefer a reconciled official report to a secondary-vendor
                     # model-tax cash flow if primary R12 components are incomplete.
-                    cash_filing=official_r12_fcff(symbol,rec,rdate) if rfcff is None else None
+                    cash_filing=(independent_cash_filing or official_r12_fcff(symbol,rec,rdate)) if rfcff is None else None
                     if cash_filing: rfcff=cash_filing['fcff']
                     yahoo_fcff_used=False
                     if rfcff is None and symbol!='VOLO.ST' and bridge.get('fcff') is not None:
