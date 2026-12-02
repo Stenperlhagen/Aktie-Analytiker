@@ -2048,6 +2048,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("BHG.ST",10000e6,1,1606.3e6,489.7e6,234.6e6))
         self.assertIn("adjusted_debt=None  # BHG:",SOURCE)
 
+    def test_ericsson_r12_cash_flow_net_interest_receipt_and_capex(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":230785,"net_Sales":230785,
+                "operating_Income":27387,"cash_Flow_From_Operating_Activities":32312}
+        end="2026-09-30"
+        result=calc("ERIC-B.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],27126.362e6,delta=0.01)
+        self.assertNotIn("value",result)
+        for key,value in (("currency","USD"),("revenues",236681),
+                          ("net_Sales",236681),("operating_Income",28893),
+                          ("cash_Flow_From_Operating_Activities",32954)):
+            self.assertIsNone(calc("ERIC-B.ST",{**record,key:value},end))
+        self.assertIsNone(calc("ERIC-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("ERIC-B.ST",300e9,1,-60e9,28893e6))
+        self.assertIn("adjusted_debt=None  # Ericsson:",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
