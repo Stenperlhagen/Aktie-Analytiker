@@ -7969,10 +7969,8 @@ with four:
         else:
             st.info('Kvartalsrapporter saknas hos den anslutna datakällan för detta bolag.')
 
-        if roic_quarter_error:
-            st.caption('Kompletterande ROIC-kvartal: '+roic_quarter_error+'. Årsjämförelser kan fortfarande saknas.')
-        elif roic_quarters:
-            st.caption('ROIC AI levererade '+str(len(roic_quarters))+' rapporterade kvartal. Dessa används endast när motsvarande Yahoo-jämförelse saknas och valuta och period överensstämmer.')
+        if extended_errors.get('Börsdata kvartal'):
+            st.caption('Kvartalskontroll: '+extended_errors['Börsdata kvartal'])
 
         st.markdown('#### Årsförändring – beräknad från befintliga årsrapporter')
         st.caption('Förändring mellan två rapporterade helår, beräknad från de faktiska årsredovisningsposterna. Detta är inte en jämförelse mellan enskilda kvartal.')
