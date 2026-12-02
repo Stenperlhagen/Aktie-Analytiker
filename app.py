@@ -4746,7 +4746,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     # Do not infer reporting currency from listing currency. Preserve diagnostics for missing metadata.
     fx=fx_rate(report,currency)
     shares=val(info,'sharesOutstanding') or val(quick,'shares')
-    out={'category':category,'profile':profile,'price':price,'currency':currency,'target':None,'method':'','missing':[],'models':{}}
+    out={'category':category,'profile':profile,'price':price,'currency':currency,'target':None,'upside':None,'buy_limit':None,'method':'','missing':[],'models':{}}
     out['source']=primary_source
     out['report_currency']=report
     def row(frame,labels,period):
@@ -5616,7 +5616,7 @@ def screener_snapshot(symbol):
         result['market_cap_sek']=cap*cap_fx if cap and cap>0 and cap_fx and cap_fx>0 else None
         return result
     except Exception as exc:
-        return {'category':valuation_category(symbol),'target':None,'status':'Saknat underlag','missing':['Datafel: '+type(exc).__name__+': '+str(exc)[:300]]}
+        return {'category':valuation_category(symbol),'target':None,'upside':None,'buy_limit':None,'status':'Saknat underlag','missing':['Datafel: '+type(exc).__name__+': '+str(exc)[:300]]}
 
 if st.session_state.get('screener_model_version')!='unified-v52-primary-r12':
     st.session_state['screener_results']={}
