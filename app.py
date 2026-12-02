@@ -825,8 +825,53 @@ def trailing_dividend_yield(ticker,price):
     dividend=bd_field(rec,'dividend')
     return dividend*rate/price*100 if rate and dividend is not None and dividend>=0 else None
 
+def verified_quarter_frames(records, expected_currency, as_of=None):
+    """Original-currency individual quarters, with no ambiguous date or fiscal period."""
+    result={k:pd.DataFrame() for k in ('quarterly_income','quarterly_cash','quarterly_balance','valuation_history')}
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.now(tz='UTC'),errors='coerce',utc=True)
+    currency=str(expected_currency or '').strip().upper()
+    if not isinstance(records,list) or pd.isna(today) or not re.fullmatch(r'[A-Z]{3}',currency):
+        return result
+    today=today.normalize()
+    maps={'quarterly_income':{'Total Revenue':'revenues','Operating Income':'operating_Income','Net Income Common Stockholders':'profit_To_Equity_Holders','Basic EPS':'earnings_Per_Share','EBITA':'ebita'},
+          'quarterly_cash':{'Operating Cash Flow':'cash_Flow_From_Operating_Activities','Free Cash Flow':'free_Cash_Flow'},
+          'quarterly_balance':{'Net Debt':'net_Debt','Stockholders Equity':'total_Equity','Cash And Cash Equivalents':'cash_And_Equivalents','Total Debt':'total_Debt'}}
+    by_date={}
+    rejected=set()
+    observed=set()
+    for rec in records:
+        if not isinstance(rec,dict): continue
+        period=str(rec.get('period'))
+        if period not in ('1','2','3','4'): continue
+        aliases=[pd.to_datetime(rec[k],errors='coerce',utc=True) for k in ('report_End_Date','reportEndDate') if rec.get(k) is not None]
+        dates={d.normalize() for d in aliases if not pd.isna(d)}
+        observed.update(d for d in dates if d<=today)
+        if len(dates)!=1 or any(pd.isna(d) for d in aliases):
+            rejected.update(d for d in dates if d<=today)
+            continue
+        date=next(iter(dates))
+        if date>today: continue
+        if str(rec.get('currency') or '').strip().upper()!=currency:
+            rejected.add(date)
+            continue
+        # Compare actual displayed fields and fiscal quarter, not JSON order.
+        data={label:{k:v if k=='Basic EPS' else v*1e6 for k,field in mapping.items()
+                     if (v:=bd_field(rec,field)) is not None} for label,mapping in maps.items()}
+        candidate=(period,data)
+        if date in by_date and by_date[date]!=candidate: rejected.add(date)
+        else: by_date[date]=candidate
+    # A rejected newest quarter cannot silently become an older "latest" quarter.
+    if observed and max(observed) in rejected: return result
+    dates=sorted(set(by_date)-rejected,reverse=True)
+    fiscal_periods={d.tz_localize(None):int(by_date[d][0]) for d in dates}
+    for label in maps:
+        frame=pd.DataFrame({d.tz_localize(None):by_date[d][1][label] for d in dates}).dropna(how='all')
+        frame.attrs.update(report_currency=currency,fiscal_periods=fiscal_periods)
+        result[label]=frame
+    return result
+
 @st.cache_data(ttl=7200,show_spinner=False)
-def extended_financials(ticker):
+def extended_financials(ticker,expected_currency=None):
     result={k:pd.DataFrame() for k in ('quarterly_income','quarterly_cash','quarterly_balance','valuation_history')}
     identity,error=borsapi_instrument(ticker,borsapi_key())
     iid=identity.get('instrument_id')
@@ -834,19 +879,9 @@ def extended_financials(ticker):
     try:
         response=request_borsdata('https://apiservice.borsdata.se/v1/instruments/'+iid+'/reports/quarter',params={'authKey':borsapi_key(),'maxcount':20,'original':1},timeout=20)
         response.raise_for_status()
-        records=response.json().get('reports',[])
-        records=sorted(records,key=lambda r:str(r.get('report_End_Date') or r.get('reportEndDate')),reverse=True)
-        if not records: return result,{'Börsdata kvartal':'Tomt svar'}
-        currency=records[0].get('currency')
-        maps={'quarterly_income':{'Total Revenue':'revenues','Operating Income':'operating_Income','Net Income Common Stockholders':'profit_To_Equity_Holders','Basic EPS':'earnings_Per_Share','EBITA':'ebita'},'quarterly_cash':{'Operating Cash Flow':'cash_Flow_From_Operating_Activities','Free Cash Flow':'free_Cash_Flow'},'quarterly_balance':{'Net Debt':'net_Debt','Stockholders Equity':'total_Equity','Cash And Cash Equivalents':'cash_And_Equivalents'}}
-        for label,mapping in maps.items():
-            series={}
-            for rec in records:
-                if rec.get('currency')!=currency: continue
-                date=pd.Timestamp(rec.get('report_End_Date') or rec.get('reportEndDate'))
-                if pd.isna(date): continue
-                series[date]={k:v if k=='Basic EPS' else v*1e6 for k,field in mapping.items() if (v:=bd_field(rec,field)) is not None}
-            result[label]=pd.DataFrame(series).dropna(how='all')
+        result=verified_quarter_frames(response.json().get('reports',[]),expected_currency)
+        if not any(not frame.empty for frame in result.values()):
+            return result,{'Börsdata kvartal':'Ingen entydig aktuell kvartalsserie i verifierad rapportvaluta.'}
         return result,{}
     except Exception as exc: return result,{'Börsdata kvartal':type(exc).__name__}
 
@@ -5755,7 +5790,7 @@ if eps is None:
 # Bedömningen använder tillgängliga års-, kvartals- och värderingsserier.
 # Saknad data ger grå markering, inte ett godtyckligt neutralt eller positivt betyg.
 with st.spinner('Kontrollerar fördjupade rapport- och värderingsdata…'):
-    extended, extended_errors = extended_financials(ticker)
+    extended, extended_errors = extended_financials(ticker,info.get('financialCurrency'))
 _signal_title,_signal_color,_assessment_rows,_assessment_score,_signal_detail = assessment(
     fin,cash,balance,info,price,netdebt,ebitda,hist,extended,quick
 )
@@ -6026,7 +6061,7 @@ if ticker in _report_ebita and (ebita is None or ev_ebita is None):
             ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1.0,4459e6,ebita)
         elif report_ccy=='SEK' and quote_ccy and market_cap is not None:
             try:
-                quarterly_balance=extended_financials(ticker)[0]['quarterly_balance']
+                quarterly_balance=extended_financials(ticker,report_ccy)[0]['quarterly_balance']
                 report_debt=_annual_balance_value(quarterly_balance,['Net Debt'],report_period)
                 if report_debt is None:
                     gross=_annual_balance_value(quarterly_balance,['Total Debt'],report_period)
@@ -7845,7 +7880,7 @@ with four:
                 raw_table.columns = [str(c.date()) if hasattr(c, 'date') else str(c) for c in raw_table.columns]
                 st.dataframe(raw_table, use_container_width=True)
         st.markdown('#### Kvartalsutveckling – rapporterade siffror')
-        st.caption('Senaste tillgängliga kvartal från Börsdata/Avanza. Jämför samma kvartal föregående år när sådana uppgifter finns. Belopp i miljoner av rapportvalutan.')
+        st.caption('Senaste verifierade kvartal från Börsdata Pro+. Jämför samma kvartal föregående år när sådana uppgifter finns. Belopp i miljoner av rapportvalutan.')
         quarterly_income=extended.get('quarterly_income',pd.DataFrame())
         quarterly_cash=extended.get('quarterly_cash',pd.DataFrame())
         quarterly_balance=extended.get('quarterly_balance',pd.DataFrame())
@@ -7859,17 +7894,6 @@ with four:
             ('Räntebärande skulder',quarterly_balance,('Total Debt',),'M'),
             ('Likvida medel',quarterly_balance,('Cash And Cash Equivalents','Cash Cash Equivalents And Short Term Investments'),'M'),
         ]
-        # Komplettera enbart saknade årsjämförelser med ROIC:s rapporterade kvartal.
-        roic_quarters=[]
-        roic_quarter_error=None
-        if roic_key() and _roic_data.get('symbol'):
-            roic_quarters,roic_quarter_error=roic_quarterly_income(_roic_data['symbol'],roic_key())
-        roic_quarter_fields={
-            'Omsättning':('is_sales_revenue_turnover','revenue','total_revenue'),
-            'EBIT':('is_operating_income','operating_income','ebit'),
-            'Nettoresultat':('is_net_income','net_income','net_income_common_stockholders'),
-            'Resultat per aktie':('eps_diluted','eps_basic','eps','is_eps_diluted','is_eps_basic')
-        }
         quarterly_rows=[]
         for label,frame,aliases,unit in quarterly_definitions:
             if frame is None or frame.empty: continue
@@ -7888,7 +7912,10 @@ with four:
             # inte godtyckligt första datum i ett brett intervall.
             target_date=latest_date-pd.DateOffset(years=1)
             candidates=series.iloc[1:]
+            fiscal_periods=frame.attrs.get('fiscal_periods',{})
+            fiscal_quarter=fiscal_periods.get(latest_date)
             candidates=candidates[abs((candidates.index-target_date).days)<=45]
+            candidates=candidates[[fiscal_quarter is not None and fiscal_periods.get(date)==fiscal_quarter for date in candidates.index]]
             prior_date=None
             prior_value=None
             if not candidates.empty:
@@ -7896,27 +7923,7 @@ with four:
                 prior_value=float(candidates.loc[prior_date])
             yoy=None
             reason=''
-            yoy_source='Börsdata/Avanza'
-            # ROIC får endast fylla en lucka om både period och valuta kan verifieras.
-            if prior_value is None and label in roic_quarter_fields and roic_quarters and report_ccy:
-                def roic_quarter_value(record):
-                    if record.get('currency')!=report_ccy: return None
-                    for field in roic_quarter_fields[label]:
-                        value=numeric(record.get(field))
-                        if value is not None: return value
-                    return None
-                current_match=next((record for record in roic_quarters
-                    if abs((pd.Timestamp(record['period_end_date'])-latest_date).days)<=45
-                    and roic_quarter_value(record) is not None),None)
-                past_match=next((record for record in roic_quarters
-                    if abs((pd.Timestamp(record['period_end_date'])-target_date).days)<=45
-                    and roic_quarter_value(record) is not None),None)
-                if current_match is not None and past_match is not None:
-                    latest_value=roic_quarter_value(current_match)
-                    prior_value=roic_quarter_value(past_match)
-                    prior_date=pd.Timestamp(past_match['period_end_date'])
-                    latest_date=pd.Timestamp(current_match['period_end_date'])
-                    yoy_source='ROIC AI · rapporterade kvartal'
+            yoy_source='Börsdata Pro+ · avstämd rapportvaluta'
             if prior_value is None:
                 reason='Kvartalsdata för samma period föregående år saknas – se separat helårsjämförelse nedan'
             elif label in ('Räntebärande skulder','Likvida medel'):
@@ -7932,6 +7939,7 @@ with four:
             q_target=latest_date-pd.DateOffset(months=3)
             q_candidates=series.iloc[1:]
             q_candidates=q_candidates[abs((q_candidates.index-q_target).days)<=40]
+            q_candidates=q_candidates[[fiscal_quarter is not None and fiscal_periods.get(date)==(fiscal_quarter-2)%4+1 for date in q_candidates.index]]
             if not q_candidates.empty:
                 previous_quarter_date=min(q_candidates.index,key=lambda d:abs((d-q_target).days))
                 previous_quarter_value=float(q_candidates.loc[previous_quarter_date])
