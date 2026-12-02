@@ -260,6 +260,29 @@ def avanza_market_snapshot(symbol):
         headers={'Accept':'application/json','User-Agent':'EquityLab market data'}
         with requests.Session() as session:
             session.headers.update(headers)
+            def read_request(method, url, **kwargs):
+                # Search POST is a read-only query. Retry only transient transport
+                # or server failures once; never retry an identity mismatch or
+                # authentication failure. Respect an explicit Retry-After.
+                for attempt in range(2):
+                    try:
+                        response=getattr(session,method)(url,**kwargs)
+                    except (requests.exceptions.Timeout,requests.exceptions.ConnectionError):
+                        if attempt: raise
+                        time.sleep(1)
+                        continue
+                    if attempt or response.status_code not in (429,500,502,503,504):
+                        return response
+                    retry_after=response.headers.get('Retry-After')
+                    if retry_after is None:
+                        if response.status_code==429: return response
+                        delay=1
+                    else:
+                        try: delay=int(retry_after)
+                        except (TypeError,ValueError): return response
+                        if not 0<=delay<=5: return response
+                    time.sleep(delay)
+                raise RuntimeError('Avanza read retry exhausted')
             # The authenticated registry is discovery only: always revalidate the actual detail response.
             import json
             from pathlib import Path
@@ -274,7 +297,7 @@ def avanza_market_snapshot(symbol):
             except (OSError,ValueError,KeyError,TypeError):
                 pass
             def discover_ids():
-                response=session.post(root+'/_api/search/filtered-search',json={'query':isin,'searchFilter':{'types':['STOCK']},'pagination':{'from':0,'size':50}},timeout=12)
+                response=read_request('post',root+'/_api/search/filtered-search',json={'query':isin,'searchFilter':{'types':['STOCK']},'pagination':{'from':0,'size':50}},timeout=12)
                 response.raise_for_status()
                 found=set()
                 def visit(hit,kind=None):
@@ -296,7 +319,7 @@ def avanza_market_snapshot(symbol):
             def verify(candidates):
                 verified=[]
                 for iid in sorted(candidates):
-                    response=session.get(root+'/_api/market-guide/stock/'+iid,timeout=12)
+                    response=read_request('get',root+'/_api/market-guide/stock/'+iid,timeout=12)
                     if response.status_code==404: continue
                     response.raise_for_status()
                     data=response.json()
@@ -327,6 +350,9 @@ def avanza_market_snapshot(symbol):
                       'stale_timestamp' if time.time()-timestamp/1000>7*86400 else 'fresh')
         if quote_status!='fresh': price=None
         return {'price':price,'market_cap':None,'currency':currency,'id':iid,'isin':isin,'market':market,'ticker':str((data.get('listing') or {}).get('tickerSymbol') or ''),'quote_status':quote_status,'quote_timestamp':timestamp if price is not None else None,'verified':True,'url':root+'/aktier/om-aktien.html/'+iid},''
+    except requests.exceptions.HTTPError as exc:
+        status=getattr(exc.response,'status_code',None)
+        return {},'Avanza: HTTP '+str(status) if status is not None else 'Avanza: HTTPError'
     except Exception as exc:
         return {},'Avanza: '+type(exc).__name__
 
