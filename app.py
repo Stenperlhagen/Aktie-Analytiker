@@ -2020,6 +2020,32 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    if symbol=='BACTI-B.ST':
+        # Q3 2026 p. 7: 4,000,000 unlisted A + 31,043,885 listed B,
+        # 715,000 C all repurchased by issuer for LTIP (not outstanding).
+        # https://ir.bactiguard.com/sv/wp-content/uploads/sites/2/bactiguard-bactiguard-delarsrapport-2026-q3-261022.pdf
+        # A/B have equal economic rights; use B quote as proxy for unlisted A.
+        # https://ir.bactiguard.com/corporate-governance/articles-of-association/
+        # Do not let a conflicting provider count or later report silently
+        # fall through to the generic capitalization branch.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        acceptable=(35.043885,35.758885,31.043885)
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in acceptable)<=0.01),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Bactiguard: aktieslag ej verifierade',
+                    'warnings':['Bactiguard kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=35043885.0,'2026-09-30','Bactiguard Q3: utestående A+B; egna C exkluderade'
+        notes.append('Bactiguard: onoterade A värderas till B-kurs (proxy); 715 000 egna C exkluderas, potentiell LTIP-utspädning ingår inte.')
     if symbol in ('SAGA-B.ST','CORE-B.ST'):
         # D shares have limited dividends; never multiply the total share
         # count by the B price. All class prices must refer to one close.
