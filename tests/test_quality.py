@@ -17,6 +17,37 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_normalised_profit_reserve_requires_consecutive_current_annual_common_profit(self):
+        ns={"pd":pd,"math":math,"re":re}
+        load_function("numeric",ns)
+        calc=load_function("matched_annual_common_profit",ns)
+        p,q,r=pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31"),pd.Timestamp("2023-12-31")
+        label="Net Income Common Stockholders"
+        alternate="Net Income Applicable To Common Shares"
+        frame=pd.DataFrame({p:[120.0],q:[90.0],r:[60.0]},index=[label])
+        result=calc(frame,"2026-12-02")
+        self.assertEqual(result["profit"],90.0)
+        self.assertEqual(result["period"],"2025-12-31")
+        self.assertEqual(result["years"],3)
+        self.assertEqual(calc(frame.drop(columns=[r]),"2026-12-02")["profit"],105.0)
+        self.assertEqual(calc(frame[[r,p,q]],"2026-12-02"),result)
+        self.assertIsNone(calc(frame.drop(columns=[q]),"2026-12-02"))
+        self.assertIsNone(calc(frame,"2027-12-02"))
+        self.assertIsNone(calc(frame,"2025-12-01"))
+        for bad in (None,0.0,-20.0):
+            changed=frame.copy()
+            changed.loc[label,p]=bad
+            self.assertIsNone(calc(changed,"2026-12-02"))
+        changed=frame.copy()
+        changed.loc[label,r]=-1
+        self.assertIsNone(calc(changed,"2026-12-02"))
+        mixed=pd.DataFrame({p:[120.0,None],q:[None,90.0]},index=[label,alternate])
+        self.assertIsNone(calc(mixed,"2026-12-02"))
+        self.assertIsNone(calc(pd.concat([frame,frame[[p]]],axis=1),"2026-12-02"))
+        self.assertIsNone(calc(frame.rename(columns={p:"invalid-date"}),"2026-12-02"))
+        self.assertIn("profit_basis=matched_annual_common_profit(fin)",SOURCE)
+
+
     def test_reported_ev_ebit_reserve_uses_verified_ev_bridge(self):
         ns={"math":math,"pd":pd,"re":re}
         for name in ("numeric","bd_field","verified_market_ev_ebita","overview_verified_market_ev_ebita"):
