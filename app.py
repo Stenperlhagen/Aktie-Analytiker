@@ -2199,6 +2199,31 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='CYNCA.ST':
+        # Q3 2026 pp. 2, 10, 15, 19. IFRS 5 restated continuing operations;
+        # use the reported R12 column, not sums of pre-disposal quarters.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-2255)>1) or
+            (net_sales is not None and abs(net_sales-2255)>1) or
+            ebit is None or abs(ebit-(-33))>1 or
+            ocf is None or abs(ocf-125)>1):
+            return None
+        tax=0.206
+        # The report explicitly restates its cash-flow statement for discontinued
+        # operations. The continuing CFO and gross cash capex exclude Flowa.
+        # The interest disclosure is not separately split by continuing/discontinued
+        # operations; do not infer FCFF from the consolidated interest amounts.
+        # Preserve reconciled scope evidence and the company's reported FCF only.
+        return {'continuing_scope_verified':True,'reported_fcf':11e6,
+                'fcff':None,'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/5f4ff27e-f614-4980-9ff3-d9e44cc59737/delarsrapport-q3-2026.pdf',),
+                'fcff_note':'Cynca R12: IFRS 5 omräknad kvarvarande verksamhet. Rapporterat fritt kassaflöde 11 Mkr efter leasingamortering är inte FCFF. Separat ränteavstämning för kvarvarande verksamhet krävs; EBITA inkluderar potentiella nedskrivningar och får inte tolkas som ren amortering.'}
     if symbol=='ERIC-B.ST':
         # Ericsson Q3 2026, pp. 21, 34-35, 38; consolidated SEK m.
         # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025; use YTD rounded totals.
@@ -4634,7 +4659,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4999,6 +5024,18 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if symbol!='VOLO.ST':
                         if rfcff is None and all(v is not None for v in (rebit,rda,rcapex,rwc)):
                             rfcff=rebit*(1-0.206)+rda-abs(rcapex)+rwc
+                    # Cynca's divestment makes mixed pre-/post-disposal R12 flows unsafe.
+                    # Even a matched continuing CFO is not unlevered cash flow.
+                    if symbol=='CYNCA.ST':
+                        scope_evidence=official_r12_fcff(symbol,rec,rdate)
+                        rfcff=None
+                        bridge.pop('fcff',None)
+                        if not scope_evidence or not scope_evidence.get('continuing_scope_verified'):
+                            r12_integrity_block=True
+                        else:
+                            out['reported_fcf_reference']=scope_evidence['reported_fcf']
+                        rebita=None  # Filing EBITA definition includes potential impairments.
+                        out.pop('r12_ebita_evidence',None)
                     # Prefer a reconciled official report to a secondary-vendor
                     # model-tax cash flow if primary R12 components are incomplete.
                     cash_filing=(independent_cash_filing or official_r12_fcff(symbol,rec,rdate)) if rfcff is None else None
@@ -5183,6 +5220,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('AQ Group: verifiera separat immateriell amortering, leasing, minoritetsintressen, förvärvens pro forma-resultat och normaliserat rörelsekapital före riktkurs.')
             if symbol=='MMGR-B.ST':
                 audit.append('Momentum Group: rapporterad finansiell nettolåneskuld 678 Mkr respektive operationell nettolåneskuld 450 Mkr är olika skuldmått. Förvärvsoptioner, minoritetsintressen, leasing och förvärvens pro forma-effekter måste avstämmas före riktkurs.')
+            if symbol=='CYNCA.ST':
+                audit.append('Cynca: Flowa avyttrades 1 september, extrautdelning och omvänd split genomfördes i september 2026. Separat amortering, ränteflöden för kvarvarande verksamhet, pro forma kapitalstruktur och leasing måste avstämmas före riktkurs.')
             if symbol=='SAAB-B.ST':
                 audit.append('Saab: not 11 visar kraftig påverkan från kundförskott och kontraktstillgångar. Avstäm separat immateriell amortering, intressebolag, minoritetsintresse, leasing, avyttring och normaliserat rörelsekapital innan riktkurs.')
             if symbol=='NOLA-B.ST':
@@ -5238,6 +5277,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
+            if symbol=='CYNCA.ST':
+                adjusted_debt=None  # Cynca IFRS 5 disposal, extraordinary distribution and lease bridge unresolved.
             if symbol=='ERIC-B.ST':
                 adjusted_debt=None  # Ericsson: pension, lease and nonoperating cash bridge not reconciled.
             if symbol=='MIPS.ST':
