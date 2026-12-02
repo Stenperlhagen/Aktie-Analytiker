@@ -17,6 +17,63 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_avanza_retries_transient_reads_without_relaxing_identity(self):
+        import requests
+        import time
+        import urllib.parse
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        isin="SE0011337708"
+        with TemporaryDirectory() as tmp:
+            session=Mock()
+            manager=Mock()
+            manager.__enter__=Mock(return_value=session)
+            manager.__exit__=Mock(return_value=False)
+            ns={"re":re,"math":math,"pd":pd,"requests":requests,"urllib":urllib,
+                "__file__":str(Path(tmp)/"app.py"),"borsapi_key":lambda:"test",
+                "borsapi_instrument":lambda *_:({"isin":isin,"stockPriceCurrency":"SEK"},"")}
+            load_function("numeric",ns)
+            calc=load_function("avanza_market_snapshot",ns)
+            def response(status,body=None,headers=None):
+                r=Mock(status_code=status,headers=headers or {})
+                r.json.return_value=body or {}
+                if status>=400:
+                    r.raise_for_status.side_effect=requests.exceptions.HTTPError(response=r)
+                return r
+            discovery=response(200,{"hits":[{"type":"STOCK","id":"123"}]})
+            payload={"orderbookId":"123","isin":isin,
+                     "listing":{"tickerSymbol":"ABC B","currency":"SEK","marketPlaceCode":"XSTO"},
+                     "quote":{"last":100,"updated":int((time.time()-30)*1000)}}
+            with patch.object(requests,"Session",return_value=manager),patch.object(time,"sleep") as sleep:
+                session.post.side_effect=[response(503),discovery]
+                session.get.side_effect=[requests.exceptions.Timeout(),response(200,payload)]
+                result,error=calc("ABC-B.ST")
+                self.assertEqual(error,"")
+                self.assertTrue(result["verified"])
+                self.assertEqual(result["id"],"123")
+                self.assertEqual(result["price"],100)
+                self.assertEqual(session.post.call_count,2)
+                self.assertEqual(session.get.call_count,2)
+                self.assertEqual(sleep.call_count,2)
+                for status,headers in ((401,{}),(403,{}),(429,{}),(429,{"Retry-After":"60"})):
+                    session.post.reset_mock(side_effect=True)
+                    session.get.reset_mock(side_effect=True)
+                    sleep.reset_mock()
+                    session.post.return_value=response(status,headers=headers)
+                    result,error=calc("ABC-B.ST")
+                    self.assertEqual(result,{})
+                    self.assertEqual(error,"Avanza: HTTP "+str(status))
+                    self.assertEqual(session.post.call_count,1)
+                    session.get.assert_not_called()
+                    sleep.assert_not_called()
+                session.post.return_value=discovery
+                session.get.return_value=response(200,{**payload,"listing":{**payload["listing"],"tickerSymbol":"ABC A"}})
+                result,error=calc("ABC-B.ST")
+                self.assertEqual(result,{})
+                self.assertIn("fyrfältsmatch",error)
+                self.assertEqual(session.get.call_count,1)
+                sleep.assert_not_called()
+
     def test_normalised_profit_reserve_requires_consecutive_current_annual_common_profit(self):
         ns={"pd":pd,"math":math,"re":re}
         load_function("numeric",ns)
