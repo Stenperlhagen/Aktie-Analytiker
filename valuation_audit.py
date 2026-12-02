@@ -630,7 +630,7 @@ if __name__=='__main__':
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
-        for symbol in ('ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST'):
+        for symbol in ('ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'):
             key=borsapi_key()
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             annual,_=borsapi_reports(symbol,key)
@@ -691,9 +691,10 @@ if __name__=='__main__':
                               'matched components',sorted(bridge),flush=True)
                 except Exception as exc:
                     print(symbol,'Yahoo diagnostic failure',type(exc).__name__,flush=True)
-            if symbol in ('SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST'):
+            if symbol in ('SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'):
                 # Only compare to public filing figures; never publish licensed provider values.
                 public_anchors={
+                    'SOF-B.ST':{'net_Sales':(978.3,), 'revenues':(978.3,980.6), 'operating_Income':(92.1,), 'cash_Flow_From_Operating_Activities':(93.9,)},
                     'BETS-B.ST':{'net_Sales':(1226.0,), 'revenues':(1226.0,), 'operating_Income':(175.5,), 'cash_Flow_From_Operating_Activities':(196.3,)},
                     'NEWA-B.ST':{'net_Sales':(10745,), 'revenues':(10745,10855), 'operating_Income':(1281,), 'cash_Flow_From_Operating_Activities':(964,)},
                     'CLAS-B.ST':{'net_Sales':(12977.9,), 'revenues':(12977.9,12978.0), 'operating_Income':(1642.4,), 'cash_Flow_From_Operating_Activities':(2313.4,)},
@@ -722,7 +723,7 @@ if __name__=='__main__':
                     checks={}
                     for field,expected in public_anchors[symbol].items():
                         actual=bd_field(record,field)
-                        checks[field]='missing' if actual is None else ('match' if min(abs(actual-x) for x in expected)<=(0.15 if symbol=='TROAX.ST' else 0.3 if symbol=='BETS-B.ST' else 0.6 if symbol in ('BHG.ST','CLAS-B.ST') else 1.5) else 'mismatch')
+                        checks[field]='missing' if actual is None else ('match' if min(abs(actual-x) for x in expected)<=(0.15 if symbol=='TROAX.ST' else 0.3 if symbol=='BETS-B.ST' else 0.6 if symbol in ('BHG.ST','CLAS-B.ST','SOF-B.ST') else 1.5) else 'mismatch')
                     filing=abb_r12_ebita(symbol,record,period)
                     cash_filing=official_r12_fcff(symbol,record,period)
                     print(symbol,'public filing anchor checks',checks,
