@@ -2197,33 +2197,33 @@ def borsapi_debt_ebitda_map(api_key):
         return result,'' if result else 'Tomt nyckeltalssvar'
     except Exception as exc: return {},type(exc).__name__
 
+def cynca_continuing_cash_reference(record, period):
+    """Reconcile the reported continuing scope; not an FCFF adapter."""
+    # Q3 2026 pp. 2, 10, 15, 19. IFRS 5 restated continuing operations;
+    # use the reported R12 column, not sums of pre-disposal quarters.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-2255)>1) or
+        (net_sales is not None and abs(net_sales-2255)>1) or
+        ebit is None or abs(ebit-(-33))>1 or
+        ocf is None or abs(ocf-125)>1):
+        return None
+    # The report explicitly restates its cash-flow statement for discontinued
+    # operations. The continuing CFO and gross cash capex exclude Flowa.
+    # The interest disclosure is not separately split by continuing/discontinued
+    # operations; do not infer FCFF from the consolidated interest amounts.
+    # Preserve reconciled scope evidence and the company's reported FCF only.
+    return {'continuing_scope_verified':True,'reported_fcf':11e6,
+            'sources':('https://storage.mfn.se/5f4ff27e-f614-4980-9ff3-d9e44cc59737/delarsrapport-q3-2026.pdf',),
+            'fcff_note':'Cynca R12: IFRS 5 omräknad kvarvarande verksamhet. Rapporterat fritt kassaflöde 11 Mkr efter leasingamortering är inte FCFF. Separat ränteavstämning för kvarvarande verksamhet krävs; EBITA inkluderar potentiella nedskrivningar och får inte tolkas som ren amortering.'}
+
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
-    if symbol=='CYNCA.ST':
-        # Q3 2026 pp. 2, 10, 15, 19. IFRS 5 restated continuing operations;
-        # use the reported R12 column, not sums of pre-disposal quarters.
-        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
-            return None
-        sales=bd_field(record,'revenues')
-        net_sales=bd_field(record,'net_Sales')
-        ebit=bd_field(record,'operating_Income')
-        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
-        if ((sales is None and net_sales is None) or
-            (sales is not None and abs(sales-2255)>1) or
-            (net_sales is not None and abs(net_sales-2255)>1) or
-            ebit is None or abs(ebit-(-33))>1 or
-            ocf is None or abs(ocf-125)>1):
-            return None
-        tax=0.206
-        # The report explicitly restates its cash-flow statement for discontinued
-        # operations. The continuing CFO and gross cash capex exclude Flowa.
-        # The interest disclosure is not separately split by continuing/discontinued
-        # operations; do not infer FCFF from the consolidated interest amounts.
-        # Preserve reconciled scope evidence and the company's reported FCF only.
-        return {'continuing_scope_verified':True,'reported_fcf':11e6,
-                'fcff':None,'fcff_tax_rate':tax,
-                'sources':('https://storage.mfn.se/5f4ff27e-f614-4980-9ff3-d9e44cc59737/delarsrapport-q3-2026.pdf',),
-                'fcff_note':'Cynca R12: IFRS 5 omräknad kvarvarande verksamhet. Rapporterat fritt kassaflöde 11 Mkr efter leasingamortering är inte FCFF. Separat ränteavstämning för kvarvarande verksamhet krävs; EBITA inkluderar potentiella nedskrivningar och får inte tolkas som ren amortering.'}
     if symbol=='ERIC-B.ST':
         # Ericsson Q3 2026, pp. 21, 34-35, 38; consolidated SEK m.
         # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025; use YTD rounded totals.
@@ -5027,7 +5027,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     # Cynca's divestment makes mixed pre-/post-disposal R12 flows unsafe.
                     # Even a matched continuing CFO is not unlevered cash flow.
                     if symbol=='CYNCA.ST':
-                        scope_evidence=official_r12_fcff(symbol,rec,rdate)
+                        scope_evidence=cynca_continuing_cash_reference(rec,rdate)
                         rfcff=None
                         bridge.pop('fcff',None)
                         if not scope_evidence or not scope_evidence.get('continuing_scope_verified'):
