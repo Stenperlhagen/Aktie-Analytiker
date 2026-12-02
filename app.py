@@ -4729,6 +4729,36 @@ def matched_annual_bank_roe(fin, balance, as_of=None):
             return {'period':str(pdate.date()),'equity':e1,'roe':profit/((e1+e0)/2),'equity_label':label}
     return None
 
+def matched_annual_common_profit(fin, as_of=None):
+    """Use a contiguous recent annual series of profit attributable to common owners."""
+    if fin is None or fin.empty or not fin.columns.is_unique or not fin.index.is_unique:
+        return None
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.today(),errors='coerce',utc=True)
+    if pd.isna(today): return None
+    today=today.tz_localize(None).normalize()
+    dates=[]
+    for col in fin.columns:
+        if isinstance(col,(int,float,bool)): return None
+        parsed=pd.to_datetime(col,errors='coerce',utc=True)
+        if pd.isna(parsed): return None
+        dates.append((parsed.tz_localize(None).normalize(),col))
+    dates.sort(key=lambda pair:pair[0],reverse=True)
+    if len(dates)<2 or len({d for d,_ in dates})!=len(dates): return None
+    if not 0<=(today-dates[0][0]).days<=455: return None
+    if not 350<=(dates[0][0]-dates[1][0]).days<=380: return None
+    # Prefer one consistent common-owner profit definition over the entire series.
+    # Never skip a missing newest or intervening period, or a reported loss.
+    for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares'):
+        if label not in fin.index: continue
+        profits=[numeric(fin.at[label,col]) for _,col in dates[:2]]
+        if any(v is None for v in profits): continue
+        if len(dates)>=3 and 350<=(dates[1][0]-dates[2][0]).days<=380:
+            third=numeric(fin.at[label,dates[2][1]])
+            if third is not None: profits.append(third)
+        if min(profits)<=0: return None
+        return {'profit':sum(profits)/len(profits),'period':str(dates[0][0].date()),'years':len(profits),'label':label}
+    return None
+
 def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     # fetch() is the sole annual-statement adapter. Its Börsdata-first frames
     # already contain only date/currency/financial-anchor matched Yahoo supplements.
@@ -5271,16 +5301,16 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     else: out['missing'].append('Sektorspecifikt värderingsunderlag')
     if not out['models'] and category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and params and shares and shares>0 and fx and fx>0 and symbol not in ('VOLO.ST','AAK.ST'):
         # Reservmodell: normaliserad vinst till stamaktieägare, inte analytikerriktkurs.
-        profits=[]
-        for p in sorted(fin.columns,reverse=True)[:3]:
-            profit=row(fin,['Net Income Common Stockholders','Net Income Applicable To Common Shares'],p)
-            if profit is not None: profits.append(profit)
-        if len(profits)>=2 and min(profits)>0:
-            normal_profit=sum(profits)/len(profits)
+        profit_basis=matched_annual_common_profit(fin)
+        if profit_basis:
+            normal_profit=profit_basis['profit']
             pe=(1+params[1]/100)/(params[0]/100-0.02)
             out['models']['Normaliserad P/E (reservmodell)']=normal_profit*fx/shares*pe
             out['inputs']={'Normaliserad stamaktievinst':normal_profit,'Antal aktier':shares,'Valutakurs':fx,'Modell-P/E':pe}
-            out['period']=str(sorted(fin.columns,reverse=True)[0])[:10]
+            out['period']=profit_basis['period']
+            out['profit_basis_years']=profit_basis['years']
+        else:
+            out['missing'].append('P/E-reserv: minst två aktuella, sammanhängande årsresultat hänförliga till stamaktieägare med samma definition krävs.')
     if out.get('r12_integrity_block'):
         out['models']={}
         out.pop('reverse_growth',None)
