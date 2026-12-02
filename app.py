@@ -4434,13 +4434,34 @@ def report_ebita_extract(website, company, period, currency):
     except Exception: pass
     return None
 
-def borsapi_r12_eps(symbol,api_key,quote_currency):
+def borsapi_r12_eps(symbol,api_key,quote_currency,report_currency):
     records=borsapi_r12_records(symbol,api_key)
-    if not records: return None
+    if not records or not report_currency: return None
     record=records[0]
+    currency=str(record.get('currency') or '').upper()
+    if currency!=report_currency: return None
     eps=bd_field(record,'earnings_Per_Share')
-    rate=fx_rate(str(record.get('currency') or '').upper(),quote_currency)
+    rate=fx_rate(currency,quote_currency)
     return eps*rate if eps is not None and rate and rate>0 else None
+
+def matched_latest_annual_eps(fin,report_currency,quote_currency,as_of=None):
+    """Only the newest primary annual statement; never backfill a loss or missing EPS from older years."""
+    if fin is None or fin.empty or not report_currency or not quote_currency: return None
+    dates=pd.to_datetime(list(fin.columns),errors='coerce',utc=True)
+    if dates.isna().any(): return None
+    latest=max(dates)
+    if sum(d==latest for d in dates)!=1: return None
+    today=pd.Timestamp(as_of or pd.Timestamp.now(tz='UTC')).date()
+    age=(today-latest.date()).days
+    if not 0<=age<=550: return None
+    column=fin.columns[list(dates).index(latest)]
+    rate=fx_rate(report_currency,quote_currency)
+    if rate is None or rate<=0: return None
+    for label in ('Diluted EPS','Basic EPS'):
+        if label in fin.index:
+            eps=numeric(fin.at[label,column])
+            if eps is not None: return eps*rate,str(latest.date())
+    return None
 
 # Branschspecifika MODELLANTAGANDEN – användarens egna scenariovärden, inte marknadskonsensus.
 VALUATION_PROFILES={
@@ -4815,28 +4836,15 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             value=row(frame,labels,period)
             if value is not None: return value
         return None
-    # Shared market metrics: trailing EPS is per quoted share, not total group earnings.
-    eps=val(info,'trailingEps')
-    eps_ccy=info.get('_eps_currency') or info.get('financialCurrency')
-    eps_fx=fx_rate(eps_ccy,currency) if eps_ccy and currency else None
+    # Trailing EPS must carry explicit report-currency provenance from the primary R12 adapter.
+    eps=val(info,'trailingEps') if report and info.get('_eps_currency')==report else None
+    eps_fx=fx_rate(report,currency) if eps is not None else None
     out['pe_ttm']=None
     out['pe_period']='R12' if eps is not None else None
     out['pe_nonpositive']=eps is not None and eps<=0
     out['pe_zero']=eps is not None and eps==0
     if price and price>0 and eps is not None and eps!=0 and eps_fx and eps_fx>0:
         out['pe_ttm']=price/(eps*eps_fx)
-    if out['pe_ttm'] is None and not out['pe_zero'] and not out['pe_nonpositive']:
-        reported_pe=val(info,'trailingPE')
-        if reported_pe is not None and reported_pe!=0:
-            out['pe_ttm']=reported_pe
-            out['pe_period']='R12'
-    if out['pe_ttm'] is None and not out['pe_zero'] and price and price>0 and shares and shares>0 and eps_fx and eps_fx>0:
-        profit=val(info,'netIncomeToCommon')
-        if profit is not None:
-            if profit!=0:
-                out['pe_ttm']=price*shares/(profit*eps_fx)
-                out['pe_period']=None
-            else: out['pe_zero']=True
     out['roe']=val(info,'returnOnEquity')
     out['cost_of_equity_pct']=10.0
     out['roic']=None
@@ -5879,46 +5887,12 @@ _roic_data, _roic_error = {}, None
 if roic_key():
     _roic_data,_roic_error = roic_company_data(ticker,roic_key())
 _roic_income=_roic_data.get('income',[])
-# P/E: använd års-EPS från samma rapportår som ROIC:s verifierade rapportvaluta.
-pe_source = 'Börsdata/Avanza trailingPE' if pe is not None else 'Saknas'
-eps_source_currency = None
-eps_report_period = None
-if pe is None and price is not None and price>0 and quote_ccy:
-    if _roic_income and isinstance(_roic_income[0].get('currency'),str):
-        report = _roic_income[0]
-        report_end = str(report.get('period_end_date') or '')[:10]
-        report_year = report_end[:4]
-        eps_value = None
-        eps_origin = None
-        # Prova rapporterad EPS från ROIC, utan att anta ett enskilt fältnamn.
-        for key in ('eps_diluted','eps_basic','eps','is_eps_diluted','is_eps_basic','is_earnings_per_share_diluted','is_earnings_per_share_basic'):
-            candidate = numeric(report.get(key))
-            if candidate is not None and candidate>0:
-                eps_value,eps_origin=candidate,'ROIC'
-                break
-        # Börsdata års-EPS får bara användas när årsperioden överensstämmer.
-        if eps_value is None and report_end and report.get('currency')==report_ccy and fin is not None and not fin.empty:
-            for column in fin.columns:
-                try: column_date=str(pd.Timestamp(column).date())
-                except (TypeError,ValueError): continue
-                if column_date!=report_end: continue
-                for row in ('Diluted EPS','Basic EPS'):
-                    if row in fin.index:
-                        candidate=numeric(fin.loc[row,column])
-                        if candidate is not None and candidate>0:
-                            eps_value,eps_origin=candidate,'Börsdata årsresultat'
-                            break
-                if eps_value is not None: break
-        if eps_value is not None:
-            eps_source_currency=report['currency']
-            eps_report_period=report_end
-            rate=fx_rate(eps_source_currency,quote_ccy)
-            if rate is not None and rate>0:
-                pe=price/(eps_value*rate)
-                pe_source='Beräknat: '+eps_origin+' års-EPS '+report_year+', '+eps_source_currency+'/'+quote_ccy+' valutakurs'
-    elif report_ccy and report_ccy==quote_ccy and eps is not None and eps>0:
-        pe=price/eps
-        pe_source='Beräknat från Yahoo EPS (samma valuta)'
+# P/E is derived from the verified R12 EPS or newest matched primary annual EPS below.
+# Unmatched ROIC EPS and unlabelled provider ratios are not acceptable fallbacks.
+pe=None
+pe_source='Saknas'
+eps_source_currency=None
+eps_report_period=None
 # EV/EBITA: ROIC som huvudkälla, Yahoo årsbalans som verifierad reserv.
 # EBITA, nettoskuld och valutakurs måste vara jämförbara; saknat värde är inte noll.
 ev_ebita = None
@@ -6050,20 +6024,18 @@ if valuation_result.get('pe_ttm') is not None:
     pe=valuation_result['pe_ttm']
     pe_source='Värderingsmotor'
     eps_report_period=None
-# Preserve all independently calculated P/E fallbacks.
-r12_eps=borsapi_r12_eps(ticker,borsapi_key(),quote_ccy)
+# A verified R12 loss or zero EPS must not be hidden by an earlier profitable year.
+r12_eps=borsapi_r12_eps(ticker,borsapi_key(),quote_ccy,report_ccy)
 if r12_eps is not None and valuation_price is not None and valuation_price>0:
     pe=valuation_price/r12_eps if r12_eps>0 else None
     pe_source='Börsdata R12'
-elif pe is None and report_ccy and quote_ccy and price and price>0:
-    rate=fx_rate(report_ccy,quote_ccy)
-    for period in sorted(fin.columns,reverse=True):
-        annual_eps=_annual_balance_value(fin,['Diluted EPS','Basic EPS'],period)
-        if annual_eps is not None and annual_eps>0 and rate and rate>0:
-            pe=price/(annual_eps*rate)
-            eps_report_period=str(period)[:10]
-            pe_source='Börsdata års-EPS'
-            break
+elif pe is None and not valuation_result.get('pe_nonpositive') and not valuation_result.get('pe_zero') and price and price>0:
+    annual=matched_latest_annual_eps(fin,report_ccy,quote_ccy)
+    if annual is not None:
+        annual_eps,eps_report_period=annual
+        pe=price/annual_eps if annual_eps!=0 else None
+        valuation_result['pe_zero']=annual_eps==0
+        pe_source='Börsdata års-EPS'
 if dividend_yield is None: dividend_yield=trailing_dividend_yield(ticker,valuation_price)
  # No unlabelled provider-period fallback for annual ROE or growth.
 if _roic_income and report_ccy and _roic_income[0].get('currency')==report_ccy:
@@ -6279,7 +6251,7 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
 elif valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and ev_ebita is None: st.caption('EV/EBITA saknas: positiv EBITA, jämförbar nettoskuld, börsvärde eller valuta saknas.')
 
 # Only label a ratio R12 when its actual input period is known.
-pe_period_label=valuation_result.get('pe_period') if pe_source=='Värderingsmotor' else ('R12' if pe_source in ('Börsdata/Avanza trailingPE','Börsdata R12','Beräknat från Yahoo EPS (samma valuta)') else str(eps_report_period)[:4] if eps_report_period else None)
+pe_period_label=valuation_result.get('pe_period') if pe_source=='Värderingsmotor' else ('R12' if pe_source=='Börsdata R12' else str(eps_report_period)[:4] if eps_report_period else None)
 if ticker=='WBGR-B.ST' and pe_source=='Värderingsmotor': pe_period_label=None
 pe_label='P/E'+(' ('+pe_period_label+')' if pe_period_label and pe is not None else '')
 ebita_period_label=None
