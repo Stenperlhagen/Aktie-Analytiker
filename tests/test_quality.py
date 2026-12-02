@@ -2095,6 +2095,31 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(annual(f.iloc[:,:1],"EUR","SEK","2026-12-02"))
         self.assertIsNone(annual(f,"EUR","SEK","2025-12-01"))
 
+    def test_cynca_continuing_cash_reference_is_not_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        reference=load_function("cynca_continuing_cash_reference",ns)
+        fcff=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":2255,"net_Sales":2255,
+                "operating_Income":-33,"cash_Flow_From_Operating_Activities":125}
+        end="2026-09-30"
+        result=reference(record,end)
+        self.assertTrue(result["continuing_scope_verified"])
+        self.assertEqual(result["reported_fcf"],11e6)
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("value",result)
+        self.assertIsNone(fcff("CYNCA.ST",record,end))
+        for key,value in (("currency","EUR"),("revenues",2597),
+                          ("net_Sales",2597),("operating_Income",89),
+                          ("cash_Flow_From_Operating_Activities",379)):
+            self.assertIsNone(reference({**record,key:value},end))
+        self.assertIsNone(reference(record,"2026-06-30"))
+        self.assertIsNone(market_ev("CYNCA.ST",2e9,1,479e6,89e6))
+        self.assertIn("adjusted_debt=None  # Cynca IFRS 5",SOURCE)
+        self.assertIn("out.pop('r12_ebita_evidence',None)",SOURCE)
+
     def test_ericsson_r12_cash_flow_net_interest_receipt_and_capex(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
