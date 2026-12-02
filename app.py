@@ -4788,7 +4788,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     out['roic']=None
     if category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
         periods=sorted(set(fin.columns)&set(balance.columns),reverse=True)
-        if len(periods)>=2:
+        if (len(periods)>=2 and pd.Timestamp(periods[0])<=pd.Timestamp.today().normalize()
+                and 350<=(pd.Timestamp(periods[0])-pd.Timestamp(periods[1])).days<=380):
             p,q=periods[:2]
             operating_profit=row(fin,['Operating Income','EBIT'],p)
             tax=row(fin,['Tax Provision'],p)
@@ -4837,8 +4838,19 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 records=borsapi_r12_records(symbol,borsapi_key())
                 if records:
                     rec=records[0]
-                    rdate=pd.Timestamp(rec.get('report_End_Date') or rec.get('reportEndDate')).normalize()
+                    parsed_date=pd.to_datetime(rec.get('report_End_Date') or rec.get('reportEndDate'),errors='coerce',utc=True)
+                    if pd.isna(parsed_date):
+                        r12_integrity_block=True
+                        records=[]
+                    else:
+                        rdate=parsed_date.tz_localize(None).normalize()
+                if records:
                     rccy=str(rec.get('currency') or '').upper()
+                    # Current evidence must match the model date, not just the
+                    # reporting currency and numerical anchors. An older or
+                    # future period cannot count toward current R12 coverage.
+                    current_date=(0<=(pd.Timestamp.today().normalize()-rdate).days<=180
+                                  and (not common or rdate>=pd.Timestamp(common[0])))
                     quarter_components={}
                     # Primary-source exact-quarter reconstruction precedes secondary
                     # sources. Keep Volati's documented IFRS 5 scope correction separate.
@@ -4897,7 +4909,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         if rebita is None and not ebita_conflict: rebita=bridge.get('ebita')
                     # PDF layout hits alone do not establish consolidated EBITA or reconcile sales and EBIT.
                     # Preserve matched evidence even if a separate annual model has more complete inputs.
-                    if rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
+                    if current_date and rccy and rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
                         out['r12_ebita_evidence']={'value':rebita,'period':str(rdate.date()),'currency':rccy,
                                                    'net_debt':rdebt,'minority_book_value':filing.get('minority_book_value') if filing else None,'source':'Bolagsrapport (omräknad kvarvarande verksamhet)' if restated_scope else 'Bolagsrapport (avstämd)' if filing else 'Yahoo Finance (avstämd R12)' if bridge.get('ebita') is not None else 'Börsdata Pro+',
                                                    'sources':filing['sources'] if filing else ()}
@@ -4922,10 +4934,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     # A newer currency-matched R12 with reconciled revenue and EBIT
                     # takes precedence even if an input is missing. An older annual
                     # EBITA/FCFF/debt must not mask missing or adverse current data.
-                    current_r12=(pd.notna(rdate) and rdate<=pd.Timestamp.now().normalize() and
-                                 (not common or rdate>=pd.Timestamp(common[0])) and
-                                 bool(rccy) and rccy==report and rebit is not None and
-                                 rsales is not None and rsales>0)
+                    current_r12=(current_date and bool(rccy) and rccy==report and
+                                 rebit is not None and rsales is not None and rsales>0)
                     # If a current primary report exists but cannot be reconciled,
                     # annual inputs remain historical references, not a current target.
                     if not current_r12 and (pd.isna(rdate) or not common or rdate>=pd.Timestamp(common[0])):
@@ -5124,7 +5134,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             if symbol=='OEM-B.ST' and r12_used:
                 audit.append('OEM: minoritetsintresse värderas till rapporterat bokfört värde som modellantagande; verifiera verkligt värde, förvärvsoptioner, investeringar och pro forma konsolidering före signal.')
             if r12_integrity_block:
-                audit.append('R12: primärrapportens period, valuta eller resultatankare ej verifierbara; årsunderlag visas endast historiskt och riktkurs spärras.')
+                audit.append('R12: primärrapportens aktualitet, period, valuta eller resultatankare ej verifierbara; årsunderlag visas endast historiskt och riktkurs spärras.')
                 out['r12_integrity_block']=True
             out['audit']=audit
             out['inputs']={earnings_label:earnings,'Nettoskuld':debt,'Antal aktier':shares,'FCFF':fcff,'Valutakurs':fx}
