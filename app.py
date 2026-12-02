@@ -1673,11 +1673,26 @@ def borsapi_history(symbol,api_key):
         rows=response.json().get('stockPricesList',[])
         frame=pd.DataFrame(rows).rename(columns={'d':'Date','c':'Close','o':'Open','h':'High','l':'Low','v':'Volume'})
         if not {'Date','Close'}.issubset(frame.columns): return pd.DataFrame(),'Börsdata kursformat saknas'
-        frame['Date']=pd.to_datetime(frame['Date'],errors='coerce',utc=True).dt.tz_localize(None)
-        for k in ('Close','Open','High','Low','Volume'):
-            if k in frame: frame[k]=pd.to_numeric(frame[k],errors='coerce')
-        frame=frame.dropna(subset=['Date','Close']).loc[lambda rows: rows['Close']>0]
-        return frame.drop_duplicates('Date',keep='last').set_index('Date').sort_index(),''
+        # Stockprices is a daily series. Never select one of conflicting
+        # closes by response order or admit future observations to the chart.
+        frame['Date']=pd.to_datetime(frame['Date'],errors='coerce',utc=True).dt.normalize().dt.tz_localize(None)
+        fields=[k for k in ('Close','Open','High','Low','Volume') if k in frame]
+        for k in fields:
+            frame[k]=frame[k].map(lambda v: None if isinstance(v,bool) else numeric(v))
+        today=pd.Timestamp.now(tz='UTC').normalize().tz_localize(None)
+        frame=frame.loc[frame['Date'].notna() & (frame['Date']<=today),['Date']+fields]
+        if frame.empty: return pd.DataFrame(),'Börsdata: inga historiska kursdatum'
+        latest_date=frame['Date'].max()
+        # Identical duplicate rows are harmless. Conflicting rows, including
+        # a missing close alongside a valid close, are not verified.
+        frame=frame.drop_duplicates()
+        conflicts=frame.loc[frame.duplicated('Date',keep=False),'Date']
+        invalid=frame.loc[frame['Close'].isna() | (frame['Close']<=0),'Date']
+        rejected=set(conflicts)|set(invalid)
+        if latest_date in rejected:
+            return pd.DataFrame(),'Börsdata: senaste stängningskursen är motstridig eller ogiltig'
+        frame=frame.loc[~frame['Date'].isin(rejected)]
+        return frame.set_index('Date').sort_index(),''
     except Exception as exc: return pd.DataFrame(),type(exc).__name__
 
 def borsapi_annual_frames(symbol,api_key):
