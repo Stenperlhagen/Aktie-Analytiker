@@ -218,6 +218,45 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(result["shares"])
         self.assertFalse(result["verified"])
 
+    def test_bactiguard_q3_excludes_treasury_c_and_rejects_mismatched_counts(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        ns["borsapi_instruments"]=lambda *_: ([],"")
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":None,"currency":"SEK"}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        info={"currentPrice":15.7,"currency":"SEK"}
+        def run():
+            return calc("BACTI-B.ST",info,{},pd.DataFrame(),pd.DataFrame())
+        if not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp("2026-09-30")).days<=120:
+            self.assertFalse(run()["verified"])
+            return
+        for n in (None,35.043885,35.758885,31.043885):
+            record["number_Of_Shares"]=n
+            result=run()
+            self.assertTrue(result["verified"])
+            self.assertEqual(result["shares"],35043885)
+            self.assertAlmostEqual(result["market_cap"],35043885*15.7,delta=0.01)
+            self.assertEqual(result["preferred_cap"],0)
+            self.assertTrue(any("LTIP" in w for w in result["warnings"]))
+        record["number_Of_Shares"]=50
+        self.assertFalse(run()["verified"])
+        self.assertIsNone(run()["shares"])
+        record["number_Of_Shares"]=35.043885
+        record["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+        record["currency"]="SEK"
+        record["report_End_Date"]="2026-06-30"
+        self.assertFalse(run()["verified"])
+        record["report_End_Date"]="2026-09-30"
+        info["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+        info["currency"]="SEK"
+        ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
+        self.assertFalse(run()["verified"])
+
     def test_np3_capitalization_separates_preference_shares(self):
         ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
         for name in ("numeric","val","bd_field"):
