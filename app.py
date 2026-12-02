@@ -443,7 +443,9 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
     Independently reconcile quarterly flows to Börsdata R12 before using them.
     All statement values are in original reporting currency, not millions.
     """
-    end=pd.Timestamp(period).normalize()
+    end=pd.to_datetime(period,errors='coerce')
+    if pd.isna(end) or not income.index.is_unique or not income.columns.is_unique: return {}
+    end=end.normalize()
     if not end.is_month_end: return {}
     dates=pd.DatetimeIndex([end] if trailing else [end-pd.offsets.MonthEnd(3*i) for i in range(4)])
     def total(frame, labels):
@@ -460,13 +462,20 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
         return abs(value-reference)<=max(0.5e6,0.02*max(abs(value),abs(reference)))
     revenue=total(income,['Total Revenue'])
     ebit=total(income,['Operating Income'])
-    reported_ebit=total(income,['Total Operating Income As Reported'])
+    reported_label='Total Operating Income As Reported'
+    reported_ebit=total(income,[reported_label])
+    # A reported EBIT row takes precedence over the standardized/adjusted row.
+    # A partly populated reported series cannot be reconciled as a full R12.
+    if reported_label in income.index and dates.isin(income.columns).all():
+        reported_values=[numeric(income.at[reported_label,d]) for d in dates]
+        if any(v is not None for v in reported_values) and reported_ebit is None: return {}
+    matched_ebit=reported_ebit if reported_ebit is not None else ebit
     operating_revenue=total(income,['Operating Revenue'])
     # Yahoo Total Revenue can be consolidated net sales rather than total
     # operating revenue (other operating income is reported separately).
     if not ((matches(revenue,'revenues') or matches(revenue,'net_Sales') or
              matches(operating_revenue,'net_Sales')) and
-            (matches(ebit,'operating_Income') or matches(reported_ebit,'operating_Income'))): return {}
+            matches(matched_ebit,'operating_Income')): return {}
     result={}
     explicit=total(income,['EBITA'])
     amort=total(income,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'])
@@ -474,6 +483,7 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
         result['ebita']=explicit
     elif amort is not None:
         result['ebita']=bd_field(record,'operating_Income')*1e6+abs(amort)
+    if not cash.index.is_unique or not cash.columns.is_unique: return result
     ocf=total(cash,['Operating Cash Flow','Cash Flow From Continuing Operating Activities'])
     if not matches(ocf,'cash_Flow_From_Operating_Activities'): return result
     if 'ebita' not in result:
@@ -581,13 +591,17 @@ def matched_yahoo_r12(symbol, trade_currency, report_currency, record, period):
 def comparable_yahoo_periods(primary,secondary):
     """Match annual income periods using explicit consolidated revenue and EBIT."""
     accepted=[]
+    if not all(axis.is_unique for frame in (primary,secondary) for axis in (frame.index,frame.columns)):
+        return pd.DatetimeIndex([])
     def close(period,left_label,right_label):
         if left_label not in primary.index or right_label not in secondary.index: return False
         left,right=numeric(primary.at[left_label,period]),numeric(secondary.at[right_label,period])
         return left is not None and right is not None and abs(left-right)<=max(0.5e6,0.02*max(abs(left),abs(right)))
     for period in primary.columns.intersection(secondary.columns):
-        if (close(period,'Operating Income','Operating Income') or
-            close(period,'Operating Income','Total Operating Income As Reported')) and (
+        reported_label='Total Operating Income As Reported'
+        ebit_label=(reported_label if reported_label in secondary.index and
+                    numeric(secondary.at[reported_label,period]) is not None else 'Operating Income')
+        if close(period,'Operating Income',ebit_label) and (
             close(period,'Total Revenue','Total Revenue') or
             close(period,'Net Sales','Total Revenue') or
             close(period,'Net Sales','Operating Revenue')):
