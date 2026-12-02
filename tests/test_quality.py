@@ -2058,7 +2058,7 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(r12("TEST.ST","key","SEK","SEK"))
         self.assertIsNone(r12("TEST.ST","key","SEK",None))
         annual=load_function("matched_latest_annual_eps",ns)
-        f=pd.DataFrame([[4,-2],[5,3]],index=["Diluted EPS","Basic EPS"],columns=pd.to_datetime(["2024-12-31","2025-12-31"]))
+        f=pd.DataFrame([[4.0,-2.0],[5.0,3.0]],index=["Diluted EPS","Basic EPS"],columns=pd.to_datetime(["2024-12-31","2025-12-31"]))
         self.assertEqual(annual(f,"EUR","SEK","2026-12-02"),(-20,"2025-12-31"))
         f.iloc[0,1]=0
         self.assertEqual(annual(f,"EUR","SEK","2026-12-02"),(0,"2025-12-31"))
