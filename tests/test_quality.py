@@ -17,6 +17,36 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_reported_ev_ebit_reserve_uses_verified_ev_bridge(self):
+        ns={"math":math,"pd":pd,"re":re}
+        for name in ("numeric","bd_field","verified_market_ev_ebita","overview_verified_market_ev_ebita"):
+            load_function(name,ns)
+        ns["fx_rate"]=lambda src,dst: 2 if (src,dst)==("EUR","SEK") else 1
+        metrics=load_function("reported_operating_metrics",ns)
+        record={"currency":"EUR","operating_Income":100,"net_Debt":30,"free_Cash_Flow":50}
+        for symbol,info in (("AAK.ST",{}),("BETS-B.ST",{"_cap_verified":True}),("OEM-B.ST",{"_cap_verified":True})):
+            result=metrics(record,"EUR","SEK",400e6,info,symbol)
+            self.assertIsNone(result["ev_ebit"])
+            self.assertEqual(result["ebit"],100e6)
+            self.assertEqual(result["free_cash_flow"],50e6)
+        info={"_cap_verified":True}
+        self.assertAlmostEqual(metrics(record,"EUR","SEK",400e6,info,"AAK.ST")["ev_ebit"],2.3)
+        self.assertEqual(metrics(record,"SEK","SEK",400e6,info,"AAK.ST"),{})
+
+    def test_property_leverage_never_mixes_balance_periods(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("_annual_balance_value",ns)
+        ratio=load_function("matched_balance_ratio",ns)
+        latest,older=pd.Timestamp("2026-09-30"),pd.Timestamp("2025-12-31")
+        frame=pd.DataFrame({latest:[30.0,float("nan")],older:[20.0,100.0]},index=["Net Debt","Investment Properties"])
+        self.assertIsNone(ratio(frame,["Net Debt"],["Investment Properties"]))
+        frame.loc["Investment Properties",latest]=120.0
+        self.assertAlmostEqual(ratio(frame,["Net Debt"],["Investment Properties"]),25.0)
+        frame.loc["Net Debt",latest]=float("nan")
+        self.assertIsNone(ratio(frame,["Net Debt"],["Investment Properties"]))
+
+
     def test_quarter_frames_match_currency_date_and_fiscal_period(self):
         ns={"pd":pd,"math":math,"re":re}
         load_function("numeric",ns)
