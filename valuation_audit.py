@@ -298,9 +298,10 @@ def tests():
     assert score is None or 0<=score<=100
     assert 0<=coverage<=100
     for eps,expected in [(5,20),(-5,-20),(0,None)]:
-        result=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials','trailingEps':eps},fin,cash,balance,{},pd.DataFrame())
-        assert result.get('pe_ttm')==expected, (eps,result.get('pe_ttm'))
-        assert result.get('pe_zero')==(eps==0)
+        for eps_currency in ('SEK','EUR',None):
+            result=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials','trailingEps':eps,'_eps_currency':eps_currency},fin,cash,balance,{},pd.DataFrame())
+            assert result.get('pe_ttm')==(expected if eps_currency=='SEK' else None), (eps,eps_currency,result.get('pe_ttm'))
+            assert result.get('pe_zero')==(eps==0 and eps_currency=='SEK')
     q=pd.Timestamp('2024-12-31')
     bank_fin=pd.DataFrame({p:[150e6],q:[120e6]},index=['Net Income Common Stockholders'])
     bank_balance=pd.DataFrame({p:[1100e6],q:[900e6]},index=['Common Stock Equity'])
