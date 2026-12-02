@@ -2135,6 +2135,29 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='BETS-B.ST':
+        # Betsson Q3 2026 pp. 1, 16, 18: consolidated original EUR m.
+        # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025; keep cumulative rounding.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='EUR':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-1226.0)>0.3) or
+            (net_sales is not None and abs(net_sales-1226.0)>0.3) or
+            ebit is None or abs(ebit-175.5)>0.3 or
+            ocf is None or abs(ocf-196.3)>0.3):
+            return None
+        tax=(53.1+31.2-42.4)/(235.5+115.3-189.9)
+        da=60.5+49.5-44.5
+        wc=-45.9+42.4-(-16.4)
+        capex=64.6+44.5-36.8
+        return {'fcff':(175.5*(1-tax)+da+wc-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.betssonab.com/sites/default/files/Results/betsson-ab-interim-report-january-september-2026.pdf',),
+                'fcff_note':'Betsson R12: historisk EBIT-baserad FCFF-indikation med rapporterad effektiv skatt, av- och nedskrivningar enligt resultaträkningen, rörelsekapitalets kassaflöde och kontanta investeringar i materiella och immateriella tillgångar. Övriga ej kassaflödespåverkande poster återläggs inte. Ej avstämd kassaräntebrygga; kundmedel, leasing, Rhino-förvärv och normaliserade utvecklingsinvesteringar måste verifieras före riktkurs.'}
     if symbol=='NEWA-B.ST':
         # New Wave Group Q3 2026 pp. 4, 13; consolidated SEK m.
         # R12 cash components = FY2025 + 9M2026 - 9M2025.
@@ -2731,7 +2754,7 @@ def abb_r12_ebita(symbol, record, period):
         return {'value':(175.5+amort)*1e6,'ebita_tolerance':0.3e6,
                 'verified_net_sales':1226.0e6,
                 'sources':('https://www.betssonab.com/sites/default/files/Results/betsson-ab-interim-report-january-september-2026.pdf',),
-                'ebita_note':'Betsson R12: rapporterat EBIT 175,5 + separat immateriell amortering 54,2 = EBITA 229,7 MEUR. Amortering av aktiverad utveckling ingår (41,7 MEUR); materiell och leasingrelaterad avskrivning återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering eller FCFF. Kundmedel, minoritetsintressen, förvärv och bruttoinvesteringar måste avstämmas före värdering.'}
+                'ebita_note':'Betsson R12: rapporterat EBIT 175,5 + separat immateriell amortering 54,2 = EBITA 229,7 MEUR. Amortering av aktiverad utveckling ingår (41,7 MEUR); materiell och leasingrelaterad avskrivning återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering; separat historisk FCFF-indikation kontrolleras oberoende. Kundmedel, minoritetsintressen, förvärv och bruttoinvesteringar måste avstämmas före värdering.'}
     if symbol=='CLAS-B.ST':
         # Clas Ohlson Q1 2026/27 pp. 8, 10, 14, 17, 19. SEK m, R12 July.
         # Reported acquisition-related EBITA; the issuer's rounded components
