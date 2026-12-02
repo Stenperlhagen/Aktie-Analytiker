@@ -2683,6 +2683,25 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='BETS-B.ST':
+        # Betsson Q3 2026 pp. 1, 18, 24: consolidated original EUR m.
+        # R12 = Q4 2025 + Q1-Q3 2026. Amortisation is separately
+        # disclosed; do not add tangible or right-of-use depreciation.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='EUR':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-1226.0)>0.3) or
+            (net_sales is not None and abs(net_sales-1226.0)>0.3) or
+            ebit is None or abs(ebit-175.5)>0.3):
+            return None
+        amort=sum((14.3,13.4,13.4,13.1))
+        return {'value':(175.5+amort)*1e6,'ebita_tolerance':0.3e6,
+                'verified_net_sales':1226.0e6,
+                'sources':('https://www.betssonab.com/sites/default/files/Results/betsson-ab-interim-report-january-september-2026.pdf',),
+                'ebita_note':'Betsson R12: rapporterat EBIT 175,5 + separat immateriell amortering 54,2 = EBITA 229,7 MEUR. Amortering av aktiverad utveckling ingår (41,7 MEUR); materiell och leasingrelaterad avskrivning återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering eller FCFF. Kundmedel, minoritetsintressen, förvärv och bruttoinvesteringar måste avstämmas före värdering.'}
     if symbol=='CLAS-B.ST':
         # Clas Ohlson Q1 2026/27 pp. 8, 10, 14, 17, 19. SEK m, R12 July.
         # Reported acquisition-related EBITA; the issuer's rounded components
@@ -4453,7 +4472,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -4953,6 +4972,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
                 audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='BETS-B.ST':
+                audit.append('Betsson: kundmedel och jackpotreserver begränsar kassan; negativt bokfört minoritetsintresse, Rhino-förvärv, leasing och normaliserade utvecklingsinvesteringar måste avstämmas före riktkurs.')
             if symbol=='NEWA-B.ST':
                 audit.append('New Wave: förvärv efter rapportperioden, leasing och normaliserat rörelsekapital måste avstämmas före riktkurs.')
             if symbol=='CLAS-B.ST':
@@ -5022,6 +5043,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
                 adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='BETS-B.ST':
+                adjusted_debt=None  # Betsson restricted cash, NCI and acquisition bridge unresolved.
             if symbol=='NEWA-B.ST':
                 adjusted_debt=None  # New Wave post-period acquisition and lease bridge unresolved.
             if symbol=='CLAS-B.ST':
