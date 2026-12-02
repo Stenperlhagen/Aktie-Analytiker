@@ -17,7 +17,7 @@ from functools import lru_cache
 
 # Load exact production definitions without executing Streamlit UI.
 tree=ast.parse(pathlib.Path('app.py').read_text(encoding='utf-8'))
-names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','fill_matching_statement_periods','abb_r12_ebita','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','reverse_dcf_market_ev','valuation_engine'}
+names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','reverse_dcf_market_ev','valuation_engine'}
 nodes=[]
 for node in tree.body:
     if isinstance(node,ast.FunctionDef) and node.name in names:
@@ -121,6 +121,14 @@ def tests():
     assert official_r12_fcff('TRUE-B.ST',dict(true_record,cash_Flow_From_Operating_Activities=400),'2026-09-30') is None
     assert official_r12_fcff('TRUE-B.ST',dict(true_record,operating_Income=320.5),'2026-09-30') is None
     assert official_r12_fcff('TRUE-B.ST',dict(true_record,net_Sales=1700),'2026-09-30') is None
+    # Exercise the exact IFRS 5 scope helper in the extracted live namespace.
+    cynca_record={'currency':'SEK','revenues':2255,'net_Sales':2255,'operating_Income':-33,'cash_Flow_From_Operating_Activities':125}
+    scope=cynca_continuing_cash_reference(cynca_record,'2026-09-30')
+    assert scope and scope['continuing_scope_verified'] and scope['reported_fcf']==11e6
+    assert 'fcff' not in scope and 'ebita' not in scope
+    assert official_r12_fcff('CYNCA.ST',cynca_record,'2026-09-30') is None
+    assert cynca_continuing_cash_reference(dict(cynca_record,currency='EUR'),'2026-09-30') is None
+    assert cynca_continuing_cash_reference(dict(cynca_record,revenues=3000),'2026-09-30') is None
     # Exercise the exact NAV production helper in the extracted audit namespace.
     nav=current_reported_nav('BALD-B.ST','SEK','2026-11-27')
     assert nav and nav['nav']==97.03 and nav['date']=='2026-09-30'
