@@ -17,6 +17,38 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_primary_daily_prices_reject_conflicts_and_future_rows(self):
+        import datetime as dt
+        ns={"pd":pd,"math":math,"dt":dt}
+        load_function("numeric",ns)
+        history=load_function("borsapi_history",ns)
+        ns["borsapi_instrument"]=lambda *_: ({"instrument_id":"123"},"")
+        today=pd.Timestamp.now(tz="UTC").normalize()
+        day=lambda delta: (today+pd.Timedelta(days=delta)).isoformat()
+        def run(rows):
+            response=Mock(ok=True)
+            response.json.return_value={"stockPricesList":rows}
+            ns["request_borsdata"]=lambda *args,**kwargs: response
+            return history("TEST.ST","test")
+        valid={"d":day(-1),"c":105.0,"v":100}
+        older={"d":day(-2),"c":100.0,"v":90}
+        future={"d":day(2),"c":999.0,"v":100}
+        for rows in ([older,valid,valid,future],[future,valid,older,valid]):
+            frame,error=run(rows)
+            self.assertFalse(error)
+            self.assertEqual(frame["Close"].tolist(),[100.0,105.0])
+        for bad in (106.0,None,True,float("inf"),-1):
+            frame,error=run([older,valid,dict(valid,c=bad)])
+            self.assertTrue(frame.empty)
+            self.assertIn("motstridig eller ogiltig",error)
+        frame,error=run([older,dict(older,c=101.0),valid])
+        self.assertFalse(error)
+        self.assertEqual(frame["Close"].tolist(),[105.0])
+        frame,error=run([future])
+        self.assertTrue(frame.empty)
+        self.assertTrue(error)
+
+
     def test_capitalization_never_uses_older_share_count_when_latest_missing(self):
         ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
         load_function("numeric",ns)
