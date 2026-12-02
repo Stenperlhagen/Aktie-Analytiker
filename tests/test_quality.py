@@ -925,6 +925,34 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(annual(primary,income).empty)
         self.assertEqual(trailing(income,cash,record,end,trailing=True),{})
 
+    def test_yahoo_reported_ebit_conflict_cannot_be_hidden_by_standardized_ebit(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        annual=load_function("comparable_yahoo_periods",ns)
+        trailing=load_function("yahoo_r12_bridge",ns)
+        end=pd.Timestamp("2026-09-30")
+        primary=pd.DataFrame({end:[1000e6,100e6]},index=["Total Revenue","Operating Income"])
+        income=pd.DataFrame({end:[1000e6,100e6,80e6,8e6]},index=["Total Revenue","Operating Income","Total Operating Income As Reported","Amortization Of Intangibles"])
+        cash=pd.DataFrame({end:[120e6,20e6,-24e6,-4e6]},index=["Operating Cash Flow","Depreciation And Amortization","Capital Expenditure","Change In Working Capital"])
+        record={"revenues":1000,"operating_Income":100,"cash_Flow_From_Operating_Activities":120}
+        self.assertTrue(annual(primary,income).empty)
+        self.assertEqual(trailing(income,cash,record,end,trailing=True),{})
+        income.loc["Total Operating Income As Reported",end]=100e6
+        self.assertEqual(list(annual(primary,income)),[end])
+        self.assertAlmostEqual(trailing(income,cash,record,end,trailing=True)["ebita"],108e6)
+        duplicated=pd.concat([income,income],axis=1)
+        self.assertTrue(annual(primary,duplicated).empty)
+        self.assertEqual(trailing(duplicated,cash,record,end,trailing=True),{})
+        self.assertEqual(trailing(income,cash,record,"invalid",trailing=True),{})
+        duplicated_cash=pd.concat([cash,cash],axis=0)
+        self.assertEqual(trailing(income,duplicated_cash,record,end,trailing=True),{"ebita":108e6})
+        periods=pd.to_datetime(["2026-09-30","2026-06-30","2026-03-31","2025-12-31"])
+        quarters=pd.DataFrame([[250e6]*4,[25e6]*4,[25e6,25e6,float("nan"),25e6],[2e6]*4],index=income.index,columns=periods)
+        self.assertEqual(trailing(quarters,cash,record,end),{})
+        quarters.loc["Total Operating Income As Reported"]=float("nan")
+        self.assertAlmostEqual(trailing(quarters,cash,record,end)["ebita"],108e6)
+
     def test_afry_r12_fcff_requires_reconciled_lease_inclusive_debt(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
