@@ -1800,6 +1800,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("BETS-B.ST",12e9,11,-98.3e6,229.7e6))
         self.assertIn("adjusted_debt=None  # Betsson",SOURCE)
 
+    def test_betsson_independent_r12_cash_flow_eur(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"EUR","revenues":1226.0,"net_Sales":1226.0,
+                "operating_Income":175.5,"cash_Flow_From_Operating_Activities":196.3}
+        result=calc("BETS-B.ST",record,"2026-09-30")
+        self.assertAlmostEqual(result["fcff"],135898011.1870727,delta=0.01)
+        self.assertAlmostEqual(result["fcff_tax_rate"],41.9/160.9)
+        self.assertNotIn("value",result)
+        self.assertIn("historisk",result["fcff_note"])
+        for key,value in (("currency","SEK"),("revenues",12260),
+                          ("net_Sales",1197),("operating_Income",253.1),
+                          ("cash_Flow_From_Operating_Activities",215.6),
+                          ("cash_Flow_From_Operating_Activities",None)):
+            self.assertIsNone(calc("BETS-B.ST",{**record,key:value},"2026-09-30"))
+        self.assertIsNone(calc("BETS-B.ST",record,"2026-06-30"))
+        self.assertIn("adjusted_debt=None  # Betsson",SOURCE)
+
     def test_new_wave_r12_filing_cash_flow_not_ebita(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
