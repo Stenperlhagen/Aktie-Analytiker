@@ -1758,6 +1758,29 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MMGR-B.ST",10000e6,1,678e6,366e6))
         self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
 
+    def test_softronic_r12_filing_ebita_and_cash_flow(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":980.6,"net_Sales":978.3,
+                "operating_Income":92.1,"cash_Flow_From_Operating_Activities":93.9}
+        result=calc("SOF-B.ST",record,"2026-09-30")
+        self.assertAlmostEqual(result["value"],97.7e6,delta=0.01)
+        self.assertAlmostEqual(result["fcff"],84.0274e6,delta=0.01)
+        self.assertNotIn("net_debt",result)
+        self.assertIsNotNone(calc("SOF-B.ST",{**record,"revenues":978.3},"2026-09-30"))
+        for key,value in (("currency","EUR"),("revenues",960),
+                          ("net_Sales",915.8),("operating_Income",83.3),
+                          ("operating_Income",None)):
+            self.assertIsNone(calc("SOF-B.ST",{**record,key:value},"2026-09-30"))
+        for ocf in (None,85.2):
+            self.assertNotIn("fcff",calc("SOF-B.ST",{**record,"cash_Flow_From_Operating_Activities":ocf},"2026-09-30"))
+        self.assertIsNone(calc("SOF-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("SOF-B.ST",1e9,1,-6.6e6,97.7e6))
+        self.assertIn("adjusted_debt=None  # Softronic",SOURCE)
+
     def test_betsson_r12_eur_ebita_from_separate_amortisation(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
