@@ -2185,6 +2185,30 @@ def borsapi_debt_ebitda_map(api_key):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='ERIC-B.ST':
+        # Ericsson Q3 2026, pp. 21, 34-35, 38; consolidated SEK m.
+        # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025; use YTD rounded totals.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-230785)>2) or
+            (net_sales is not None and abs(net_sales-230785)>2) or
+            ebit is None or abs(ebit-27387)>2 or
+            ocf is None or abs(ocf-32312)>2):
+            return None
+        tax=0.206
+        net_interest_paid=(1438+407)-(1956+716)
+        gross_ppe=2104+849
+        product_development=1053+352
+        other_noninterest_investments=124+47
+        return {'fcff':(32312+net_interest_paid*(1-tax)-gross_ppe-product_development-other_noninterest_investments)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.sec.gov/Archives/edgar/data/717826/000162828026065962/a2026q3forfiling.htm',),
+                'fcff_note':'Ericsson R12: historiskt kassaflöde efter modellskatt på betald nettoränta (negativ eftersom ränteintäkter överstiger räntebetalningar), före förvärv och leasingamortering. Kontanta bruttoinvesteringar i materiella tillgångar, produktutveckling och rapporterade övriga investeringar exklusive räntebärande placeringar dras av. Ingen återläggning av försäljningslikvider. Rapporterad EBITA inkluderar nedskrivningar; ren amorteringsbrygga, pensionsskuld, leasing och normaliserat rörelsekapital måste verifieras före riktkurs.'}
     if symbol=='BETS-B.ST':
         # Betsson Q3 2026 pp. 1, 16, 18: consolidated original EUR m.
         # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025; keep cumulative rounding.
@@ -4575,7 +4599,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -5117,6 +5141,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
+            if symbol=='ERIC-B.ST':
+                audit.append('Ericsson: verifiera separat immateriell amortering, pensionsåtaganden, leasing, rörelsekapital och normaliserade investeringar före riktkurs.')
             if symbol=='MIPS.ST':
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
@@ -5190,6 +5216,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
+            if symbol=='ERIC-B.ST':
+                adjusted_debt=None  # Ericsson: pension, lease and nonoperating cash bridge not reconciled.
             if symbol=='MIPS.ST':
                 adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
             if symbol=='HPOL-B.ST':
