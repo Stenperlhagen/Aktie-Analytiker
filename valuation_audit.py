@@ -269,6 +269,29 @@ def tests():
     finally:
         globals()['borsapi_r12_records']=original_r12
         globals()['matched_yahoo_r12']=original_bridge
+    # A conflict in acquisition-related EBITA must not erase separately
+    # matched operating cash flow. Use the actual valuation engine and public
+    # filing anchors, never the disputed EBITA or an annual-period substitute.
+    clas_record={'currency':'SEK','report_End_Date':'2026-07-31',
+                 'revenues':12978.0,'net_Sales':12977.9,'operating_Income':1642.4,
+                 'cash_Flow_From_Operating_Activities':2313.4,'ebita':1800.0}
+    for ocf,expected in ((2313.4,2031.5214e6),(2000,None)):
+        sample=dict(clas_record,cash_Flow_From_Operating_Activities=ocf)
+        with patch.dict(globals(),{'borsapi_r12_records':lambda *args:[sample],
+                                   'borsapi_quarter_components':lambda *args:{},
+                                   'matched_yahoo_r12':lambda *args:{'ebita':1700e6}}):
+            conflict=valuation_engine('CLAS-B.ST',info,fin,cash,balance,{},pd.DataFrame())
+        assert not conflict.get('r12_ebita_evidence')
+        assert conflict['operating_period']=='2026-07-31'
+        assert conflict['operating_inputs']['EBIT']==1642.4e6
+        assert 'EBITA' not in conflict['operating_inputs']
+        assert conflict['target'] is None and conflict['upside'] is None
+        assert any('motsäger varandra' in note for note in conflict['missing'])
+        if expected is not None:
+            assert abs(conflict['operating_inputs']['FCFF']-expected)<0.1
+            assert conflict.get('fcff_sources') and conflict.get('fcff_note')
+        else:
+            assert conflict['operating_inputs']['FCFF'] is None
     assert abs(v['buy_limit']-v['target']*.8)<1e-8
     assert abs(v['upside']-(v['target']/v['price']-1)*100)<1e-8
     score,items,coverage=investment_score(v,info)
@@ -732,6 +755,8 @@ if __name__=='__main__':
                           'filing EBITA matched',bool(filing and filing.get('value') is not None),
                           'filing FCFF matched',any(bool(r and r.get('fcff') is not None) for r in (filing,cash_filing)),
                           'matched R12 EBITA evidence',bool(model.get('r12_ebita_evidence')),
+                          'model EBITA conflict',any('motsäger varandra' in str(note) for note in model.get('missing',[])),
+                          'model FCFF evidence',model.get('operating_inputs',{}).get('FCFF') is not None,
                           'R12 integrity block',bool(model.get('r12_integrity_block')),flush=True)
                 else:
                     print(symbol,'no R12 record to reconcile',flush=True)
