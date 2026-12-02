@@ -1758,6 +1758,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MMGR-B.ST",10000e6,1,678e6,366e6))
         self.assertIn("adjusted_debt=None  # Momentum acquisition options",SOURCE)
 
+    def test_new_wave_r12_filing_cash_flow_not_ebita(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":10855,"net_Sales":10745,
+                "operating_Income":1281,"cash_Flow_From_Operating_Activities":964}
+        result=calc("NEWA-B.ST",record,"2026-09-30")
+        self.assertAlmostEqual(result["fcff"],338.366e6,delta=0.01)
+        self.assertNotIn("value",result)
+        self.assertNotIn("ebita",result)
+        for key,value in (("currency","EUR"),("revenues",10000),("net_Sales",10000),
+                          ("operating_Income",1200),("cash_Flow_From_Operating_Activities",900),
+                          ("cash_Flow_From_Operating_Activities",None)):
+            self.assertIsNone(calc("NEWA-B.ST",{**record,key:value},"2026-09-30"))
+        self.assertIsNone(calc("NEWA-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("NEWA-B.ST",10e9,1,3e9,1e9))
+        self.assertIn("adjusted_debt=None  # New Wave",SOURCE)
+
     def test_clas_ohlson_july_r12_reported_ebita_and_cash_flow(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
