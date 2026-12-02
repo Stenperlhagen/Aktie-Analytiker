@@ -2048,6 +2048,25 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("BHG.ST",10000e6,1,1606.3e6,489.7e6,234.6e6))
         self.assertIn("adjusted_debt=None  # BHG:",SOURCE)
 
+    def test_pe_requires_matched_report_currency_and_newest_annual_eps(self):
+        ns={"pd":pd,"math":math,"re":re,"fx_rate":lambda source,dest: 1.0 if source==dest else 10.0}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        ns["borsapi_r12_records"]=lambda symbol,key: [{"currency":"EUR","earnings_Per_Share":-2}]
+        r12=load_function("borsapi_r12_eps",ns)
+        self.assertEqual(r12("TEST.ST","key","SEK","EUR"),-20)
+        self.assertIsNone(r12("TEST.ST","key","SEK","SEK"))
+        self.assertIsNone(r12("TEST.ST","key","SEK",None))
+        annual=load_function("matched_latest_annual_eps",ns)
+        f=pd.DataFrame([[4,-2],[5,3]],index=["Diluted EPS","Basic EPS"],columns=pd.to_datetime(["2024-12-31","2025-12-31"]))
+        self.assertEqual(annual(f,"EUR","SEK","2026-12-02"),(-20,"2025-12-31"))
+        f.iloc[0,1]=0
+        self.assertEqual(annual(f,"EUR","SEK","2026-12-02"),(0,"2025-12-31"))
+        f.iloc[:,1]=float("nan")
+        self.assertIsNone(annual(f,"EUR","SEK","2026-12-02"))
+        self.assertIsNone(annual(f.iloc[:,:1],"EUR","SEK","2026-12-02"))
+        self.assertIsNone(annual(f,"EUR","SEK","2025-12-01"))
+
     def test_ericsson_r12_cash_flow_net_interest_receipt_and_capex(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
