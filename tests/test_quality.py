@@ -770,6 +770,17 @@ class QualityTests(unittest.TestCase):
         total=calc(income,balance.rename(index={"Common Stock Equity":"Stockholders Equity"}),"2026-11-28")
         self.assertEqual(total["equity_label"],"Stockholders Equity")
         self.assertIsNone(calc(income.rename(index={"Net Income Common Stockholders":"Operating Income"}),balance,"2026-11-28"))
+        # Opening balance is required, not the opening year's income statement.
+        self.assertEqual(calc(income[[p]],balance,"2026-11-28"),actual)
+        self.assertIsNone(calc(income,balance,"2027-04-02"))
+        self.assertIsNone(calc(income.drop(columns=p),balance,"2026-11-28"))
+        self.assertIsNone(calc(income,balance.drop(columns=p),"2026-11-28"))
+        self.assertIsNone(calc(income,pd.concat([balance,balance[[p]]],axis=1),"2026-11-28"))
+        duplicate_date=balance.rename(columns={q:"2025-12-31"})
+        self.assertIsNone(calc(income,duplicate_date,"2026-11-28"))
+        self.assertIsNone(calc(income,balance.rename(columns={p:2025}),"2026-11-28"))
+        self.assertIsNone(calc(income,pd.concat([balance,balance]),"2026-11-28"))
+
 
     def test_dometic_reported_ebita_and_cash_flow_exclude_double_interest_and_impairment_addback(self):
         ns={"math":math,"pd":pd,"re":re}
