@@ -2389,6 +2389,26 @@ def cynca_continuing_cash_reference(record, period):
             'sources':('https://storage.mfn.se/5f4ff27e-f614-4980-9ff3-d9e44cc59737/delarsrapport-q3-2026.pdf',),
             'fcff_note':'Cynca R12: IFRS 5 omräknad kvarvarande verksamhet. Rapporterat fritt kassaflöde 11 Mkr efter leasingamortering är inte FCFF. Separat ränteavstämning för kvarvarande verksamhet krävs; EBITA inkluderar potentiella nedskrivningar och får inte tolkas som ren amortering.'}
 
+def garo_r12_cash_reference(record, period):
+    """Match the original Q3 consolidated cash-flow statement (SEK m)."""
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-1045.4)>0.3) or
+        (net_sales is not None and abs(net_sales-1045.4)>0.3) or
+        ebit is None or abs(ebit-(-147.5))>0.3 or
+        ocf is None or abs(ocf-32.0)>0.3):
+        return None
+    # Q3 p.16: interest, tax and other noncash adjustments are combined.
+    # Gross cash capex excludes the separately reported subsidiary investment.
+    return {'reported_fcf':(32.0-14.0-7.2)*1e6,
+            'source':'https://storage.mfn.se/18e9efd6-dd65-4d5d-8823-16daef8ac4c8/interim-report-january-september-2026.pdf',
+            'note':'GARO R12: rapporterat CFO 32,0 minus kontanta bruttoinvesteringar 21,2 = 10,8 Mkr före leasingamortering och förvärv. Inte FCFF: ränta, skatt och övriga icke-kassaposter redovisas tillsammans. Avvecklingen av GARO Entity kräver en ny prognosbas.'}
+
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
     if symbol=='HUSQ-B.ST':
@@ -4933,6 +4953,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
     if symbol=='NELLY.ST': return None  # Tax payment deferrals and lease-adjusted enterprise value not reconciled.
+    if symbol=='GARO.ST': return None  # Entity wind-down, impairment and normalized cash-flow basis unresolved.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -5392,6 +5413,15 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if rfcff is None and symbol!='VOLO.ST' and bridge.get('fcff') is not None:
                         rfcff=bridge['fcff']
                         yahoo_fcff_used=True
+                    if symbol=='GARO.ST':
+                        # Neither total D&A nor combined interest/tax/noncash items establish unlevered cash flow.
+                        rfcff=None
+                        yahoo_fcff_used=False
+                        garo_cash=garo_r12_cash_reference(rec,rdate)
+                        if garo_cash:
+                            out['reported_fcf_reference']=garo_cash['reported_fcf']
+                            out['fcff_note']=garo_cash['note']
+                            out['fcff_sources']=(garo_cash['source'],)
                     # A newer currency-matched R12 with reconciled revenue and EBIT
                     # takes precedence even if an input is missing. An older annual
                     # EBITA/FCFF/debt must not mask missing or adverse current data.
@@ -5680,6 +5710,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Attendo lease investment, acquisitions and post-buyback shares not fully reconciled.
             if symbol=='ACAD.ST':
                 adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.
+            if symbol=='GARO.ST':
+                adjusted_debt=None  # Entity wind-down and normalized cash-flow basis unresolved.
             if symbol=='SHOT.ST':
                 adjusted_debt=None  # Dalata post-period acquisition and IFRS 16 bridge not reconciled.
             if symbol=='DUNI.ST':
@@ -5768,6 +5800,11 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             out['profit_basis_years']=profit_basis['years']
         else:
             out['missing'].append('P/E-reserv: minst två aktuella, sammanhängande årsresultat hänförliga till stamaktieägare med samma definition krävs.')
+    if symbol=='GARO.ST':
+        # Historical annual profits do not represent the post-Entity turnaround.
+        out['models']={}
+        out.pop('reverse_growth',None)
+        out.setdefault('audit',[]).append('GARO: Entity avvecklas, Q3 innehåller nedskrivningar på 111,3 Mkr; normaliserad lönsamhet, leasing och FCFF efter omstrukturering måste verifieras före riktkurs.')
     if symbol=='SHOT.ST':
         # Also prevent the annual normalized-profit reserve from ignoring the Dalata transaction.
         out['models']={}
