@@ -356,7 +356,17 @@ class QualityTests(unittest.TestCase):
             self.assertTrue(result["verified"])
             self.assertEqual(result["shares"],26523830)
             self.assertEqual(result["market_cap"],458*26523830)
-        for n in (26.49,26.492,26.494,26.501,26.51):
+        # Published EPS averages and derived R12 averages may explain a
+        # discrepancy, but the current share denominator must remain exact.
+        for n in (26.49,26.492,26.494,
+                  (26.491*365-26.491*273+26.492*273)/365,
+                  (26.497*365-26.503*273+26.492*273)/365):
+            record["number_Of_Shares"]=n
+            result=run()
+            self.assertTrue(result["verified"])
+            self.assertEqual(result["shares"],26523830)
+            self.assertEqual(result["market_cap"],458*26523830)
+        for n in (26.48,26.501,26.51,26.6):
             record["number_Of_Shares"]=n
             self.assertFalse(run()["verified"])
         record["number_Of_Shares"]=26.497986
