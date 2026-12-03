@@ -2276,6 +2276,37 @@ def cynca_continuing_cash_reference(record, period):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='HUSQ-B.ST':
+        # Q3 2026 p. 11, consolidated original SEK m.
+        # R12 = FY2025 + Jan-Sep 2026 - Jan-Sep 2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        expected_ocf=4202+5605-5761
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-44785)>1.5) or
+            (net_sales is not None and abs(net_sales-44785)>1.5) or
+            ebit is None or abs(ebit-2140)>1.5 or
+            ocf is None or abs(ocf-expected_ocf)>1.5):
+            return None
+        tax=0.206  # Explicit model tax, not reported effective cash tax.
+        noncash=3001+2836-2406
+        restructuring=-584-221+403
+        wc=-169+922-781
+        gross_capex=2258+1333-1627
+        return {'fcff':(2140*(1-tax)+noncash+restructuring+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.husqvarnagroup.com/sites/husqvarna/files/pr/202610207142-1.pdf',),
+                'fcff_note':('Husqvarna R12: historisk FCFF-indikation utifrån rapporterat EBIT, modellskatt 20,6 %, '
+                             'ej kassaflödespåverkande poster, betalda omstruktureringskostnader, rörelsekapital '
+                             'och kontanta bruttoinvesteringar. Finansnetto och betald skatt ersätts inte med ett '
+                             'antaget räntebelopp; modellen utgår från EBIT. Ej bolagets alternativa fria operativa '
+                             'kassaflöde. Före förvärv, leasingamortering och nya nyttjanderättsinvesteringar; '
+                             'ej normaliserad prognosbas. Skuld-, leasing- och aktiebrygga ej avstämd.')}
+
     if symbol=='LIAB.ST':
         # Lindab Q3 2026, consolidated original SEK m. R12 cash flow
         # includes only cash acquisitions of tangible/intangible assets.
