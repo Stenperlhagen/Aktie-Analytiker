@@ -17,6 +17,21 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_dcf_rejects_nonfinite_or_economically_invalid_assumptions(self):
+        ns={"math":math}
+        load_function("numeric",ns)
+        calc=load_function("finite_dcf_enterprise",ns)
+        self.assertAlmostEqual(calc(100,.10,0,.0),1000.0)
+        expected=sum(100*1.03**t/1.10**t for t in range(1,6))+100*1.03**5*1.02/(.10-.02)/1.10**5
+        self.assertAlmostEqual(calc(100,.10,.03),expected)
+        for args in ((100,.02,.03),(100,.01,.03),(100,0,.03,0),
+                     (100,.1,-1),(100,.1,0,-1),(0,.1,.03),(-1,.1,.03),
+                     (1e308,.1,1e308),(1e308,.1,.03),(100,True,.03),
+                     (100,.1,float("nan"))):
+            self.assertIsNone(calc(*args),args)
+        self.assertIn("return finite_dcf_enterprise(fcff,rate,growth)",SOURCE)
+        self.assertIn("if dcf is not None and dcf>0:",SOURCE)
+
     def test_numeric_fields_reject_flags_overflow_and_invalid_supplied_nci(self):
         import numpy as np
         ns={"math":math}
