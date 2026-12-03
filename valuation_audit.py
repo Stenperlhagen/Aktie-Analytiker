@@ -706,6 +706,19 @@ if __name__=='__main__':
             if trailing:
                 record=trailing[0]
                 period=pd.Timestamp(record.get('report_End_Date') or record.get('reportEndDate')).normalize()
+                if symbol=='MIPS.ST':
+                    n=bd_field(record,'number_Of_Shares')
+                    # Public Q3 p. 7: basic/diluted averages, in thousands.
+                    # R12 day-weighted estimate from rounded FY2025 and
+                    # Jan-Sep 2025/2026 averages; rounding uncertainty < 0.002m.
+                    r12_basic=(26.491*365-26.491*273+26.492*273)/365
+                    r12_diluted=(26.497*365-26.503*273+26.492*273)/365
+                    print(symbol,'share count diagnostic', {
+                        'present': n is not None,
+                        'closing_count_match': n is not None and (min(abs(n-v) for v in (26.497986,26.523830))<=0.001 or n in (26.50,26.52)),
+                        'published_average_or_derived_r12_match': n is not None and min(abs(n-v) for v in (26.494,26.492,r12_basic,r12_diluted))<=0.002,
+                        'capital_structure_verified': bool(info.get('_capital_structure_verified')),
+                    },flush=True)
                 listing=yf.Ticker(symbol)
                 try:
                     profile=listing.get_info()
@@ -975,7 +988,7 @@ if __name__=='__main__':
                     ('quote-date-mismatch','quote-date-mismatch'),
                 )
                 checks+=tuple((issuer+' kontroll: '+prefix,label)
-                              for issuer in ('Sagax','Corem') for prefix,label in class_checks)
+                              for issuer in ('Sagax','Corem','Mips','Sleep Cycle','Lundberg') for prefix,label in class_checks)
                 labels=sorted({label for prefix,label in checks if any(str(w).startswith(prefix) for w in cap_warnings)})
                 print(symbol,'share structure blockers',','.join(labels) or 'unclassified',flush=True)
             avanza=info.get('_avanza_snapshot') or {}
