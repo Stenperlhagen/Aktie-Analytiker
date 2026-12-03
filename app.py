@@ -6178,7 +6178,7 @@ if _roic_income and report_ccy and _roic_income[0].get('currency')==report_ccy:
         opcf=_record_number(cf,('cf_cash_from_operating_activities','cf_net_cash_from_operating_activities','operating_cash_flow'))
 
 # Independent annual-report fallback, requiring a single matched period and currency.
-if ev_ebita is None and report_ccy and quote_ccy and market_cap is not None and fin is not None and not fin.empty:
+if ev_ebita is None and ebita is None and report_ccy and quote_ccy and market_cap is not None and fin is not None and not fin.empty:
     for period in sorted(fin.columns,reverse=True):
         annual_ebita=_annual_balance_value(fin,['EBITA'],period)
         if annual_ebita is None:
@@ -6297,14 +6297,15 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
         if netdebt_ebitda is None and d is not None and ed is not None and ed>0:
             netdebt_ebitda=d/ed
             st.caption('Nettoskuld/EBITDA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
-        if ebita is None and ea is not None:
+        annual_ebita_selected=ebita is None and ea is not None
+        if annual_ebita_selected:
             ebita=ea
             st.caption('EBITA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
-        if ev_ebita is None and ea is not None and ea>0 and d is not None and market_cap is not None and quote_ccy:
+        if annual_ebita_selected and ev_ebita is None and ea is not None and ea>0 and d is not None and market_cap is not None and quote_ccy:
             rate=fx_rate(quote_ccy,report_ccy)
             if rate is not None and rate>0:
                 candidate_ev=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,d,ea)
-                if candidate_ev is not None and ebita==ea:
+                if candidate_ev is not None:
                     ev_ebita=candidate_ev
                     ev_ebita_source='Börsdata årsrapport '+str(period)[:10]+'; '+report_ccy
         if ebita is not None and ev_ebita is not None and netdebt_ebitda is not None: break
