@@ -4859,7 +4859,11 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
-    return (cap/rate+net+(nci if nci is not None else 0))/earnings
+    enterprise=cap/rate+net+(nci if nci is not None else 0)
+    # A nonpositive or nonfinite enterprise value is not a comparable positive multiple.
+    if not math.isfinite(enterprise) or enterprise<=0: return None
+    multiple=enterprise/earnings
+    return multiple if math.isfinite(multiple) and multiple>0 else None
 
 def overview_verified_market_ev_ebita(info, symbol, market_cap, report_fx, debt, ebita, minority=None):
     """Every overview path must use the same capitalization and EV bridge gate as the audit."""
@@ -4923,7 +4927,9 @@ def comparable_ev_ebita(ebita_amount,net_debt_amount,share_count,multiple,fx):
     earnings,debt,shares,mult,conversion=values
     if earnings<=0 or shares<=0 or mult<=0 or conversion<=0: return None
     equity=(earnings*mult-debt)*conversion
-    return equity/shares if equity>0 else None
+    if not math.isfinite(equity) or equity<=0: return None
+    target=equity/shares
+    return target if math.isfinite(target) and target>0 else None
 
 def valuation_category(symbol, info=None):
     """Konservativ kategorisering: särskilda affärsmodeller kräver andra metoder."""
