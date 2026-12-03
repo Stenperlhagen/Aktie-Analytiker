@@ -2029,6 +2029,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("SOF-B.ST",1e9,1,-6.6e6,97.7e6))
         self.assertIn("adjusted_debt=None  # Softronic",SOURCE)
 
+    def test_husqvarna_r12_ebita_excludes_impairment_and_tangible_depreciation(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":44785,"net_Sales":44785,
+                "operating_Income":2140}
+        result=calc("HUSQ-B.ST",record,"2026-09-30")
+        self.assertEqual(result["value"],3217e6)
+        self.assertNotIn("fcff",result)
+        self.assertNotEqual(result["value"],(2140+1077+77)*1e6)
+        for key,value in (("currency","EUR"),("revenues",46613),
+                          ("net_Sales",37356),("operating_Income",2580),
+                          ("operating_Income",None)):
+            self.assertIsNone(calc("HUSQ-B.ST",{**record,key:value},"2026-09-30"))
+        self.assertIsNone(calc("HUSQ-B.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("HUSQ-B.ST",25e9,1,9.4e9,3217e6))
+        self.assertIn("adjusted_debt=None  # Class capitalization",SOURCE)
+
     def test_betsson_r12_eur_ebita_from_separate_amortisation(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
