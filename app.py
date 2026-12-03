@@ -2891,6 +2891,24 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='HUSQ-B.ST':
+        # Husqvarna Q3 2026 p. 15, original consolidated SEK m.
+        # R12 operating income and intangible amortisation are disclosed
+        # separately from tangible depreciation and impairments.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-44785)>1.5) or
+            (net_sales is not None and abs(net_sales-44785)>1.5) or
+            ebit is None or abs(ebit-2140)>1.5):
+            return None
+        return {'value':(2140+1077)*1e6,'ebita_tolerance':1.5e6,
+                'verified_net_sales':44785e6,
+                'sources':('https://www.husqvarnagroup.com/sites/husqvarna/files/pr/202610207142-1.pdf',),
+                'ebita_note':'Husqvarna R12: rapporterat EBIT 2 140 + immateriell amortering 1 077 = EBITA 3 217 Mkr. Materiell avskrivning 1 887 och nedskrivning 77 Mkr återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering. Aktieantal och A/B-kurser samt komplett skuld- och leasingbrygga måste avstämmas före riktkurs.'}
     if symbol=='SOF-B.ST':
         # Softronic Q3 2026 pp. 5, 8, 10, 13; consolidated original SEK m.
         # R12 = FY2025 + Jan-Sep 2026 - Jan-Sep 2025.
@@ -4731,7 +4749,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -5279,6 +5297,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
+            if symbol=='HUSQ-B.ST':
+                audit.append('Husqvarna: avstäm A/B-aktier, aktier i eget förvar inklusive aktieswappar, leasing, pensionsskuld och normaliserat rörelsekapital innan riktkurs.')
             if symbol=='LIAB.ST':
                 audit.append('Lindab: rapporterad förvärvsrelaterad amortering och nedskrivning är inte ren amortering. Avstäm separat immateriell amortering, leasing, tilläggsköpeskillingar och förvärv efter rapportperioden före riktkurs.')
             if symbol=='ERIC-B.ST':
@@ -5360,6 +5380,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
             if symbol=='CYNCA.ST':
                 adjusted_debt=None  # Cynca IFRS 5 disposal, extraordinary distribution and lease bridge unresolved.
+            if symbol=='HUSQ-B.ST':
+                adjusted_debt=None  # Class capitalization and debt/lease bridge not yet reconciled.
             if symbol=='LIAB.ST':
                 adjusted_debt=None  # Lindab: lease, contingent consideration and post-period acquisition bridge unresolved.
             if symbol=='ERIC-B.ST':
