@@ -275,6 +275,42 @@ class QualityTests(unittest.TestCase):
         ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
         self.assertFalse(run()["verified"])
 
+    def test_sleep_cycle_post_acquisition_capital_and_valuation_guard(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        market_multiple=load_function("verified_market_ev_ebita",ns)
+        ns["borsapi_key"]=lambda: "test"
+        ns["borsapi_instruments"]=lambda *_: ([],"")
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":20.277563,"currency":"SEK"}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        info={"currentPrice":25,"currency":"SEK"}
+        def run():
+            return calc("SLEEP.ST",info,{},pd.DataFrame(),pd.DataFrame())
+        self.assertIsNone(market_multiple("SLEEP.ST",112319775*25,1,100e6,50e6))
+        self.assertIn("Sleep Cycle: omvänt förvärv av Audiowell; konsoliderat pro forma-resultat",SOURCE)
+        if not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp("2026-11-30")).days<=31:
+            self.assertFalse(run()["verified"])
+            return
+        for n in (20.277563,112.319775,None):
+            record["number_Of_Shares"]=n
+            result=run()
+            self.assertTrue(result["verified"])
+            self.assertEqual(result["shares"],112319775)
+            self.assertEqual(result["market_cap"],25*112319775)
+        record["number_Of_Shares"]=60
+        self.assertFalse(run()["verified"])
+        record["number_Of_Shares"]=20.277563
+        record["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+        record["currency"]="SEK"
+        record["report_End_Date"]="2026-12-01"
+        self.assertFalse(run()["verified"])
+        record["report_End_Date"]="2026-09-30"
+        info["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+
     def test_elanders_q3_uses_total_outstanding_shares_and_checks_basis(self):
         ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
         for name in ("numeric","val","bd_field"):
