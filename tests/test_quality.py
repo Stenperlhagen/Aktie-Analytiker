@@ -584,8 +584,39 @@ class QualityTests(unittest.TestCase):
         # guards; the test suite extracts functions without importing Streamlit.
         self.assertIn("ebita_conflict=True\n                                rebita=None",SOURCE)
         self.assertIn("if rebita is None and rebit is not None and not ebita_conflict:",SOURCE)
-        self.assertIn("if rebita is None and not ebita_conflict: rebita=bridge.get('ebita')",SOURCE)
+        self.assertIn("if rebita is None and not ebita_conflict:\n                            rebita=bridge.get('ebita')",SOURCE)
         self.assertIn("EBITA i Börsdata och avstämd bolagsrapport motsäger varandra",SOURCE)
+
+
+    def test_r12_ebita_provenance_tracks_selected_value_not_unused_bridge(self):
+        # Exercise the actual selection and evidence-source expressions from
+        # valuation_engine, without importing Streamlit or calling providers.
+        tree=ast.parse(SOURCE)
+        engine=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        guard=next(n for n in ast.walk(engine) if isinstance(n,ast.If) and
+                   isinstance(n.test,ast.BoolOp) and
+                   any(isinstance(x,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="yahoo_ebita_used" for t in x.targets) for x in n.body))
+        evidence=next(n for n in ast.walk(engine) if isinstance(n,ast.Dict) and
+                      any(isinstance(k,ast.Constant) and k.value=="source" for k in n.keys) and
+                      any(isinstance(k,ast.Constant) and k.value=="minority_book_value" for k in n.keys))
+        source_expr=next(v for k,v in zip(evidence.keys,evidence.values) if isinstance(k,ast.Constant) and k.value=="source")
+        selection=compile(ast.Module(body=[guard],type_ignores=[]),"<selection>","exec")
+        provenance=compile(ast.Expression(body=source_expr),"<source>","eval")
+        for primary,secondary,conflict,expected,used,label in (
+            (120,130,False,120,False,"Börsdata Pro+"),
+            (120,120,False,120,False,"Börsdata Pro+"),
+            (None,130,False,130,True,"Yahoo Finance (avstämd R12)"),
+            (None,130,True,None,False,"Börsdata Pro+"),
+            (None,None,False,None,False,"Börsdata Pro+"),
+        ):
+            ns={"rebita":primary,"bridge":{"ebita":secondary},"ebita_conflict":conflict,
+                "yahoo_ebita_used":False,"filing":None,"restated_scope":False}
+            exec(selection,ns)
+            self.assertEqual(ns["rebita"],expected)
+            self.assertEqual(ns["yahoo_ebita_used"],used)
+            if expected is not None:
+                self.assertEqual(eval(provenance,ns),label)
+        self.assertIn("if yahoo_fcff_used or (yahoo_ebita_used and rebita is not None):",SOURCE)
 
 
     def test_market_ev_ebita_includes_matched_minority_and_converts_equity(self):
