@@ -543,6 +543,19 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
                     continue
             result['ebita']=provider_ebit*1e6+amort
             break
+    # A signed aggregate can hide an asset disposal or a negative D&A
+    # observation in one quarter. Do not repair such a contradiction by
+    # taking abs(R12 capex), nor silently switch to a different alias.
+    if dates.isin(cash.columns).all():
+        for label in ('Depreciation And Amortization','Depreciation Amortization Depletion'):
+            if label in cash.index:
+                observations=[numeric(cash.at[label,d]) for d in dates]
+                if any(v is not None and v<0 for v in observations): return result
+        for label in ('Capital Expenditure','Capital Expenditure Reported'):
+            if label in cash.index:
+                observations=[numeric(cash.at[label,d]) for d in dates]
+                present=[v for v in observations if v is not None]
+                if present and min(present)<0<max(present): return result
     da=total(cash,['Depreciation And Amortization','Depreciation Amortization Depletion'])
     cap=total(cash,['Capital Expenditure'])
     if cap is None and dates.isin(cash.columns).all():
