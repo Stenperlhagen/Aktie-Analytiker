@@ -1885,6 +1885,19 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("ACAD.ST",10000e6,1,14605e6,2028e6))
         self.assertIn("adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.",SOURCE)
 
+    def test_scandic_dalata_post_period_blocks_current_ev_and_reserve(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        overview=load_function("overview_verified_market_ev_ebita",ns)
+        self.assertIsNone(market_ev("SHOT.ST",10000e6,1,2500e6,1000e6))
+        self.assertIsNone(overview({"_cap_verified":True},"SHOT.ST",10000e6,1,2500e6,1000e6))
+        self.assertIsNone(market_ev("SHOT.ST",10000e6,1,2500e6,1000e6,80e6))
+        self.assertIn("adjusted_debt=None  # Dalata post-period acquisition and IFRS 16 bridge not reconciled.",SOURCE)
+        self.assertIn("Scandic: Dalata förvärvades 2 november 2026 för 500 MEUR.",SOURCE)
+        self.assertIn("scandic-publishes-pro-forma-following-the-acquisition-of-dalatas-hotel-operations/",SOURCE)
+        self.assertIn("if symbol=='SHOT.ST':\n        # Also prevent the annual normalized-profit reserve",SOURCE)
+
     def test_market_ev_rejects_unreconciled_capital_bridges(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
