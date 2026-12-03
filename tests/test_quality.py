@@ -54,6 +54,29 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(target(10,20,True,12,1))
 
 
+    def test_garo_cash_reference_is_not_fcff_or_turnaround_target(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("garo_r12_cash_reference",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        rec={"currency":"SEK","revenues":1045.4,"net_Sales":1045.4,
+             "operating_Income":-147.5,"cash_Flow_From_Operating_Activities":32.0}
+        result=calc(rec,"2026-09-30")
+        self.assertAlmostEqual(result["reported_fcf"],10.8e6)
+        self.assertNotIn("fcff",result)
+        self.assertIn("Inte FCFF",result["note"])
+        for key,value in (("currency","EUR"),("revenues",1043.5),
+                          ("net_Sales",784.4),("operating_Income",-25.4),
+                          ("cash_Flow_From_Operating_Activities",57.9)):
+            self.assertIsNone(calc(dict(rec,**{key:value}),"2026-09-30"))
+        self.assertIsNone(calc(rec,"2026-06-30"))
+        self.assertIsNone(calc(dict(rec,revenues=None,net_Sales=None),"2026-09-30"))
+        self.assertIsNone(market_ev("GARO.ST",100e6,1,271.1e6,50e6))
+        self.assertIn("adjusted_debt=None  # Entity wind-down and normalized cash-flow basis unresolved.",SOURCE)
+        self.assertIn("garo_cash=garo_r12_cash_reference(rec,rdate)",SOURCE)
+        self.assertIn("Historical annual profits do not represent the post-Entity turnaround.",SOURCE)
+
     def test_nelly_r12_only_intangible_amortisation_and_unreconciled_debt(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
