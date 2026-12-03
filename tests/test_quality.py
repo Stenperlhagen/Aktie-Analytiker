@@ -2029,6 +2029,25 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("SOF-B.ST",1e9,1,-6.6e6,97.7e6))
         self.assertIn("adjusted_debt=None  # Softronic",SOURCE)
 
+    def test_husqvarna_r12_fcff_matches_ifrs_cash_and_excludes_finance(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":44785,"net_Sales":44785,
+                "operating_Income":2140,"cash_Flow_From_Operating_Activities":4046}
+        result=calc("HUSQ-B.ST",record,"2026-09-30")
+        self.assertAlmostEqual(result["fcff"],2736.16e6,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertNotEqual(result["fcff"],2888e6)
+        self.assertNotIn("value",result)
+        for key,value in (("currency","EUR"),("revenues",46613),
+                          ("net_Sales",37356),("operating_Income",2580),
+                          ("cash_Flow_From_Operating_Activities",5605),
+                          ("cash_Flow_From_Operating_Activities",None)):
+            self.assertIsNone(calc("HUSQ-B.ST",{**record,key:value},"2026-09-30"))
+        self.assertIsNone(calc("HUSQ-B.ST",record,"2026-06-30"))
+
     def test_husqvarna_r12_ebita_excludes_impairment_and_tangible_depreciation(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
