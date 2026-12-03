@@ -4749,6 +4749,17 @@ def overview_operating_basis(valuation):
         return valuation['operating_inputs'],valuation.get('operating_period')
     return inputs,valuation.get('period')
 
+def overview_ebita_block_reason(symbol, valuation):
+    """The overview must not resurrect operating metrics rejected by the current model."""
+    if symbol=='CYNCA.ST':
+        return 'IFRS 5: separat immateriell amortering för kvarvarande verksamhet ej verifierad.'
+    if any('EBITA i Börsdata och avstämd bolagsrapport motsäger varandra' in str(issue)
+           for issue in valuation.get('missing',[])):
+        return 'Motstridiga R12-källor.'
+    if valuation.get('r12_integrity_block'):
+        return 'Aktuell R12-period, valuta eller resultatankare ej verifierade.'
+    return None
+
 def reverse_dcf_market_ev(info,fx,adjusted_debt):
     # The EV-to-common-equity bridge already includes preferred capital.
     # Do not multiply the selected listing's quote by all common shares:
@@ -6128,6 +6139,7 @@ if valuation_result.get('target') is None:
     except Exception as exc:
         valuation_result.setdefault('missing',[]).append('Direkt värdering: '+type(exc).__name__+': '+str(exc)[:250])
 # Use exactly the same valuation snapshot in overview and valuation tabs.
+ebita_block_reason=overview_ebita_block_reason(ticker,valuation_result)
 valuation_inputs,valuation_operating_period=overview_operating_basis(valuation_result)
 valuation_earnings=valuation_inputs.get('EBITA')
 if valuation_earnings is None: valuation_earnings=valuation_inputs.get('EBITA (beräknad)')
@@ -6137,10 +6149,10 @@ valuation_shares=valuation_inputs.get('Antal aktier')
 valuation_price=valuation_result.get('price')
 if all(x is not None for x in (valuation_earnings,valuation_debt,valuation_fx,valuation_shares,valuation_price)) and valuation_earnings>0 and valuation_fx>0 and valuation_shares>0 and valuation_price>0:
     ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,valuation_fx,valuation_debt,valuation_earnings,valuation_inputs.get('Minoritetsintresse (bokfört värde)'))
-if valuation_earnings is not None:
+if valuation_earnings is not None and not ebita_block_reason:
     ebita=valuation_earnings
     st.caption('EBITA: värderingsunderlag '+str(valuation_operating_period or 'okänd period')+' · '+str(valuation_result.get('source') or 'okänd källa'))
-elif ebita is None and fin is not None and not fin.empty:
+elif not ebita_block_reason and ebita is None and fin is not None and not fin.empty:
     for period in fin.columns:
         operating=_annual_balance_value(fin,['Operating Income','EBIT'],period)
         amort=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
@@ -6178,7 +6190,7 @@ if _roic_income and report_ccy and _roic_income[0].get('currency')==report_ccy:
         opcf=_record_number(cf,('cf_cash_from_operating_activities','cf_net_cash_from_operating_activities','operating_cash_flow'))
 
 # Independent annual-report fallback, requiring a single matched period and currency.
-if ev_ebita is None and ebita is None and report_ccy and quote_ccy and market_cap is not None and fin is not None and not fin.empty:
+if not ebita_block_reason and ev_ebita is None and ebita is None and report_ccy and quote_ccy and market_cap is not None and fin is not None and not fin.empty:
     for period in sorted(fin.columns,reverse=True):
         annual_ebita=_annual_balance_value(fin,['EBITA'],period)
         if annual_ebita is None:
@@ -6207,7 +6219,7 @@ _report_ebita={
     'INSTAL.ST':(1001e6,'2026-09-30','https://attachment.news.eu.nasdaq.com/a5d3d52407b7880f8e086d9e3715ee809'),
 }
 report_fallback=None
-if ticker in _report_ebita and ebita is None:
+if not ebita_block_reason and ticker in _report_ebita and ebita is None:
     amount,report_period,report_url=_report_ebita[ticker]
     if 0<=(pd.Timestamp.now()-pd.Timestamp(report_period)).days<=180:
         ebita=amount
@@ -6259,7 +6271,7 @@ if bd_overview and ticker!='WBGR-B.ST':
         if ticker=='LIAB.ST' and bd_overview_period=='2026-09-30' and direct_ebita is not None and any(abs(direct_ebita-v)<=1.5 for v in (830,936)):
             direct_ebita=None
         direct_debt=bd_field(record,'net_Debt')
-        if direct_ebita is not None:
+        if direct_ebita is not None and not ebita_block_reason:
             ebita=direct_ebita*1e6
             rate=fx_rate(quote_ccy,report_ccy) if quote_ccy else None
             ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate if rate and rate>0 else None,direct_debt*1e6 if direct_debt is not None else None,ebita)
@@ -6297,7 +6309,7 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
         if netdebt_ebitda is None and d is not None and ed is not None and ed>0:
             netdebt_ebitda=d/ed
             st.caption('Nettoskuld/EBITDA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
-        annual_ebita_selected=ebita is None and ea is not None
+        annual_ebita_selected=not ebita_block_reason and ebita is None and ea is not None
         if annual_ebita_selected:
             ebita=ea
             st.caption('EBITA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
@@ -6324,7 +6336,7 @@ st.markdown('### Finansiell översikt')
 model_ebita=valuation_inputs.get('EBITA')
 if model_ebita is None: model_ebita=valuation_inputs.get('EBITA (beräknad)')
 model_currency=valuation_result.get('report_currency')
-if model_ebita is not None and model_currency==report_ccy and valuation_debt is not None:
+if not ebita_block_reason and model_ebita is not None and model_currency==report_ccy and valuation_debt is not None:
     ebita=model_ebita
     model_rate=fx_rate(quote_ccy,model_currency)
     ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,valuation_fx,valuation_debt,ebita,valuation_inputs.get('Minoritetsintresse (bokfört värde)'))
@@ -6336,7 +6348,7 @@ if model_ebita is not None and model_currency==report_ccy and valuation_debt is 
 
 # Display separately matched R12 EBITA rather than an older annual model metric.
 r12_evidence=valuation_result.get('r12_ebita_evidence') or {}
-if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_overview_period and r12_evidence.get('value') is not None:
+if not ebita_block_reason and r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_overview_period and r12_evidence.get('value') is not None:
     ebita=r12_evidence['value']
     matched_debt=r12_evidence.get('net_debt')
     rate=fx_rate(quote_ccy,report_ccy) if quote_ccy else None
@@ -6359,11 +6371,10 @@ if ticker=='OEM-B.ST':
     elif ev_ebita is not None: st.caption('EV/EBITA: minoritetsintresse ingår till rapporterat bokfört värde (modellantagande).')
 # A raw R12 field or an older annual fallback must not mask a conflict
 # between the provider and a reconciled official filing.
-if any('EBITA i Börsdata och avstämd bolagsrapport motsäger varandra' in str(issue)
-       for issue in valuation_result.get('missing',[])):
+if ebita_block_reason:
     ebita=ev_ebita=None
     report_fallback=None
-    st.caption('EBITA och EV/EBITA spärrade: motstridiga R12-källor.')
+    st.caption('EBITA och EV/EBITA spärrade: '+ebita_block_reason)
 st.caption('Börsvärde: '+str(info.get('_cap_source') or 'Ej verifierat')+' · Kapitalisering enligt kontrollerat underlag.')
 av_snapshot=info.get('_avanza_snapshot',{})
 if av_snapshot:
@@ -6385,7 +6396,7 @@ ebita_period_label=None
 if report_fallback and ev_ebita is not None:
     # Report fallback is explicitly described as R12 in the report caption.
     ebita_period_label='R12'
-elif ev_ebita is not None and ev_ebita_source.startswith('Börsdata årsrapport '):
+elif ev_ebita is not None and ev_ebita_source.startswith(('Börsdata årsrapport ','Matchad årsrapport ')):
     ebita_period_label=ev_ebita_source.split()[2][:4]
 ev_ebita_label='EV/EBITA'+(' ('+ebita_period_label+')' if ebita_period_label else '')
 def matched_balance_ratio(frame, numerator_labels, denominator_labels):
