@@ -4884,6 +4884,14 @@ def overview_ebita_block_reason(symbol, valuation):
         return 'Aktuell R12-period, valuta eller resultatankare ej verifierade.'
     return None
 
+def overview_current_report(report_currency, expected_currency, period, today=None):
+    """Fixed R12 report amounts must have matching currency and a current historical date."""
+    if not report_currency or report_currency!=expected_currency or not period:
+        return False
+    date=pd.to_datetime(period,errors='coerce',utc=True)
+    now=pd.to_datetime(today if today is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    return bool(not pd.isna(date) and not pd.isna(now) and 0<=(now.normalize()-date.normalize()).days<=180)
+
 def overview_matched_r12_ebita(valuation, report_currency, period, today=None):
     """Only show R12 EBITA already reconciled by the shared valuation engine."""
     evidence=valuation.get('r12_ebita_evidence') or {}
@@ -6368,7 +6376,7 @@ _report_ebita={
 report_fallback=None
 if not ebita_block_reason and ticker in _report_ebita and ebita is None:
     amount,report_period,report_url=_report_ebita[ticker]
-    if 0<=(pd.Timestamp.now()-pd.Timestamp(report_period)).days<=180:
+    if overview_current_report(report_ccy,'SEK',report_period):
         ebita=amount
         ev_ebita=None
         report_fallback=(report_period,report_url)
@@ -6386,7 +6394,7 @@ if not ebita_block_reason and ticker in _report_ebita and ebita is None:
                     ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,report_debt,ebita)
             except Exception:
                 pass
-if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
+if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and overview_current_report(report_ccy,'SEK','2026-09-30'):
     revenue=2858e6
     margin=-101/2858
     roe_overview=-20
@@ -6400,7 +6408,7 @@ if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and (pd.Timestamp.now()-pd.Timestamp
 # Börsdata R12 overrides only directly supported, comparable metrics.
 bd_overview=borsapi_r12_records(ticker,borsapi_key())
 bd_overview_period=None
-if bd_overview and ticker!='WBGR-B.ST':
+if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,str(bd_overview[0].get('currency') or '').upper(),str(bd_overview[0].get('report_End_Date') or bd_overview[0].get('reportEndDate'))[:10]):
     record=bd_overview[0]
     bd_overview_period=str(record.get('report_End_Date') or record.get('reportEndDate'))[:10]
     bd_currency=str(record.get('currency') or '').upper()
@@ -6472,7 +6480,7 @@ st.markdown('### Finansiell översikt')
 model_ebita=valuation_inputs.get('EBITA')
 if model_ebita is None: model_ebita=valuation_inputs.get('EBITA (beräknad)')
 model_currency=valuation_result.get('report_currency')
-if not ebita_block_reason and model_ebita is not None and model_currency==report_ccy and valuation_debt is not None:
+if not ebita_block_reason and model_ebita is not None and model_currency==report_ccy and report_ccy and valuation_operating_period and valuation_debt is not None:
     ebita=model_ebita
     model_rate=fx_rate(quote_ccy,model_currency)
     ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,valuation_fx,valuation_debt,ebita,valuation_inputs.get('Minoritetsintresse (bokfört värde)'))
