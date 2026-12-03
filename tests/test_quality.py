@@ -335,6 +335,40 @@ class QualityTests(unittest.TestCase):
         ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
         self.assertFalse(run()["verified"])
 
+    def test_mips_capitalization_uses_november_warrant_notice(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        ns["borsapi_instruments"]=lambda *_: ([],"")
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":26.497986,"currency":"SEK"}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        info={"currentPrice":458,"currency":"SEK"}
+        def run():
+            return calc("MIPS.ST",info,{},pd.DataFrame(),pd.DataFrame())
+        if not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp("2026-11-30")).days<=31:
+            self.assertFalse(run()["verified"])
+            return
+        for n in (26.497986,26.498,26.52383,None):
+            record["number_Of_Shares"]=n
+            result=run()
+            self.assertTrue(result["verified"])
+            self.assertEqual(result["shares"],26523830)
+            self.assertEqual(result["market_cap"],458*26523830)
+        record["number_Of_Shares"]=26.49
+        self.assertFalse(run()["verified"])
+        record["number_Of_Shares"]=26.497986
+        record["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+        record["currency"]="SEK"
+        record["report_End_Date"]="2026-06-30"
+        self.assertFalse(run()["verified"])
+        record["report_End_Date"]="2026-09-30"
+        info["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+        self.assertIsNone(run()["shares"])
+
     def test_sleep_cycle_post_acquisition_capital_and_valuation_guard(self):
         ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
         for name in ("numeric","val","bd_field"):
