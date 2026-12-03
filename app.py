@@ -3002,6 +3002,24 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='NELLY.ST':
+        # Nelly Q3 2026 and year-end 2025, original consolidated SEK m.
+        # R12 = Q4 2025 + Jan-Sep 2026; only intangible amortisation.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-1273.1)>0.3) or
+            (net_sales is not None and abs(net_sales-1273.1)>0.3) or
+            ebit is None or abs(ebit-130.5)>0.3):
+            return None
+        return {'value':(130.5+3.2+10.6)*1e6,'ebita_tolerance':0.3e6,
+                'verified_net_sales':1273.1e6,
+                'sources':('https://storage.mfn.se/e4f68dd5-715c-4de6-b785-ee5baf7dfa95/nelly-group-q3-2026-eng-final.pdf',
+                           'https://www.nellygroup.com/files/documents/nelly-group-q4-2025-eng-final.pdf'),
+                'ebita_note':'Nelly R12: rapporterat EBIT 130,5 + immateriell amortering 13,8 = EBITA 144,3 Mkr. Materiell och nyttjanderättsavskrivning återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering. Betald nettoränta, skatteanstånd och leasing måste avstämmas separat före värdering.'}
     if symbol=='HUSQ-B.ST':
         # Husqvarna Q3 2026 p. 15, original consolidated SEK m.
         # R12 operating income and intangible amortisation are disclosed
@@ -4878,6 +4896,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
+    if symbol=='NELLY.ST': return None  # Tax payment deferrals and lease-adjusted enterprise value not reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -5582,6 +5601,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # New Wave post-period acquisition and lease bridge unresolved.
             if symbol=='CLAS-B.ST':
                 adjusted_debt=None  # Clas Ohlson: acquisition options, lease reinvestment and current capital bridge unresolved.
+            if symbol=='NELLY.ST':
+                adjusted_debt=None  # Tax payment deferrals and lease reinvestment not reconciled.
             if symbol=='EKTA-B.ST':
                 adjusted_debt=None  # Elekta: lease investments, NCI and financing bridge unresolved.
             if symbol=='ELAN-B.ST':
