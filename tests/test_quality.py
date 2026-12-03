@@ -17,6 +17,24 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_primary_fcff_validates_cash_flow_components_without_inventing_values(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        calc=load_function("primary_model_tax_fcff",ns)
+        self.assertAlmostEqual(calc(100,30,-20,-10),79.4)
+        self.assertAlmostEqual(calc(100,30,20,-10),79.4)
+        self.assertEqual(calc(0,0,0,0),0)
+        self.assertAlmostEqual(calc(100,30,20,10),99.4)
+        self.assertAlmostEqual(calc(10,0,20,0),-12.06)
+        for args in ((100,-30,20,10),(100,None,20,10),(100,30,None,10),
+                     (100,30,20,None),(None,30,20,10),(100,True,20,10),
+                     (100,float("inf"),20,10),(100,30,20,float("nan"))):
+            self.assertIsNone(calc(*args),args)
+        self.assertIn("fcff=primary_model_tax_fcff(ebit,da,cap,wc)",SOURCE)
+        self.assertIn("rfcff=primary_model_tax_fcff(rebit,rda,rcapex,rwc)",SOURCE)
+        self.assertIn("primary_model_tax_fcff(rebit,ramount('depreciation_And_Amortization')",SOURCE)
+
+
     def test_avanza_retries_transient_reads_without_relaxing_identity(self):
         import requests
         import time
