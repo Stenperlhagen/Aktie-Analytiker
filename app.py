@@ -2036,6 +2036,28 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    if symbol=='MIPS.ST':
+        # Q3 2026 p. 16: 26,497,986 registered and outstanding ordinary shares.
+        # https://storage.mfn.se/4a444208-7865-483a-9b6c-c09a0937d56c/mips-ab-q3-interim-report-january-september-2026.pdf
+        # Issuer notice 2026-11-30: 25,844 new ordinary shares from warrants.
+        # https://www.mfn.se/a/mips/change-in-number-of-shares-and-votes-in-mips-8
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-11-30')
+        checks=(
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=31),
+            ('report-period',latest_date=='2026-09-30'),
+            ('provider-period-accepted',not rejected),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (26.497986,26.523830))<=0.001),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Mips: aktieantal ej verifierat',
+                    'warnings':['Mips kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=26523830.0,'2026-11-30','Mips Q3 och officiell optionsinlösen: stamaktier'
+        notes.append('Mips: aktieantal per 30 november efter optionsinlösen; potentiell framtida utspädning ingår inte. Skuld- och kassabrygga efter optionsinlösen ej avstämd.')
     if symbol=='SLEEP.ST':
         # Issuer 2026-11-30: 92,042,212 new shares for Audiowell; no treasury shares.
         # https://investors.sleepcycle.com/pressreleases/change-in-the-total-number-of-shares-and-votes-in-sleep-cycle
