@@ -17,6 +17,28 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_numeric_fields_reject_flags_overflow_and_invalid_supplied_nci(self):
+        import numpy as np
+        ns={"math":math}
+        calc=load_function("numeric",ns)
+        for value in (True,False,np.bool_(True),np.bool_(False),10**400,
+                      float("inf"),float("nan"),None,"not reported"):
+            self.assertIsNone(calc(value))
+        self.assertEqual(calc("12.5"),12.5)
+        self.assertEqual(calc(np.int64(12)),12)
+        self.assertEqual(calc(0),0)
+        market=load_function("verified_market_ev_ebita",ns)
+        target=load_function("comparable_ev_ebita",ns)
+        self.assertEqual(market("ABC.ST",100,1,20,10),12)
+        self.assertEqual(market("ABC.ST",100,1,20,10,5),12.5)
+        for invalid in (True,np.bool_(True),"unknown",float("nan"),float("inf"),10**400):
+            self.assertIsNone(market("ABC.ST",100,1,20,10,invalid))
+            self.assertIsNone(market("ABC.ST",100,1,invalid,10))
+            self.assertIsNone(target(10,invalid,10,12,1))
+        self.assertIsNone(market("ABC.ST",100,True,20,10))
+        self.assertIsNone(target(10,20,True,12,1))
+
+
     def test_nelly_r12_only_intangible_amortisation_and_unreconciled_debt(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
