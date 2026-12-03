@@ -969,6 +969,30 @@ class QualityTests(unittest.TestCase):
         self.assertNotIn("ebita",calc(income.drop(index="Amortization Of Intangibles"),cash,record,periods[0]))
         self.assertNotIn("fcff",calc(income,cash.drop(index="Change In Working Capital"),record,periods[0]))
 
+    def test_yahoo_cash_bridge_rejects_mixed_signs_without_erasing_ebita(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("yahoo_r12_bridge",ns)
+        periods=pd.to_datetime(["2026-09-30","2026-06-30","2026-03-31","2025-12-31"])
+        income=pd.DataFrame([[250e6]*4,[25e6]*4,[2e6]*4],index=["Total Revenue","Operating Income","Amortization Of Intangibles"],columns=periods)
+        cash=pd.DataFrame([[30e6]*4,[5e6]*4,[-6e6]*4,[-1e6]*4],index=["Operating Cash Flow","Depreciation And Amortization","Capital Expenditure","Change In Working Capital"],columns=periods)
+        record={"revenues":1000,"operating_Income":100,"cash_Flow_From_Operating_Activities":120}
+        self.assertAlmostEqual(calc(income,cash,record,periods[0])["fcff"],71.4e6)
+        for label in ("Capital Expenditure","Capital Expenditure Reported","Depreciation And Amortization"):
+            bad=cash.copy()
+            if label=="Capital Expenditure Reported":
+                bad=bad.rename(index={"Capital Expenditure":label})
+                bad.loc["Free Cash Flow"]=[24e6]*4
+            bad.loc[label,periods[0]]= -2e6 if label=="Depreciation And Amortization" else 6e6
+            # Even a primary component cannot mask an inconsistent observed quarterly bridge.
+            result=calc(income,bad,{**record,"capital_Expenditure":24,"depreciation_And_Amortization":20},periods[0])
+            self.assertNotIn("fcff",result)
+            self.assertEqual(result["ebita"],108e6)
+        positive=cash.copy()
+        positive.loc["Capital Expenditure"]=[6e6]*4
+        self.assertAlmostEqual(calc(income,positive,record,periods[0])["fcff"],71.4e6)
+
     def test_yahoo_trailing_bridge_requires_dated_and_reconciled_flows(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
