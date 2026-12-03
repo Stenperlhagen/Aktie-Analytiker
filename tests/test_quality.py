@@ -350,14 +350,15 @@ class QualityTests(unittest.TestCase):
         if not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp("2026-11-30")).days<=31:
             self.assertFalse(run()["verified"])
             return
-        for n in (26.497986,26.498,26.52383,None):
+        for n in (26.497986,26.498,26.52383,26.50,26.52,None):
             record["number_Of_Shares"]=n
             result=run()
             self.assertTrue(result["verified"])
             self.assertEqual(result["shares"],26523830)
             self.assertEqual(result["market_cap"],458*26523830)
-        record["number_Of_Shares"]=26.49
-        self.assertFalse(run()["verified"])
+        for n in (26.49,26.492,26.494,26.501,26.51):
+            record["number_Of_Shares"]=n
+            self.assertFalse(run()["verified"])
         record["number_Of_Shares"]=26.497986
         record["currency"]="EUR"
         self.assertFalse(run()["verified"])
