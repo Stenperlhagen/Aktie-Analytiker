@@ -729,6 +729,21 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc("OTHER.ST",10000e6,10,100e6,0))
 
 
+    def test_ev_multiples_reject_nonpositive_ev_and_nonfinite_results(self):
+        ns={"math":math,"pd":pd}
+        load_function("numeric",ns)
+        market=load_function("verified_market_ev_ebita",ns)
+        target=load_function("comparable_ev_ebita",ns)
+        self.assertAlmostEqual(market("OTHER.ST",100,1,-50,10),5)
+        for debt in (-100,-101):
+            self.assertIsNone(market("OTHER.ST",100,1,debt,10))
+        self.assertIsNone(market("OTHER.ST",1e308,1e-308,0,1))
+        self.assertIsNone(market("OTHER.ST",1e308,1,0,1e-308))
+        self.assertIsNone(target(1e308,0,1,12,1))
+        self.assertIsNone(target(1e308,0,1e-308,1,1))
+        self.assertAlmostEqual(target(100,-50,10,12,1),125)
+
+
     def test_sinch_ebita_excludes_adjustments_and_requires_matching_report(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
