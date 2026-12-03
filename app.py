@@ -25,10 +25,13 @@ GROUPS={
 CAT={n:(t,g) for g,items in GROUPS.items() for n,t in items.items()}
 
 def numeric(v):
+    # JSON booleans and numpy boolean scalars are flags, not financial amounts.
+    if isinstance(v,bool) or (type(v).__module__=='numpy' and type(v).__name__ in ('bool','bool_')):
+        return None
     try:
         f=float(v)
         return f if math.isfinite(f) else None
-    except (ValueError,TypeError): return None
+    except (ValueError,TypeError,OverflowError): return None
 
 def show(v, suffix='', digits=1):
     v=numeric(v)
@@ -4893,6 +4896,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
+    if minority is not None and nci is None: return None  # Invalid supplied NCI is not zero.
     if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
