@@ -2388,9 +2388,32 @@ class QualityTests(unittest.TestCase):
         self.assertIn("R12-period",block("TEST.ST",{"r12_integrity_block":True}))
         self.assertIsNone(block("TEST.ST",{"missing":["R12: separat EBITA saknas."]}))
         self.assertIsNone(block("TEST.ST",{"r12_integrity_block":False}))
-        self.assertIn("if direct_ebita is not None and not ebita_block_reason:",SOURCE)
+        self.assertNotIn("direct_ebita=bd_field(record,'ebita')",SOURCE)
+        self.assertIn("r12_evidence=overview_matched_r12_ebita(valuation_result,report_ccy,bd_overview_period)",SOURCE)
+        self.assertIn("if not ebita_block_reason and r12_evidence:",SOURCE)
         self.assertIn("annual_ebita_selected=not ebita_block_reason",SOURCE)
         self.assertIn("if ebita_block_reason:\n    ebita=ev_ebita=None",SOURCE)
+
+    def test_overview_r12_ebita_requires_shared_current_evidence(self):
+        ns={"pd":pd,"math":math}
+        load_function("numeric",ns)
+        calc=load_function("overview_matched_r12_ebita",ns)
+        evidence={"value":123e6,"period":"2026-09-30","currency":"SEK",
+                  "net_debt":None,"source":"Bolagsrapport (avstämd)"}
+        result={"r12_ebita_evidence":evidence}
+        today="2026-12-03"
+        self.assertEqual(calc(result,"SEK","2026-09-30",today),evidence)
+        self.assertEqual(calc(result,"EUR","2026-09-30",today),{})
+        self.assertEqual(calc(result,"SEK","2026-06-30",today),{})
+        self.assertEqual(calc(result,"SEK",None,today),{})
+        self.assertEqual(calc(result,"SEK","2026-09-30","2027-05-01"),{})
+        self.assertEqual(calc(result,"SEK","2026-09-30","2026-09-29"),{})
+        self.assertEqual(calc({**result,"r12_integrity_block":True},"SEK","2026-09-30",today),{})
+        self.assertEqual(calc({},"SEK","2026-09-30",today),{})
+        for change in ({"source":None},{"value":None},{"value":float("inf")}):
+            self.assertEqual(calc({"r12_ebita_evidence":{**evidence,**change}},"SEK","2026-09-30",today),{})
+        self.assertIn("ev_ebita_source=r12_evidence['source']+' R12 '+bd_overview_period",SOURCE)
+        self.assertIn("if valuation_result.get('report_currency')!=report_ccy or not report_ccy or not valuation_operating_period:",SOURCE)
 
     def test_cynca_continuing_cash_reference_is_not_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
