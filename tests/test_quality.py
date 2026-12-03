@@ -2216,6 +2216,30 @@ class QualityTests(unittest.TestCase):
         self.assertIn("adjusted_debt=None  # Cynca IFRS 5",SOURCE)
         self.assertIn("out.pop('r12_ebita_evidence',None)",SOURCE)
 
+    def test_lindab_r12_cash_flow_and_mixed_amortization_guard(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":12797,"net_Sales":12680,
+                "operating_Income":786,"cash_Flow_From_Operating_Activities":1076}
+        end="2026-09-30"
+        result=calc("LIAB.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],910.83e6,delta=0.01)
+        self.assertNotIn("value",result)
+        self.assertEqual(calc("LIAB.ST",dict(record,revenues=12680),end),result)
+        for key,value in (("currency","EUR"),("revenues",14000),
+                          ("net_Sales",14000),("operating_Income",892),
+                          ("cash_Flow_From_Operating_Activities",1100)):
+            self.assertIsNone(calc("LIAB.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("LIAB.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("LIAB.ST",10000e6,1,4459e6,830e6))
+        self.assertNotIn("earnings=830e6",SOURCE)
+        self.assertNotIn("'LIAB.ST':(830e6",SOURCE)
+        self.assertIn("adjusted_debt=None  # Lindab:",SOURCE)
+        self.assertIn("annual_ebita_selected and ev_ebita is None",SOURCE)
+
     def test_ericsson_r12_cash_flow_net_interest_receipt_and_capex(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
