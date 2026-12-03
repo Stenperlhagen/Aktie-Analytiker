@@ -4954,6 +4954,19 @@ def overview_matched_r12_ebita(valuation, report_currency, period, today=None):
         return {}
     return evidence
 
+def finite_dcf_enterprise(fcff, rate, growth, terminal_growth=0.02):
+    """Five-year FCFF DCF; all rates are decimal, not percentage points."""
+    values=list(map(numeric,(fcff,rate,growth,terminal_growth)))
+    if any(v is None for v in values): return None
+    cash,w,g,tg=values
+    if cash<=0 or w<=0 or w<=tg or g<=-1 or tg<=-1: return None
+    try:
+        flows=[cash*(1+g)**t for t in range(1,6)]
+        value=sum(v/(1+w)**t for t,v in enumerate(flows,1))+flows[-1]*(1+tg)/(w-tg)/(1+w)**5
+    except (OverflowError,ZeroDivisionError):
+        return None
+    return value if math.isfinite(value) and value>0 else None
+
 def reverse_dcf_market_ev(info,fx,adjusted_debt):
     # The EV-to-common-equity bridge already includes preferred capital.
     # Do not multiply the selected listing's quote by all common shares:
@@ -5656,19 +5669,24 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             if fcff is not None and fcff>0 and debt is not None and shares and shares>0 and fx and fx>0:
                 rate=w/100
                 def ev(growth):
-                    flows=[fcff*(1+growth)**t for t in range(1,6)]
-                    return sum(v/(1+rate)**t for t,v in enumerate(flows,1))+flows[-1]*1.02/(rate-0.02)/(1+rate)**5
-                dcf=(ev(g/100)-adjusted_debt)*fx/shares if adjusted_debt is not None else 0
-                if dcf>0: out['models']['DCF']=dcf
+                    return finite_dcf_enterprise(fcff,rate,growth)
+                forecast_ev=ev(g/100)
+                dcf=numeric((forecast_ev-adjusted_debt)*fx/shares) if forecast_ev is not None and adjusted_debt is not None else None
+                if dcf is not None and dcf>0: out['models']['DCF']=dcf
+                else: out['missing'].append('DCF: giltigt positivt modellvärde och WACC över terminaltillväxt krävs')
                 market_ev=reverse_dcf_market_ev(info,fx,adjusted_debt)
                 if market_ev is not None:
                     lo,hi=-0.5,0.5
-                    if ev(lo)<=market_ev<=ev(hi):
+                    lower,upper=ev(lo),ev(hi)
+                    if lower is not None and upper is not None and lower<=market_ev<=upper:
                         for _ in range(60):
                             mid=(lo+hi)/2
-                            if ev(mid)<market_ev: lo=mid
+                            midpoint=ev(mid)
+                            if midpoint is None: break
+                            if midpoint<market_ev: lo=mid
                             else: hi=mid
-                        out['reverse_growth']=(lo+hi)*50
+                        else:
+                            out['reverse_growth']=(lo+hi)*50
             else: out['missing'].append('DCF/Reverse DCF: jämförbart positivt FCFF och kapitalstruktur')
     elif category=='Bank / finansiella tjänster':
         bank_basis=matched_annual_bank_roe(fin,balance)
