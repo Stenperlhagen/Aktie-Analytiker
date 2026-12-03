@@ -2033,6 +2033,26 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    if symbol=='SLEEP.ST':
+        # Issuer 2026-11-30: 92,042,212 new shares for Audiowell; no treasury shares.
+        # https://investors.sleepcycle.com/pressreleases/change-in-the-total-number-of-shares-and-votes-in-sleep-cycle
+        # The Q3 denominator describes the pre-transaction entity only.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-11-30')
+        checks=(
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=31),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+            ('provider-period',not latest_date or latest_date<='2026-11-30'),
+            ('provider-currency',not latest or str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (20.277563,112.319775))<=0.01),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Sleep Cycle: aktieantal ej verifierat',
+                    'warnings':['Sleep Cycle kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=112319775.0,'2026-11-30','Sleep Cycle: officiell apportemission, inga egna aktier'
+        notes.append('Sleep Cycle: Audiowell-förvärv genom omvänt förvärv; historiska resultat avser inte nuvarande koncern.')
     if symbol=='LUND-B.ST':
         # AGM 2026: 96m A + 152m B, no treasury shares.
         # https://www.lundbergforetagen.se/sv/press/kallelse-till-arsstamma-2026-i-l-e-lundbergforetagen-ab-publ-2434619
@@ -4856,6 +4876,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
     if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -5660,6 +5681,15 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             out['profit_basis_years']=profit_basis['years']
         else:
             out['missing'].append('P/E-reserv: minst två aktuella, sammanhängande årsresultat hänförliga till stamaktieägare med samma definition krävs.')
+    if symbol=='SLEEP.ST':
+        # The enlarged share count does not make the pre-acquisition accounts comparable.
+        # https://investors.sleepcycle.com/pressreleases/sleep-cycle-publishes-prospectus-in-connection-with-the-admission-to-trading-on-nasdaq-stockholm-of-shares-issued-as-consideration-for-the-acquisition-of-audiowell-ab
+        out['models']={}
+        out.pop('reverse_growth',None)
+        out['pe_ttm']=None
+        out['pe_zero']=False
+        out['pe_nonpositive']=False
+        out.setdefault('audit',[]).append('Sleep Cycle: omvänt förvärv av Audiowell; konsoliderat pro forma-resultat, FCFF och EV-brygga måste verifieras före riktkurs.')
     if out.get('r12_integrity_block'):
         out['models']={}
         out.pop('reverse_growth',None)
@@ -6558,6 +6588,10 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
 elif valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and ev_ebita is None: st.caption('EV/EBITA saknas: positiv EBITA, jämförbar nettoskuld, börsvärde eller valuta saknas.')
 
 # Only label a ratio R12 when its actual input period is known.
+if ticker=='SLEEP.ST':
+    pe=None
+    pe_source='Saknas'
+    st.caption('P/E och EV/EBITA spärrade: historiska rapporter avser inte den nya koncernen efter Audiowell-förvärvet.')
 pe_period_label=valuation_result.get('pe_period') if pe_source=='Värderingsmotor' else ('R12' if pe_source=='Börsdata R12' else str(eps_report_period)[:4] if eps_report_period else None)
 if ticker=='WBGR-B.ST' and pe_source=='Värderingsmotor': pe_period_label=None
 pe_label='P/E'+(' ('+pe_period_label+')' if pe_period_label and pe is not None else '')
