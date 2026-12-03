@@ -2039,27 +2039,34 @@ def verified_capitalization(symbol,info,quick,fin,history):
     if symbol=='MIPS.ST':
         # Q3 2026 p. 16: 26,497,986 registered and outstanding ordinary shares.
         # https://storage.mfn.se/4a444208-7865-483a-9b6c-c09a0937d56c/mips-ab-q3-interim-report-january-september-2026.pdf
-        # Accept the exact published closing counts or their explicit 2-decimal
-        # million-share representations; never use a rounded provider value
-        # as the current denominator or accept a weighted-average count here.
+        # The authenticated 2026-12-03 probe matches the published/derived
+        # weighted-average range, not the closing count. Q3 p. 7 reports
+        # basic/diluted averages in thousands; derive R12 using calendar days.
+        # A matching average is only a reconciliation check, never the
+        # denominator. Use the independent, later issuer share-count notice.
         # Issuer notice 2026-11-30: 25,844 new ordinary shares from warrants.
         # https://www.mfn.se/a/mips/change-in-number-of-shares-and-votes-in-mips-8
         shares=source=date=None
         n=bd_field(latest,'number_Of_Shares')
         asof=pd.Timestamp('2026-11-30')
+        r12_basic=(26.491*365-26.491*273+26.492*273)/365
+        r12_diluted=(26.497*365-26.503*273+26.492*273)/365
+        average_match=n is not None and min(abs(n-v) for v in (26.494,26.492,r12_basic,r12_diluted))<=0.002
         checks=(
             ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=31),
             ('report-period',latest_date=='2026-09-30'),
             ('provider-period-accepted',not rejected),
             ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
             ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
-            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (26.497986,26.523830))<=0.001 or n in (26.50,26.52)),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (26.497986,26.523830))<=0.001 or n in (26.50,26.52) or average_match),
         )
         if not all(passed for _,passed in checks):
             return {'market_cap':None,'shares':None,'source':'Mips: aktieantal ej verifierat',
                     'warnings':['Mips kontroll: '+label for label,passed in checks if not passed],
                     'verified':False}
         shares,date,source=26523830.0,'2026-11-30','Mips Q3 och officiell optionsinlösen: stamaktier'
+        if average_match:
+            notes.append('Mips: Börsdata R12-antal förenligt med vägt genomsnitt; ej använt för börsvärdet.')
         notes.append('Mips: aktieantal per 30 november efter optionsinlösen; potentiell framtida utspädning ingår inte. Skuld- och kassabrygga efter optionsinlösen ej avstämd.')
     if symbol=='SLEEP.ST':
         # Issuer 2026-11-30: 92,042,212 new shares for Audiowell; no treasury shares.
