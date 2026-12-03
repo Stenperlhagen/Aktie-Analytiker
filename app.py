@@ -5017,16 +5017,33 @@ def render_biotech_scenario(ticker,category,valuation):
         except (ValueError,TypeError,OverflowError) as exc: st.error(str(exc))
 
 def matched_annual_bank_roe(fin, balance, as_of=None):
-    """ROE used for P/B must use one annual profit and consecutive balance dates.
-    An undated vendor ROE is display information, not a valuation input.
+    """Match the latest annual common-owner profit to consecutive equity balances.
+
+    Reject stale, future, ambiguous or non-aligned statement dates. The previous
+    income statement is not needed to compute average opening/closing equity.
     """
-    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.today(),errors='coerce')
+    if any(f is None or f.empty or not f.columns.is_unique or not f.index.is_unique
+           for f in (fin,balance)):
+        return None
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.today(),errors='coerce',utc=True)
     if pd.isna(today): return None
-    dates=sorted(set(fin.columns)&set(balance.columns),reverse=True)
-    if len(dates)<2: return None
-    p,q=dates[:2]
-    pdate,qdate=pd.Timestamp(p),pd.Timestamp(q)
-    if pdate>today.normalize() or not 350<=(pdate-qdate).days<=380:
+    today=today.tz_localize(None).normalize()
+    def dated_columns(frame):
+        dates=[]
+        for col in frame.columns:
+            if isinstance(col,(int,float,bool)): return None
+            parsed=pd.to_datetime(col,errors='coerce',utc=True)
+            if pd.isna(parsed): return None
+            dates.append((parsed.tz_localize(None).normalize(),col))
+        dates.sort(key=lambda pair:pair[0],reverse=True)
+        if len({date for date,_ in dates})!=len(dates): return None
+        return dates
+    income_dates=dated_columns(fin)
+    equity_dates=dated_columns(balance)
+    if not income_dates or not equity_dates or len(equity_dates)<2: return None
+    pdate,p=equity_dates[0]
+    qdate,q=equity_dates[1]
+    if income_dates[0][0]!=pdate or not 0<=(today-pdate).days<=455 or not 350<=(pdate-qdate).days<=380:
         return None
     # Prefer explicitly common equity. Do not mix common and total equity
     # definitions across the two balance dates.
@@ -5034,12 +5051,13 @@ def matched_annual_bank_roe(fin, balance, as_of=None):
         if label not in frame.index: return None
         return numeric(frame.at[label,period])
     profit=next((v for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares')
-                 if (v:=amount(fin,label,p)) is not None),None)
+                 if (v:=amount(fin,label,income_dates[0][1])) is not None),None)
     for label in ('Common Stock Equity','Stockholders Equity'):
         e1,e0=amount(balance,label,p),amount(balance,label,q)
         if e1 is not None and e0 is not None and min(e1,e0)>0 and profit is not None:
             return {'period':str(pdate.date()),'equity':e1,'roe':profit/((e1+e0)/2),'equity_label':label}
     return None
+
 
 def matched_annual_common_profit(fin, as_of=None):
     """Use a contiguous recent annual series of profit attributable to common owners."""
