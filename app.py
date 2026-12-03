@@ -5141,14 +5141,17 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         if amort is not None: rebita=rebit+abs(amort)
                     # A quarterly reserve is accepted only after exact date, listing, currency and flow reconciliation.
                     bridge={}
+                    yahoo_ebita_used=False
                     if not restated_scope and rccy==report and rebit is not None and (rebita is None or not all(ramount(k) is not None for k in ('depreciation_And_Amortization','capital_Expenditure','change_In_Working_Capital'))):
                         bridge=matched_yahoo_r12(symbol,currency,report,rec,str(rdate.date()))
-                        if rebita is None and not ebita_conflict: rebita=bridge.get('ebita')
+                        if rebita is None and not ebita_conflict:
+                            rebita=bridge.get('ebita')
+                            yahoo_ebita_used=rebita is not None
                     # PDF layout hits alone do not establish consolidated EBITA or reconcile sales and EBIT.
                     # Preserve matched evidence even if a separate annual model has more complete inputs.
                     if current_date and rccy and rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
                         out['r12_ebita_evidence']={'value':rebita,'period':str(rdate.date()),'currency':rccy,
-                                                   'net_debt':rdebt,'minority_book_value':filing.get('minority_book_value') if filing else None,'source':'Bolagsrapport (omräknad kvarvarande verksamhet)' if restated_scope else 'Bolagsrapport (avstämd)' if filing else 'Yahoo Finance (avstämd R12)' if bridge.get('ebita') is not None else 'Börsdata Pro+',
+                                                   'net_debt':rdebt,'minority_book_value':filing.get('minority_book_value') if filing else None,'source':'Bolagsrapport (omräknad kvarvarande verksamhet)' if restated_scope else 'Bolagsrapport (avstämd)' if filing else 'Yahoo Finance (avstämd R12)' if yahoo_ebita_used else 'Börsdata Pro+',
                                                    'sources':filing['sources'] if filing else ()}
                     # Keep all operating inputs on the same trailing report date.
                     rda=ramount('depreciation_And_Amortization')
@@ -5199,7 +5202,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         out['period']=str(rdate.date())
                         out['source']='Volati Q3 2026 · IFRS 5 omräknad kvarvarande verksamhet R12' if restated_scope else 'Börsdata Pro+ R12 · matchad valuta och period'
                         if quarter_components: out['source']+=' + Börsdata Pro+ (avstämda fyra kvartal)'
-                        if yahoo_fcff_used or (bridge.get('ebita') is not None and rebita==bridge['ebita'] and not filing and ramount('ebita') is None and ramount('amortization_Of_Intangibles') is None):
+                        if yahoo_fcff_used or (yahoo_ebita_used and rebita is not None):
                             out['source']+=' + Yahoo Finance (avstämd R12)'
                         if filing:
                             out['ebita_sources']=filing['sources']
