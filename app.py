@@ -2276,6 +2276,26 @@ def cynca_continuing_cash_reference(record, period):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='LIAB.ST':
+        # Lindab Q3 2026, consolidated original SEK m. R12 cash flow
+        # includes only cash acquisitions of tangible/intangible assets.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (12680,12797))>1.5) or
+            (net_sales is not None and abs(net_sales-12680)>1.5) or
+            ebit is None or abs(ebit-786)>1.5 or
+            ocf is None or abs(ocf-1076)>1.5):
+            return None
+        tax=0.206
+        return {'fcff':(1076+(204-9)*(1-tax)-141-179)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/1983/4414109/4335036.pdf',),
+                'fcff_note':'Lindab R12: rapporterat operativt kassaflöde, betald nettoränta efter modellskatt och kontanta bruttoinvesteringar i materiella och immateriella tillgångar. Historiskt före förvärv och leasingamortering; ej normaliserat prognosunderlag. Rapporterad förvärvsrelaterad amortering och nedskrivning får inte användas som ren EBITA-brygga.'}
     if symbol=='ERIC-B.ST':
         # Ericsson Q3 2026, pp. 21, 34-35, 38; consolidated SEK m.
         # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025; use YTD rounded totals.
@@ -4711,7 +4731,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
-    if symbol in ('CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -5047,6 +5067,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                                 if filing.get('fcff_independent_of_ebita') is True and filing.get('fcff') is not None:
                                     independent_cash_filing={k:filing[k] for k in ('fcff','fcff_tax_rate','fcff_note','sources')}
                                 filing=None
+                    if symbol=='LIAB.ST' and str(rdate.date())=='2026-09-30' and rebita is not None and any(abs(rebita-v)<=1.5e6 for v in (830e6,936e6)):
+                        # Combined acquisition amortisation/impairment, not pure EBITA.
+                        rebita=None
+                        ebita_conflict=True
                     if filing and filing.get('verified_net_sales') is not None:
                         rsales=filing['verified_net_sales']
                     if filing and filing.get('net_debt') is not None:
@@ -5173,14 +5197,6 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 out['period']='2026-09-30'
                 out['source']='https://financialfilings.com/filings/aak/interim-quarterly-report/2026/74641045/'
                 out['missing'].append('AAK: separat EBITA och normaliserad FCFF ej verifierade; rapporterad EBIT används i separat EV/EBIT-modell.')
-            if allow_report_fallback and symbol=='LIAB.ST' and info.get('financialCurrency')=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
-                # Reported EBIT plus acquisition-related amortisation/impairment, not adjusted EBITA.
-                earnings=830e6
-                earnings_label='EBITA (beräknad)'
-                debt=4459e6
-                fcff=None
-                out['period']='2026-09-30'
-                out['source']='https://financialfilings.com/filings/lindab-international/interim-quarterly-report/2026/74636455/'
             if allow_report_fallback and symbol=='BOL.ST' and currency=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
                 shares=283962452
                 debt=18335e6
@@ -5252,6 +5268,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
+            if symbol=='LIAB.ST':
+                audit.append('Lindab: rapporterad förvärvsrelaterad amortering och nedskrivning är inte ren amortering. Avstäm separat immateriell amortering, leasing, tilläggsköpeskillingar och förvärv efter rapportperioden före riktkurs.')
             if symbol=='ERIC-B.ST':
                 audit.append('Ericsson: verifiera separat immateriell amortering, pensionsåtaganden, leasing, rörelsekapital och normaliserade investeringar före riktkurs.')
             if symbol=='MIPS.ST':
@@ -5331,6 +5349,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
             if symbol=='CYNCA.ST':
                 adjusted_debt=None  # Cynca IFRS 5 disposal, extraordinary distribution and lease bridge unresolved.
+            if symbol=='LIAB.ST':
+                adjusted_debt=None  # Lindab: lease, contingent consideration and post-period acquisition bridge unresolved.
             if symbol=='ERIC-B.ST':
                 adjusted_debt=None  # Ericsson: pension, lease and nonoperating cash bridge not reconciled.
             if symbol=='MIPS.ST':
@@ -6180,7 +6200,6 @@ if ev_ebita is None and report_ccy and quote_ccy and market_cap is not None and 
             break
 # Verified report snapshots: use only as fallback, never substitute EBIT or EBITDA.
 _report_ebita={
-    'LIAB.ST':(830e6,'2026-09-30','https://financialfilings.com/filings/lindab-international/interim-quarterly-report/2026/74636455/'),
     'BRAV.ST':(1996e6,'2026-09-30','https://www.bravida.se/4aa4cd/contentassets/9f029b25d6b5454f975af1a2bbb580f6/en-bravidainterimreportjulyseptember2026.pdf'),
     'BEIJ-B.ST':(4063e6,'2026-09-30','https://financialfilings.com/filings/beijer-ref/interim-quarterly-report/2026/74432767/'),
     'INDT.ST':(4844e6,'2026-09-30','https://financialfilings.com/filings/indutrade/interim-quarterly-report/2026/74637737/'),
@@ -6188,16 +6207,14 @@ _report_ebita={
     'INSTAL.ST':(1001e6,'2026-09-30','https://attachment.news.eu.nasdaq.com/a5d3d52407b7880f8e086d9e3715ee809'),
 }
 report_fallback=None
-if ticker in _report_ebita and (ebita is None or ev_ebita is None):
+if ticker in _report_ebita and ebita is None:
     amount,report_period,report_url=_report_ebita[ticker]
-    if (pd.Timestamp.now()-pd.Timestamp(report_period)).days<=180:
+    if 0<=(pd.Timestamp.now()-pd.Timestamp(report_period)).days<=180:
         ebita=amount
         ev_ebita=None
         report_fallback=(report_period,report_url)
         # Do not combine report EBITA with debt from a different date.
-        if ticker=='LIAB.ST' and quote_ccy=='SEK' and market_cap is not None:
-            ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1.0,4459e6,ebita)
-        elif report_ccy=='SEK' and quote_ccy and market_cap is not None:
+        if report_ccy=='SEK' and quote_ccy and market_cap is not None:
             try:
                 quarterly_balance=extended_financials(ticker,report_ccy)[0]['quarterly_balance']
                 report_debt=_annual_balance_value(quarterly_balance,['Net Debt'],report_period)
@@ -6239,6 +6256,8 @@ if bd_overview and ticker!='WBGR-B.ST':
         if direct_ebita is None and bd_ebit is not None:
             amort=bd_field(record,'amortization_Of_Intangibles')
             if amort is not None: direct_ebita=bd_ebit+abs(amort)
+        if ticker=='LIAB.ST' and bd_overview_period=='2026-09-30' and direct_ebita is not None and any(abs(direct_ebita-v)<=1.5 for v in (830,936)):
+            direct_ebita=None
         direct_debt=bd_field(record,'net_Debt')
         if direct_ebita is not None:
             ebita=direct_ebita*1e6
@@ -6284,9 +6303,11 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
         if ev_ebita is None and ea is not None and ea>0 and d is not None and market_cap is not None and quote_ccy:
             rate=fx_rate(quote_ccy,report_ccy)
             if rate is not None and rate>0:
-                ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,d,ea)
-                ebita=ea
-                ev_ebita_source='Börsdata årsrapport '+str(period)[:10]+'; '+report_ccy
+                candidate_ev=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,d,ea)
+                if candidate_ev is not None and ebita is None:
+                    ev_ebita=candidate_ev
+                    ebita=ea
+                    ev_ebita_source='Börsdata årsrapport '+str(period)[:10]+'; '+report_ccy
         if ebita is not None and ev_ebita is not None and netdebt_ebitda is not None: break
 if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and borsapi_key():
     bd_kpis,bd_kpi_error=borsapi_debt_ebitda_map(borsapi_key())
