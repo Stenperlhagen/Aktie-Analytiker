@@ -2033,6 +2033,30 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    if symbol=='LUND-B.ST':
+        # AGM 2026: 96m A + 152m B, no treasury shares.
+        # https://www.lundbergforetagen.se/sv/press/kallelse-till-arsstamma-2026-i-l-e-lundbergforetagen-ab-publ-2434619
+        # Q3 pp. 2, 5: issuer market capitalization uses all shares;
+        # no treasury shares at September 30.
+        # https://www.lundbergforetagen.se/sites/default/files/pr/202611232872-1.pdf
+        # A is unlisted; apply the B quote to A as an explicitly marked proxy.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (248.0,152.0))<=0.01),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Lundbergs: aktieantal ej verifierat',
+                    'warnings':['Lundbergs kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=248000000.0,'2026-09-30','Lundbergs årsstämma 2026 och Q3: A+B, inga egna aktier'
+        notes.append('Lundbergs: onoterade A värderas till B-kurs (proxy enligt bolagets börsvärdesprincip); aktieantal per 2026-09-30, inte realtid.')
     if symbol=='BACTI-B.ST':
         # Q3 2026 p. 7: 4,000,000 unlisted A + 31,043,885 listed B,
         # 715,000 C all repurchased by issuer for LTIP (not outstanding).
