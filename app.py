@@ -2057,6 +2057,29 @@ def verified_capitalization(symbol,info,quick,fin,history):
                     'verified':False}
         shares,date,source=248000000.0,'2026-09-30','Lundbergs årsstämma 2026 och Q3: A+B, inga egna aktier'
         notes.append('Lundbergs: onoterade A värderas till B-kurs (proxy enligt bolagets börsvärdesprincip); aktieantal per 2026-09-30, inte realtid.')
+    if symbol=='ELAN-B.ST':
+        # AGM notice 2026: 1,814,813 A + 33,542,938 B, no treasury shares.
+        # https://www.elanders.com/sv/press/kallelse-till-elanders-arsstamma-2026/
+        # Q3 p. 12 confirms closing outstanding count 35,358 thousand.
+        # https://storage.mfn.se/e4995e1a-2fbc-406c-856b-c2e673dbbc0b/2026-10-23-elanders-delarsrapport-q3-2026.pdf
+        # A is unlisted, equal dividend rights; B quote is an explicit proxy.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (35.357751,33.542938))<=0.01),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Elanders: aktieantal ej verifierat',
+                    'warnings':['Elanders kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=35357751.0,'2026-09-30','Elanders årsstämma 2026 och Q3: utestående A+B'
+        notes.append('Elanders: onoterade A värderas till B-kurs (proxy); aktieantal per 2026-09-30, inte realtid.')
     if symbol=='BACTI-B.ST':
         # Q3 2026 p. 7: 4,000,000 unlisted A + 31,043,885 listed B,
         # 715,000 C all repurchased by issuer for LTIP (not outstanding).
