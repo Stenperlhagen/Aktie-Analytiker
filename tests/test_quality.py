@@ -17,6 +17,29 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_nelly_r12_only_intangible_amortisation_and_unreconciled_debt(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        rec={"currency":"SEK","revenues":1273.1,"net_Sales":1273.1,
+             "operating_Income":130.5}
+        result=calc("NELLY.ST",rec,"2026-09-30")
+        self.assertAlmostEqual(result["value"],144.3e6)
+        self.assertEqual(result["verified_net_sales"],1273.1e6)
+        self.assertEqual(len(result["sources"]),2)
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("net_debt",result)
+        for key,value in (("currency","EUR"),("revenues",1263.6),
+                          ("net_Sales",902.6),("operating_Income",82.7)):
+            self.assertIsNone(calc("NELLY.ST",dict(rec,**{key:value}),"2026-09-30"))
+        self.assertIsNone(calc("NELLY.ST",rec,"2026-06-30"))
+        self.assertIsNone(calc("NELLY.ST",dict(rec,revenues=None,net_Sales=None),"2026-09-30"))
+        self.assertIsNone(market_ev("NELLY.ST",1000e6,1,100e6,144.3e6))
+        self.assertIn("adjusted_debt=None  # Tax payment deferrals and lease reinvestment not reconciled.",SOURCE)
+
+
     def test_primary_fcff_validates_cash_flow_components_without_inventing_values(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
