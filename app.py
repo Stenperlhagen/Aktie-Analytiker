@@ -2039,6 +2039,9 @@ def verified_capitalization(symbol,info,quick,fin,history):
     if symbol=='MIPS.ST':
         # Q3 2026 p. 16: 26,497,986 registered and outstanding ordinary shares.
         # https://storage.mfn.se/4a444208-7865-483a-9b6c-c09a0937d56c/mips-ab-q3-interim-report-january-september-2026.pdf
+        # Accept the exact published closing counts or their explicit 2-decimal
+        # million-share representations; never use a rounded provider value
+        # as the current denominator or accept a weighted-average count here.
         # Issuer notice 2026-11-30: 25,844 new ordinary shares from warrants.
         # https://www.mfn.se/a/mips/change-in-number-of-shares-and-votes-in-mips-8
         shares=source=date=None
@@ -2050,7 +2053,7 @@ def verified_capitalization(symbol,info,quick,fin,history):
             ('provider-period-accepted',not rejected),
             ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
             ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
-            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (26.497986,26.523830))<=0.001),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (26.497986,26.523830))<=0.001 or n in (26.50,26.52)),
         )
         if not all(passed for _,passed in checks):
             return {'market_cap':None,'shares':None,'source':'Mips: aktieantal ej verifierat',
