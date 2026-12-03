@@ -2191,6 +2191,18 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(annual(f.iloc[:,:1],"EUR","SEK","2026-12-02"))
         self.assertIsNone(annual(f,"EUR","SEK","2025-12-01"))
 
+    def test_overview_rejects_rejected_current_ebita_across_reserves(self):
+        block=load_function("overview_ebita_block_reason",{})
+        self.assertIn("IFRS 5",block("CYNCA.ST",{}))
+        self.assertIn("Motstridiga",block("TEST.ST",{"missing":[
+            "R12: EBITA i Börsdata och avstämd bolagsrapport motsäger varandra; EBITA spärrad."]}))
+        self.assertIn("R12-period",block("TEST.ST",{"r12_integrity_block":True}))
+        self.assertIsNone(block("TEST.ST",{"missing":["R12: separat EBITA saknas."]}))
+        self.assertIsNone(block("TEST.ST",{"r12_integrity_block":False}))
+        self.assertIn("if direct_ebita is not None and not ebita_block_reason:",SOURCE)
+        self.assertIn("annual_ebita_selected=not ebita_block_reason",SOURCE)
+        self.assertIn("if ebita_block_reason:\n    ebita=ev_ebita=None",SOURCE)
+
     def test_cynca_continuing_cash_reference_is_not_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
