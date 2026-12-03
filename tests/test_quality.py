@@ -2394,6 +2394,20 @@ class QualityTests(unittest.TestCase):
         self.assertIn("annual_ebita_selected=not ebita_block_reason",SOURCE)
         self.assertIn("if ebita_block_reason:\n    ebita=ev_ebita=None",SOURCE)
 
+    def test_overview_fixed_report_requires_current_matching_currency(self):
+        calc=load_function("overview_current_report",{"pd":pd})
+        today="2026-12-03"
+        self.assertTrue(calc("SEK","SEK","2026-09-30",today))
+        self.assertTrue(calc("USD","USD","2026-09-30",today))
+        for args in (("SEK","EUR","2026-09-30"),(None,"SEK","2026-09-30"),
+                     ("SEK","SEK",None),("SEK","SEK","bad date"),
+                     ("SEK","SEK","2026-12-04"),("SEK","SEK","2025-12-31")):
+            self.assertFalse(calc(*args,today),args)
+        self.assertIn("overview_current_report(report_ccy,'SEK',report_period)",SOURCE)
+        self.assertIn("overview_current_report(report_ccy,'SEK','2026-09-30')",SOURCE)
+        self.assertIn("if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(",SOURCE)
+        self.assertIn("model_currency==report_ccy and report_ccy and valuation_operating_period and valuation_debt is not None",SOURCE)
+
     def test_overview_r12_ebita_requires_shared_current_evidence(self):
         ns={"pd":pd,"math":math}
         load_function("numeric",ns)
