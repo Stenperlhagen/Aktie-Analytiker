@@ -6304,10 +6304,9 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
         if annual_ebita_selected and ev_ebita is None and ea is not None and ea>0 and d is not None and market_cap is not None and quote_ccy:
             rate=fx_rate(quote_ccy,report_ccy)
             if rate is not None and rate>0:
-                candidate_ev=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,d,ea)
-                if candidate_ev is not None:
-                    ev_ebita=candidate_ev
-                    ev_ebita_source='Börsdata årsrapport '+str(period)[:10]+'; '+report_ccy
+                ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,d,ea)
+                if ev_ebita is not None:
+                    ev_ebita_source='Matchad årsrapport '+str(period)[:10]+'; '+report_ccy
         if ebita is not None and ev_ebita is not None and netdebt_ebitda is not None: break
 if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and borsapi_key():
     bd_kpis,bd_kpi_error=borsapi_debt_ebitda_map(borsapi_key())
