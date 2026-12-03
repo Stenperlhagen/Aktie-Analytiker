@@ -4813,6 +4813,21 @@ ADDITIONAL_GROUP_FALLBACK={
     'MMGR-B.ST':'Industri','OEM-B.ST':'Industri','SDIP-B.ST':'Industri'
 }
 KNOWN_GROUP_BY_TICKER.update(ADDITIONAL_GROUP_FALLBACK)
+def primary_model_tax_fcff(ebit, depreciation, capex, working_capital):
+    """Historical FCFF from matched primary flows, using the existing 20.6% model tax.
+    Cash-flow D&A is a nonnegative add-back. A negative value is not a
+    valid depreciation component; do not silently take its magnitude.
+    Capex may be stored as an outflow or a positive expenditure magnitude.
+    Working capital is the signed cash-flow effect, not a balance-sheet stock.
+    """
+    values=[numeric(v) if not isinstance(v,bool) else None
+            for v in (ebit,depreciation,capex,working_capital)]
+    if any(v is None or not math.isfinite(v) for v in values): return None
+    operating,da,investment,wc=values
+    if da<0: return None
+    result=operating*(1-0.206)+da-abs(investment)+wc
+    return result if math.isfinite(result) else None
+
 def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minority=None):
     """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
@@ -5098,8 +5113,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     da=row(cash,['Depreciation And Amortization','Depreciation Amortization Depletion'],period)
                     cap=row(cash,['Capital Expenditure'],period)
                     wc=row(cash,['Change In Working Capital'],period)
-                    if all(v is not None for v in (ebit,da,cap,wc)):
-                        fcff=ebit*(1-0.206)+da-abs(cap)+wc
+                    fcff=primary_model_tax_fcff(ebit,da,cap,wc)
             # Prefer a complete, currency-matched trailing report bundle; never mix annual cash flows with R12 earnings.
             r12_sales=None
             r12_used=False
@@ -5179,7 +5193,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     # A quarterly reserve is accepted only after exact date, listing, currency and flow reconciliation.
                     bridge={}
                     yahoo_ebita_used=False
-                    if not restated_scope and rccy==report and rebit is not None and (rebita is None or not all(ramount(k) is not None for k in ('depreciation_And_Amortization','capital_Expenditure','change_In_Working_Capital'))):
+                    if not restated_scope and rccy==report and rebit is not None and (rebita is None or primary_model_tax_fcff(rebit,ramount('depreciation_And_Amortization'),ramount('capital_Expenditure'),ramount('change_In_Working_Capital')) is None):
                         bridge=matched_yahoo_r12(symbol,currency,report,rec,str(rdate.date()))
                         if rebita is None and not ebita_conflict:
                             rebita=bridge.get('ebita')
@@ -5198,8 +5212,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     # Volati's consolidated IFRS cash flow includes the distributed Salix business.
                     # Only the explicitly reconciled continuing-operations filing can supply R12 FCFF.
                     if symbol!='VOLO.ST':
-                        if rfcff is None and all(v is not None for v in (rebit,rda,rcapex,rwc)):
-                            rfcff=rebit*(1-0.206)+rda-abs(rcapex)+rwc
+                        if rfcff is None:
+                            rfcff=primary_model_tax_fcff(rebit,rda,rcapex,rwc)
                     # Cynca's divestment makes mixed pre-/post-disposal R12 flows unsafe.
                     # Even a matched continuing CFO is not unlevered cash flow.
                     if symbol=='CYNCA.ST':
