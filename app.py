@@ -4877,6 +4877,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     nci=numeric(minority)
     if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
+    if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -5438,6 +5439,15 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             preferred=latest(balance,['Preferred Stock','Preferred Stock Equity'])
             if (preferred is not None and preferred>0) or symbol=='VOLO.ST':
                 audit.append('Preferenskapital: marknadsvärde och rättigheter måste verifieras innan stamaktievärdet kan användas som köpsignal')
+            if symbol=='SHOT.ST':
+                # Q3 2026 p. 22: consolidated cash flow contains paid NET investments only.
+                # 2 Nov 2026: Dalata acquired for EUR 500m using cash and debt.
+                # Indicative pro forma contains adjusted EBITDA, not IFRS EBITA/FCFF or a full debt bridge.
+                out['acquisition_sources']=(
+                    'https://www.scandichotelsgroup.com/files/Main/13379/4422204/scandic-q3-report-2026-en.pdf',
+                    'https://www.scandichotelsgroup.com/media/press-releases/2026/scandic-hotels-group-completes-acquisition-of-dalatas-hotel-operations/',
+                    'https://www.scandichotelsgroup.com/media/press-releases/2026/scandic-publishes-pro-forma-following-the-acquisition-of-dalatas-hotel-operations/')
+                audit.append('Scandic: Dalata förvärvades 2 november 2026 för 500 MEUR. Q3-nettoskuld och historiskt resultat föregår förvärvet. Pro forma justerad EBITDA är inte EBITA; full finansierings-, leasing- och bruttoinvesteringsbrygga samt pro forma FCFF krävs före riktkurs.')
             if symbol=='LOOMIS.ST' and r12_used:
                 audit.append('Loomis: Hermes-förvärvet slutfördes efter balansdagen; verifiera pro forma resultat, nettoskuld, leasing, minoritetsintressen och framtida investeringar innan signal används.')
             if symbol=='TRUE-B.ST' and r12_used:
@@ -5600,6 +5610,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Attendo lease investment, acquisitions and post-buyback shares not fully reconciled.
             if symbol=='ACAD.ST':
                 adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.
+            if symbol=='SHOT.ST':
+                adjusted_debt=None  # Dalata post-period acquisition and IFRS 16 bridge not reconciled.
             if symbol=='DUNI.ST':
                 adjusted_debt=None  # Duni: minority interests and new lease commitments not reconciled.
             if symbol=='SCST.ST':
@@ -5681,6 +5693,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             out['profit_basis_years']=profit_basis['years']
         else:
             out['missing'].append('P/E-reserv: minst två aktuella, sammanhängande årsresultat hänförliga till stamaktieägare med samma definition krävs.')
+    if symbol=='SHOT.ST':
+        # Also prevent the annual normalized-profit reserve from ignoring the Dalata transaction.
+        out['models']={}
+        out.pop('reverse_growth',None)
     if symbol=='SLEEP.ST':
         # The enlarged share count does not make the pre-acquisition accounts comparable.
         # https://investors.sleepcycle.com/pressreleases/sleep-cycle-publishes-prospectus-in-connection-with-the-admission-to-trading-on-nasdaq-stockholm-of-shares-issued-as-consideration-for-the-acquisition-of-audiowell-ab
