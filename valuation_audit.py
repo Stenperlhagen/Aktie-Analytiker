@@ -17,7 +17,7 @@ from functools import lru_cache
 
 # Load exact production definitions without executing Streamlit UI.
 tree=ast.parse(pathlib.Path('app.py').read_text(encoding='utf-8'))
-names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','primary_model_tax_fcff','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','garo_r12_cash_reference','xano_r12_cash_reference','yubico_r12_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','reverse_dcf_market_ev','finite_dcf_enterprise','valuation_engine'}
+names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','primary_model_tax_fcff','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','garo_r12_cash_reference','xano_r12_cash_reference','yubico_r12_cash_reference','nibe_r12_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','reverse_dcf_market_ev','finite_dcf_enterprise','valuation_engine'}
 nodes=[]
 for node in tree.body:
     if isinstance(node,ast.FunctionDef) and node.name in names:
@@ -97,6 +97,7 @@ def historical_cash_reference_diagnostics(symbol, record, period):
         'XANO-B.ST':(3299,206,201,1.5,xano_r12_cash_reference),
         'CYNCA.ST':(2255,-33,125,1,cynca_continuing_cash_reference),
         'YUBICO.ST':(2279.5,279.1,416.3,0.3,yubico_r12_cash_reference),
+        'NIBE-B.ST':(42731,4884,6426,1.5,nibe_r12_cash_reference),
     }
     if symbol not in specs: return {}
     if not record: return {'record':'missing'}
@@ -108,6 +109,8 @@ def historical_cash_reference_diagnostics(symbol, record, period):
     if symbol=='GARO.ST' and revenue_check=='mismatch' and check('net_Sales',sales)=='match':
         if any(check('revenues',v)=='match' for v in (1047.2,1048.2)):
             revenue_check='documented operating-income alias'
+    if symbol=='NIBE-B.ST' and revenue_check=='mismatch' and check('net_Sales',sales)=='match' and check('revenues',43230)=='match':
+        revenue_check='documented operating-income alias'
     return {
         'period':'match' if str(period)[:10]=='2026-09-30' else 'mismatch',
         'currency':'match' if str(record.get('currency') or '').upper()=='SEK' else 'mismatch',
@@ -370,10 +373,13 @@ def tests():
                      'cash_Flow_From_Operating_Activities':125},11e6),
         ('YUBICO.ST',{'currency':'SEK','report_End_Date':'2026-09-30',
                       'revenues':2279.5,'net_Sales':2279.5,'operating_Income':279.1,
-                      'cash_Flow_From_Operating_Activities':416.3},339.9e6)):
+                      'cash_Flow_From_Operating_Activities':416.3},339.9e6),
+        ('NIBE-B.ST',{'currency':'SEK','report_End_Date':'2026-09-30',
+                      'revenues':42731,'net_Sales':42731,'operating_Income':4884,
+                      'cash_Flow_From_Operating_Activities':6426},4908e6)):
         with patch.dict(globals(),{'borsapi_r12_records':lambda *args:[record],
                                    'borsapi_quarter_components':lambda *args:{},
-                                   'matched_yahoo_r12':lambda *args:({} if ticker=='YUBICO.ST' else {'fcff':100e6}),
+                                   'matched_yahoo_r12':lambda *args:({} if ticker in ('YUBICO.ST','NIBE-B.ST') else {'fcff':100e6}),
                                    'official_r12_fcff':lambda *args:({'fcff':123e6,'fcff_tax_rate':.206,'fcff_note':'Mixed-scope fixture','sources':('test',)} if ticker=='CYNCA.ST' else None)}):
             reference=valuation_engine(ticker,info,fin,cash,balance,{},pd.DataFrame())
             mismatch=valuation_engine(ticker,{**info,'financialCurrency':'EUR'},fin,cash,balance,{},pd.DataFrame())
@@ -1094,7 +1100,7 @@ if __name__=='__main__':
             # Verify actual model output for report-backed historical cash references,
             # independently of the unit tests for the filing parsers.
             has_cash_reference=v.get('reported_fcf_reference') is not None
-            if symbol in ('GARO.ST','XANO-B.ST','CYNCA.ST','YUBICO.ST'):
+            if symbol in ('GARO.ST','XANO-B.ST','CYNCA.ST','YUBICO.ST','NIBE-B.ST'):
                 records=borsapi_r12_records(symbol,borsapi_key())
                 record=records[0] if records else {}
                 period=record.get('report_End_Date') or record.get('reportEndDate')
