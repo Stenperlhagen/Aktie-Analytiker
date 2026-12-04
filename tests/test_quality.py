@@ -3001,6 +3001,30 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("ERIC-B.ST",300e9,1,-60e9,28893e6))
         self.assertIn("adjusted_debt=None  # Ericsson:",SOURCE)
 
+    def test_systemair_r12_cash_reference_uses_latest_comparatives_not_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("systemair_r12_cash_reference",ns)
+        fcff=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":12690,"net_Sales":12690,
+                "operating_Income":1177,"cash_Flow_From_Operating_Activities":1128}
+        end="2026-07-31"
+        result=calc(record,end)
+        self.assertEqual(result["cash_reference"],222e6)
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("value",result)
+        self.assertIsNone(fcff("SYSR.ST",record,end))
+        self.assertEqual(calc(dict(record,revenues=12925),end),result)
+        for key,value in (("currency","EUR"),("revenues",14000),
+                          ("net_Sales",12503),("operating_Income",1134),
+                          ("cash_Flow_From_Operating_Activities",1163),
+                          ("cash_Flow_From_Operating_Activities",1125.7)):
+            self.assertIsNone(calc(dict(record,**{key:value}),end))
+        self.assertIsNone(calc(dict(record,revenues=12925,net_Sales=None),end))
+        self.assertIsNone(calc(record,"2026-04-30"))
+        self.assertIn("if symbol=='SYSR.ST' and rfcff is None:",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
