@@ -381,6 +381,41 @@ class QualityTests(unittest.TestCase):
         ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
         self.assertFalse(run()["verified"])
 
+    def test_bure_capitalization_excludes_treasury_c_shares(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        ns["borsapi_instruments"]=lambda *_: ([],"")
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":74.646317,"currency":"SEK"}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        info={"currentPrice":308,"currency":"SEK"}
+        def run():
+            return calc("BURE.ST",info,{},pd.DataFrame(),pd.DataFrame())
+        if not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp("2026-09-30")).days<=120:
+            self.assertFalse(run()["verified"])
+            return
+        for n in (74.195294,74.20,74.646317,74.65,74.501755,None):
+            record["number_Of_Shares"]=n
+            result=run()
+            self.assertTrue(result["verified"])
+            self.assertEqual(result["shares"],74195294)
+            self.assertEqual(result["market_cap"],308*74195294)
+            self.assertEqual(result["preferred_cap"],0)
+        record["number_Of_Shares"]=75
+        self.assertFalse(run()["verified"])
+        self.assertIsNone(run()["shares"])
+        record["number_Of_Shares"]=74.646317
+        record["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+        record["currency"]="SEK"
+        record["report_End_Date"]="2026-06-30"
+        self.assertFalse(run()["verified"])
+        record["report_End_Date"]="2026-09-30"
+        info["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+
     def test_mips_capitalization_uses_november_warrant_notice(self):
         ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
         for name in ("numeric","val","bd_field"):
