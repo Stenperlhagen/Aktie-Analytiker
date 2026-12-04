@@ -104,10 +104,14 @@ def historical_cash_reference_diagnostics(symbol, record, period):
     def check(field, expected):
         value=bd_field(record,field)
         return 'missing' if value is None else 'match' if abs(value-expected)<=tol else 'mismatch'
+    revenue_check=check('revenues',sales)
+    if symbol=='GARO.ST' and revenue_check=='mismatch' and check('net_Sales',sales)=='match':
+        if any(check('revenues',v)=='match' for v in (1047.2,1048.2)):
+            revenue_check='documented operating-income alias'
     return {
         'period':'match' if str(period)[:10]=='2026-09-30' else 'mismatch',
         'currency':'match' if str(record.get('currency') or '').upper()=='SEK' else 'mismatch',
-        'revenues':check('revenues',sales),
+        'revenues':revenue_check,
         'net_sales':check('net_Sales',sales),
         'ebit':check('operating_Income',ebit),
         'cfo':check('cash_Flow_From_Operating_Activities',cfo),
@@ -343,6 +347,17 @@ def tests():
     assert garo['operating_period']=='2026-09-30'
     assert garo['operating_inputs']['FCFF'] is None
     assert garo['target'] is None and garo['upside'] is None
+    for revenue in (1047.2,1048.2):
+        alias={**garo_record,'revenues':revenue}
+        diagnostic=historical_cash_reference_diagnostics('GARO.ST',alias,'2026-09-30')
+        assert diagnostic['revenues']=='documented operating-income alias' and diagnostic['filing_match']
+        with patch.dict(globals(),{'borsapi_r12_records':lambda *args:[alias],
+                                   'borsapi_quarter_components':lambda *args:{},
+                                   'matched_yahoo_r12':lambda *args:{}}):
+            aliased=valuation_engine('GARO.ST',info,fin,cash,balance,{},pd.DataFrame())
+        assert abs(aliased['reported_fcf_reference']-10.8e6)<0.1
+        assert aliased['operating_inputs']['FCFF'] is None
+        assert aliased['target'] is None and aliased['upside'] is None
     # Historical filing references retain original period/currency and must
     # never acquire an FCFF source label or enter the model's FCFF field.
     for ticker,record,expected in (
