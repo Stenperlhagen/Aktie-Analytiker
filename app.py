@@ -3324,6 +3324,31 @@ def abb_r12_ebita(symbol, record, period):
                 'verified_net_sales':1226.0e6,
                 'sources':('https://www.betssonab.com/sites/default/files/Results/betsson-ab-interim-report-january-september-2026.pdf',),
                 'ebita_note':'Betsson R12: rapporterat EBIT 175,5 + separat immateriell amortering 54,2 = EBITA 229,7 MEUR. Amortering av aktiverad utveckling ingår (41,7 MEUR); materiell och leasingrelaterad avskrivning återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering; separat historisk FCFF-indikation kontrolleras oberoende. Kundmedel, minoritetsintressen, förvärv och bruttoinvesteringar måste avstämmas före värdering.'}
+    if symbol=='CLAS-B.ST' and str(period)[:10]=='2026-10-31':
+        # Q2 2026/27 pp. 9, 11, 20: consolidated R12, SEK m.
+        # Use reported EBITA (rounding of component sum), not total D&A.
+        if str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-13496.2)>0.6 and
+             (net_sales is None or abs(net_sales-13496.2)>0.6 or abs(sales-13495.5)>0.6)) or
+            (net_sales is not None and abs(net_sales-13496.2)>0.6) or
+            ebit is None or abs(ebit-1748.2)>0.6):
+            return None
+        result={'value':1770.7e6,'ebita_tolerance':0.6e6,
+                'verified_net_sales':13496.2e6,
+                'sources':('https://about.clasohlson.com/files/documents/clas-ohlson-delarsrapport-q2-202627.pdf',),
+                'ebita_note':'Clas Ohlson R12 oktober 2026: rapporterad EBITA 1 770,7 Mkr, EBIT 1 748,2 och förvärvsrelaterad immateriell amortering 22,6 Mkr (avrundade). Ingen övrig immateriell amortering uppskattad.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-2312.6)<=0.6:
+            tax=.206
+            result.update(fcff=(2312.6+(80.0-40.5)*(1-tax)-49.9-410.2)*1e6,
+                          fcff_independent_of_ebita=True,fcff_tax_rate=tax,
+                          fcff_note='Clas Ohlson R12 oktober 2026: historisk FCFF-indikation utifrån CFO, betald nettoränta efter modellskatt 20,6 % och kontanta bruttoinvesteringar. Före förvärv, leasingamortering och nya nyttjanderättsinvesteringar. Bolagets rapporterade FCF 1 170,8 Mkr har annan definition; förvärvsoptioner och leasing måste avstämmas före riktkurs.')
+        return result
     if symbol=='CLAS-B.ST':
         # Clas Ohlson Q1 2026/27 pp. 8, 10, 14, 17, 19. SEK m, R12 July.
         # Reported acquisition-related EBITA; the issuer's rounded components
@@ -5813,7 +5838,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             if symbol=='NEWA-B.ST':
                 audit.append('New Wave: förvärv efter rapportperioden, leasing och normaliserat rörelsekapital måste avstämmas före riktkurs.')
             if symbol=='CLAS-B.ST':
-                audit.append('Clas Ohlson: R12 till juli 2026. Köp-/säljoptioner i förvärvade bolag, leasing och normaliserade investeringar måste avstämmas före riktkurs.')
+                audit.append('Clas Ohlson: matchad R12-period. Köp-/säljoptioner i förvärvade bolag, leasing och normaliserade investeringar måste avstämmas före riktkurs.')
             if symbol=='SALIX.ST':
                 audit.append('Salix Group: förvärvens pro forma-resultat, leasing, minoritetsintressen, fristående finansiering och normaliserade bruttoinvesteringar ej avstämda; riktkurs spärrad.')
             if symbol=='AQ.ST':
