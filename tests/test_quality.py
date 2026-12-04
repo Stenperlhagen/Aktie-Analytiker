@@ -135,6 +135,12 @@ class QualityTests(unittest.TestCase):
         self.assertAlmostEqual(result["reported_fcf"],10.8e6)
         self.assertNotIn("fcff",result)
         self.assertIn("Inte FCFF",result["note"])
+        for revenue in (1047.2,1048.2):
+            alias=dict(rec,revenues=revenue)
+            self.assertAlmostEqual(calc(alias,"2026-09-30")["reported_fcf"],10.8e6)
+            self.assertIsNone(calc(dict(alias,net_Sales=None),"2026-09-30"))
+            self.assertIsNone(calc(dict(alias,net_Sales=1043.5),"2026-09-30"))
+            self.assertIsNone(calc(dict(alias,cash_Flow_From_Operating_Activities=57.9),"2026-09-30"))
         for key,value in (("currency","EUR"),("revenues",1043.5),
                           ("net_Sales",784.4),("operating_Income",-25.4),
                           ("cash_Flow_From_Operating_Activities",57.9)):
