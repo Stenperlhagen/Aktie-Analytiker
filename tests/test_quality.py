@@ -54,6 +54,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(target(10,20,True,12,1))
 
 
+    def test_sectra_october_r12_fcff_matches_official_fiscal_period(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        rec={"currency":"SEK","revenues":4106.882,"net_Sales":4106.882,
+             "operating_Income":857.408,"cash_Flow_From_Operating_Activities":1078.570}
+        result=calc("SECT-B.ST",rec,"2026-10-31")
+        self.assertAlmostEqual(result["fcff"],842630952,places=3)
+        self.assertEqual(result["fcff_tax_rate"],.206)
+        self.assertNotIn("ebita",result)
+        self.assertAlmostEqual(calc("SECT-B.ST",dict(rec,revenues=4226.940),"2026-10-31")["fcff"],842630952)
+        for key,value in (("currency","EUR"),("revenues",3541.661),
+                          ("net_Sales",3541.661),("operating_Income",710.635),
+                          ("cash_Flow_From_Operating_Activities",1097.318)):
+            self.assertIsNone(calc("SECT-B.ST",dict(rec,**{key:value}),"2026-10-31"))
+        self.assertIsNone(calc("SECT-B.ST",rec,"2026-09-30"))
+        self.assertIsNone(calc("SECT-B.ST",dict(rec,revenues=None,net_Sales=None),"2026-10-31"))
+        self.assertIsNone(market_ev("SECT-B.ST",10e9,1,-1e9,857.408e6))
+        self.assertIn("adjusted_debt=None  # Sectra NCI, leases and nonoperating investments not reconciled.",SOURCE)
+
     def test_granges_negative_r12_fcff_is_not_adjusted_operating_cash_flow(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
