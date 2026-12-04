@@ -312,6 +312,31 @@ def tests():
     assert garo['operating_period']=='2026-09-30'
     assert garo['operating_inputs']['FCFF'] is None
     assert garo['target'] is None and garo['upside'] is None
+    # Historical filing references retain original period/currency and must
+    # never acquire an FCFF source label or enter the model's FCFF field.
+    for ticker,record,expected in (
+        ('GARO.ST',garo_record,10.8e6),
+        ('XANO-B.ST',{'currency':'SEK','report_End_Date':'2026-09-30',
+                      'revenues':3299,'net_Sales':3299,'operating_Income':206,
+                      'cash_Flow_From_Operating_Activities':201},107e6),
+        ('CYNCA.ST',{'currency':'SEK','report_End_Date':'2026-09-30',
+                     'revenues':2255,'net_Sales':2255,'operating_Income':-33,
+                     'cash_Flow_From_Operating_Activities':125},11e6)):
+        with patch.dict(globals(),{'borsapi_r12_records':lambda *args:[record],
+                                   'borsapi_quarter_components':lambda *args:{},
+                                   'matched_yahoo_r12':lambda *args:{'fcff':100e6}}):
+            reference=valuation_engine(ticker,info,fin,cash,balance,{},pd.DataFrame())
+            mismatch=valuation_engine(ticker,{**info,'financialCurrency':'EUR'},fin,cash,balance,{},pd.DataFrame())
+            rejected=valuation_engine(ticker,{**info,'_r12_integrity_rejected':True},fin,cash,balance,{},pd.DataFrame())
+        assert abs(reference['reported_fcf_reference']-expected)<0.1
+        assert reference['reported_fcf_period']=='2026-09-30'
+        assert reference['reported_fcf_currency']=='SEK'
+        assert reference['reported_fcf_note'] and reference['reported_fcf_sources']
+        assert not reference.get('fcff_sources')
+        assert reference['operating_inputs']['FCFF'] is None
+        assert reference['target'] is None and reference['upside'] is None
+        assert 'reported_fcf_reference' not in mismatch
+        assert 'reported_fcf_reference' not in rejected
     assert abs(v['buy_limit']-v['target']*.8)<1e-8
     assert abs(v['upside']-(v['target']/v['price']-1)*100)<1e-8
     score,items,coverage=investment_score(v,info)
