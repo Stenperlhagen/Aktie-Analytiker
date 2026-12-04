@@ -2409,6 +2409,24 @@ def garo_r12_cash_reference(record, period):
             'source':'https://storage.mfn.se/18e9efd6-dd65-4d5d-8823-16daef8ac4c8/interim-report-january-september-2026.pdf',
             'note':'GARO R12: rapporterat CFO 32,0 minus kontanta bruttoinvesteringar 21,2 = 10,8 Mkr före leasingamortering och förvärv. Inte FCFF: ränta, skatt och övriga icke-kassaposter redovisas tillsammans. Avvecklingen av GARO Entity kräver en ny prognosbas.'}
 
+def xano_r12_cash_reference(record, period):
+    """Match consolidated R12 CFO and other net investing cash flow; not gross capex or FCFF."""
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-3299)>1.5) or
+        (net_sales is not None and abs(net_sales-3299)>1.5) or
+        ebit is None or abs(ebit-206)>1.5 or
+        ocf is None or abs(ocf-201)>1.5):
+        return None
+    return {'reported_fcf':(201-94)*1e6,
+            'source':'https://mb.cision.com/Main/48/4416538/4346037.pdf',
+            'note':'XANO R12: rapporterat CFO 201 Mkr minus övrigt nettoinvesteringskassaflöde 94 Mkr = 107 Mkr, exklusive förvärv. Inte FCFF eller brutto-capex: betald/erhållen ränta, skatt och icke-kassaposter redovisas tillsammans. Veldkamp, leasing och konvertibler måste avstämmas före värdering.'}
+
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
     if symbol=='GRNG.ST':
@@ -2632,34 +2650,6 @@ def official_r12_fcff(symbol, record, period):
                 'fcff_tax_rate':tax,
                 'sources':('https://www.saab.com/globalassets/cision/documents/2026/20261023-saab-q3-results-2026positioned-to-capture-growing-demand-en-0-5449176.pdf',),
                 'fcff_note':('Saab R12: historisk FCFF-indikation utifrån not 11:s kassaflöde före skatt och finansiella poster, återlagd leasingamortering, modellskatt 20,6 % på rapporterat EBIT och kontanta bruttoinvesteringar inklusive utvecklingsutgifter. Exklusive nya leasinginvesteringar och förvärv; kundförskott, kontraktstillgångar, avyttring och intressebolag måste normaliseras. Ej prognos. Immateriell amortering och nedskrivning redovisas tillsammans; ingen separat EBITA härledd.')}
-
-    if symbol=='XANO-B.ST':
-        # XANO Q3 2026 pp. 8-9, 12-14; consolidated SEK m, rounded.
-        # Other investment cash flow is net and not separately specified as
-        # gross capex. This is only a historical operating-cash indication.
-        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
-            return None
-        sales=bd_field(record,'revenues')
-        net_sales=bd_field(record,'net_Sales')
-        ebit=bd_field(record,'operating_Income')
-        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
-        if ((sales is None and net_sales is None) or
-            (sales is not None and abs(sales-3299)>1.5) or
-            (net_sales is not None and abs(net_sales-3299)>1.5) or
-            ebit is None or abs(ebit-206)>1.5 or
-            ocf is None or abs(ocf-201)>1.5):
-            return None
-        tax=0.206
-        # Retain impairments in the total noncash addback, not in EBITA.
-        # R12 cash working capital -84, other investment cash outflow -94.
-        return {'fcff':(206*(1-tax)+169-84-94)*1e6,
-                'fcff_tax_rate':tax,
-                'sources':('https://mb.cision.com/Main/48/4416538/4346037.pdf',),
-                'fcff_note':('XANO R12: historisk FCFF-indikation med modellskatt 20,6 %, '
-                             'totala av- och nedskrivningar, rörelsekapital och övrigt nettoinvesteringskassaflöde. '
-                             'Ej separat brutto-capex, exklusive förvärv; inte normaliserat FCFF. '
-                             'Ny leasing, Veldkamp pro forma, konvertibler och tilläggsköpeskilling behöver avstämmas. '
-                             'Ingen EBITA härleds från total D&A.')}
 
     if symbol=='MIPS.ST':
         # Mips Q3 2026 pp. 2, 10, 22: consolidated SEK m, rounded.
@@ -5447,6 +5437,16 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             out['reported_fcf_reference']=garo_cash['reported_fcf']
                             out['fcff_note']=garo_cash['note']
                             out['fcff_sources']=(garo_cash['source'],)
+                    if symbol=='XANO-B.ST':
+                        # Net investing flow and combined cash adjustments cannot establish FCFF.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
+                        xano_cash=xano_r12_cash_reference(rec,rdate)
+                        if xano_cash:
+                            out['reported_fcf_reference']=xano_cash['reported_fcf']
+                            out['fcff_note']=xano_cash['note']
+                            out['fcff_sources']=(xano_cash['source'],)
                     # A newer currency-matched R12 with reconciled revenue and EBIT
                     # takes precedence even if an input is missing. An older annual
                     # EBITA/FCFF/debt must not mask missing or adverse current data.
