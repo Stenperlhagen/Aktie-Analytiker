@@ -2527,6 +2527,29 @@ def xano_r12_cash_reference(record, period):
             'source':'https://mb.cision.com/Main/48/4416538/4346037.pdf',
             'note':'XANO R12: rapporterat CFO 201 Mkr minus övrigt nettoinvesteringskassaflöde 94 Mkr = 107 Mkr, exklusive förvärv. Inte FCFF eller brutto-capex: betald/erhållen ränta, skatt och icke-kassaposter redovisas tillsammans. Veldkamp, leasing och konvertibler måste avstämmas före värdering.'}
 
+def nibe_r12_cash_reference(record, period):
+    """Match NIBE consolidated R12 operating cash flow, not unlevered FCFF."""
+    # Q3 2026 pp. 9-11, SEK m. Use unadjusted consolidated EBIT 4884,
+    # not adjusted operating profit 5062 on the front page.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-42731)>1.5 and
+         (net_sales is None or abs(net_sales-42731)>1.5 or abs(sales-43230)>1.5)) or
+        (net_sales is not None and abs(net_sales-42731)>1.5) or
+        ebit is None or abs(ebit-4884)>1.5 or
+        ocf is None or abs(ocf-(4888+3388-1850))>1.5):
+        return None
+    # FY2025 + Jan-Sep2026 - Jan-Sep2025, using issuer's operating cash
+    # flow definition; investments in existing operations are not proven gross capex.
+    return {'cash_reference':(2888+2444-424)*1e6,
+            'source':'https://storage.mfn.se/ea13897f-3d05-4973-8031-fbc65fa6ad1e/nibe-q3-report-2026-en.pdf',
+            'note':'NIBE R12: rapporterat operativt kassaflöde enligt bolagets definition 4 908 Mkr efter investeringar i befintlig verksamhet, före förvärv. Avrundad R12-summa av delperioder; CFO minus investeringar ger 4 909 Mkr. Inte FCFF: kassaränta, skatt, brutto-capex och leasing är inte separat avstämda. Rapporterat EBIT 4 884 Mkr, inte justerat EBIT 5 062 Mkr. Ingen EBITA härledd från totala avskrivningar.'}
+
 def yubico_r12_cash_reference(record, period):
     """Match consolidated R12 operating and net investing cash flows, not FCFF."""
     # Yubico Q3 2026 pp. 2 and 11. All values in original SEK millions.
@@ -5600,6 +5623,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         xano_cash=xano_r12_cash_reference(rec,rdate)
                         if xano_cash:
                             cash_reference=(xano_cash['reported_fcf'],xano_cash['note'],(xano_cash['source'],))
+                    if symbol=='NIBE-B.ST' and rfcff is None:
+                        nibe_cash=nibe_r12_cash_reference(rec,rdate)
+                        if nibe_cash:
+                            cash_reference=(nibe_cash['cash_reference'],nibe_cash['note'],(nibe_cash['source'],))
                     if symbol=='YUBICO.ST' and rfcff is None:
                         # Keep a cash-flow reference separate from the model input.
                         # Do not suppress a separately verified future FCFF.
