@@ -324,7 +324,8 @@ def tests():
                      'cash_Flow_From_Operating_Activities':125},11e6)):
         with patch.dict(globals(),{'borsapi_r12_records':lambda *args:[record],
                                    'borsapi_quarter_components':lambda *args:{},
-                                   'matched_yahoo_r12':lambda *args:{'fcff':100e6}}):
+                                   'matched_yahoo_r12':lambda *args:{'fcff':100e6},
+                                   'official_r12_fcff':lambda *args:({'fcff':123e6,'fcff_tax_rate':.206,'fcff_note':'Mixed-scope fixture','sources':('test',)} if ticker=='CYNCA.ST' else None)}):
             reference=valuation_engine(ticker,info,fin,cash,balance,{},pd.DataFrame())
             mismatch=valuation_engine(ticker,{**info,'financialCurrency':'EUR'},fin,cash,balance,{},pd.DataFrame())
             rejected=valuation_engine(ticker,{**info,'_r12_integrity_rejected':True},fin,cash,balance,{},pd.DataFrame())
