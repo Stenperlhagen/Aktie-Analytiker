@@ -780,6 +780,63 @@ class QualityTests(unittest.TestCase):
         ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
         self.assertFalse(run()["verified"])
 
+    def test_atlas_copco_separate_class_counts_and_verified_quotes(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":4880.446125,
+                "currency":"SEK","revenues":176216,"operating_Income":35930}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        today=pd.Timestamp.now().normalize()
+        isins={"ATCO-A.ST":"SE0017486889","ATCO-B.ST":"SE0017486897"}
+        identities={k:{"isin":v,"stockPriceCurrency":"SEK"} for k,v in isins.items()}
+        ns["borsapi_instrument"]=lambda sym,*_: (identities[sym],"")
+        frames={k:pd.DataFrame({"Close":[p]},index=[today]) for k,p in zip(isins,(180.,160.))}
+        ns["borsapi_history"]=lambda sym,*_: (frames[sym],"")
+        quotes={k:{"verified":True,"isin":v,"ticker":k[:-3].replace("-"," "),
+                   "market":"XSTO","currency":"SEK","quote_status":"fresh","price":frames[k].Close.iloc[-1]}
+                for k,v in isins.items()}
+        ns["avanza_market_snapshot"]=lambda sym: (quotes[sym],"")
+        def run(sym="ATCO-B.ST"):
+            return calc(sym,{"currentPrice":float(frames[sym].Close.iloc[-1]),"currency":"SEK"},
+                        {},pd.DataFrame(),frames[sym])
+        if not 0<=(today-pd.Timestamp("2026-09-30")).days<=120:
+            self.assertFalse(run()["verified"])
+            return
+        expected=(3357576384-38006291)*180+1560876032*160
+        for n in (4880.446125,4918.452416,1560.876032,4877.5,(4877.5*273+4869.7*92)/365,None):
+            record["number_Of_Shares"]=n
+            result=run()
+            self.assertTrue(result["verified"])
+            self.assertEqual(result["shares"],4880446125)
+            self.assertEqual(result["common_cap"],expected)
+            self.assertEqual(result["preferred_cap"],0)
+        record["number_Of_Shares"]=3357.576384
+        self.assertTrue(run("ATCO-A.ST")["verified"])
+        self.assertFalse(run()["verified"])
+        record["number_Of_Shares"]=100
+        self.assertFalse(run()["verified"])
+        record["number_Of_Shares"]=None
+        record["operating_Income"]=36000
+        self.assertFalse(run()["verified"])
+        record["operating_Income"]=35930
+        record["currency"]="EUR"
+        self.assertFalse(run()["verified"])
+        record["currency"]="SEK"
+        record["report_End_Date"]="2026-06-30"
+        self.assertFalse(run()["verified"])
+        record["report_End_Date"]="2026-09-30"
+        quotes["ATCO-A.ST"]["isin"]=isins["ATCO-B.ST"]
+        self.assertFalse(run()["verified"])
+        quotes["ATCO-A.ST"]["isin"]=isins["ATCO-A.ST"]
+        quotes["ATCO-A.ST"]["price"]=200
+        self.assertFalse(run()["verified"])
+        quotes["ATCO-A.ST"]["price"]=180
+        frames["ATCO-A.ST"]=frames["ATCO-A.ST"].set_axis([today-pd.Timedelta(days=1)])
+        self.assertFalse(run()["verified"])
+
     def test_sagax_class_counts_and_synchronous_prices(self):
         ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
         for name in ("numeric","val","bd_field"):
