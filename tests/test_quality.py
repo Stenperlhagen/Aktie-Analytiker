@@ -433,6 +433,50 @@ class QualityTests(unittest.TestCase):
         ns["borsapi_instruments"]=lambda *_: ([],"HTTP 429")
         self.assertFalse(run()["verified"])
 
+    def test_hms_latour_closing_share_counts(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        ns["borsapi_instruments"]=lambda *_: ([],"")
+        for symbol,expected,counts in (
+            ("HMS.ST",50194016,(None,50.318868,50.194016,50.190,50.139)),
+            ("LATO-B.ST",639318250,(None,639.84,639.318250,592.253640,591.731890,640.451250)),
+        ):
+            with self.subTest(symbol=symbol):
+                record={"report_End_Date":"2026-09-30","number_Of_Shares":None,"currency":"SEK"}
+                info={"currentPrice":200,"currency":"SEK"}
+                ns["borsapi_r12_response"]=lambda *_: ([record],"")
+                def run():
+                    return calc(symbol,info,{},pd.DataFrame(),pd.DataFrame())
+                if not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp("2026-09-30")).days<=120:
+                    self.assertFalse(run()["verified"])
+                    continue
+                for n in counts:
+                    record["number_Of_Shares"]=n
+                    result=run()
+                    self.assertTrue(result["verified"])
+                    self.assertEqual(result["shares"],expected)
+                    self.assertEqual(result["market_cap"],200*expected)
+                    self.assertEqual(result["preferred_cap"],0)
+                    if symbol=="LATO-B.ST":
+                        self.assertTrue(any("proxy" in w for w in result["warnings"]))
+                record["number_Of_Shares"]=1
+                self.assertFalse(run()["verified"])
+                self.assertIsNone(run()["shares"])
+                record["number_Of_Shares"]=counts[1]
+                for field,invalid in (("currency","EUR"),("report_End_Date","2026-06-30")):
+                    old=record[field]
+                    record[field]=invalid
+                    self.assertFalse(run()["verified"])
+                    record[field]=old
+                info["currency"]="EUR"
+                self.assertFalse(run()["verified"])
+                info["currency"]="SEK"
+                ns["borsapi_r12_response"]=lambda *_: ([record],"Inga verifierbara historiska R12-perioder.")
+                self.assertFalse(run()["verified"])
+
     def test_bure_capitalization_excludes_treasury_c_shares(self):
         ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
         for name in ("numeric","val","bd_field"):
