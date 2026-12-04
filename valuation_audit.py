@@ -89,6 +89,31 @@ def avanza_registry_identity_matches(entry, snapshot):
                 entry.get('market_code') and entry['market_code']==snapshot.get('market') and
                 normalize(entry.get('ticker')) and normalize(entry.get('ticker'))==normalize(snapshot.get('ticker')))
 
+def historical_cash_reference_diagnostics(symbol, record, period):
+    """Classify filing-anchor gaps without printing licensed provider values."""
+    # Public Q3 report anchors, identical to the production filing helpers.
+    specs={
+        'GARO.ST':(1045.4,-147.5,32.0,0.3,garo_r12_cash_reference),
+        'XANO-B.ST':(3299,206,201,1.5,xano_r12_cash_reference),
+        'CYNCA.ST':(2255,-33,125,1,cynca_continuing_cash_reference),
+        'YUBICO.ST':(2279.5,279.1,416.3,0.3,yubico_r12_cash_reference),
+    }
+    if symbol not in specs: return {}
+    if not record: return {'record':'missing'}
+    sales,ebit,cfo,tol,matcher=specs[symbol]
+    def check(field, expected):
+        value=bd_field(record,field)
+        return 'missing' if value is None else 'match' if abs(value-expected)<=tol else 'mismatch'
+    return {
+        'period':'match' if str(period)[:10]=='2026-09-30' else 'mismatch',
+        'currency':'match' if str(record.get('currency') or '').upper()=='SEK' else 'mismatch',
+        'revenues':check('revenues',sales),
+        'net_sales':check('net_Sales',sales),
+        'ebit':check('operating_Income',ebit),
+        'cfo':check('cash_Flow_From_Operating_Activities',cfo),
+        'filing_match':bool(matcher(record,period)),
+    }
+
 def tests():
     entry={'orderbook_id':'123','isin':'SE0011337708','currency':'SEK','market_code':'XSTO','ticker':'AAK B'}
     snapshot={'verified':True,'id':'123','isin':'SE0011337708','currency':'SEK','market':'XSTO','ticker':'AAK-B'}
@@ -129,6 +154,12 @@ def tests():
     assert official_r12_fcff('CYNCA.ST',cynca_record,'2026-09-30') is None
     assert cynca_continuing_cash_reference(dict(cynca_record,currency='EUR'),'2026-09-30') is None
     assert cynca_continuing_cash_reference(dict(cynca_record,revenues=3000),'2026-09-30') is None
+    diagnostic=historical_cash_reference_diagnostics('CYNCA.ST',cynca_record,'2026-09-30')
+    assert diagnostic=={'period':'match','currency':'match','revenues':'match','net_sales':'match','ebit':'match','cfo':'match','filing_match':True}
+    wrong_cfo=historical_cash_reference_diagnostics('CYNCA.ST',dict(cynca_record,cash_Flow_From_Operating_Activities=130),'2026-09-30')
+    assert wrong_cfo['cfo']=='mismatch' and wrong_cfo['filing_match'] is False
+    assert historical_cash_reference_diagnostics('XANO-B.ST',{},None)=={'record':'missing'}
+    assert historical_cash_reference_diagnostics('ABB.ST',{},None)=={}
     # Exercise the exact NAV production helper in the extracted audit namespace.
     nav=current_reported_nav('BALD-B.ST','SEK','2026-11-27')
     assert nav and nav['nav']==97.03 and nav['date']=='2026-09-30'
@@ -321,10 +352,13 @@ def tests():
                       'cash_Flow_From_Operating_Activities':201},107e6),
         ('CYNCA.ST',{'currency':'SEK','report_End_Date':'2026-09-30',
                      'revenues':2255,'net_Sales':2255,'operating_Income':-33,
-                     'cash_Flow_From_Operating_Activities':125},11e6)):
+                     'cash_Flow_From_Operating_Activities':125},11e6),
+        ('YUBICO.ST',{'currency':'SEK','report_End_Date':'2026-09-30',
+                      'revenues':2279.5,'net_Sales':2279.5,'operating_Income':279.1,
+                      'cash_Flow_From_Operating_Activities':416.3},339.9e6)):
         with patch.dict(globals(),{'borsapi_r12_records':lambda *args:[record],
                                    'borsapi_quarter_components':lambda *args:{},
-                                   'matched_yahoo_r12':lambda *args:{'fcff':100e6},
+                                   'matched_yahoo_r12':lambda *args:({} if ticker=='YUBICO.ST' else {'fcff':100e6}),
                                    'official_r12_fcff':lambda *args:({'fcff':123e6,'fcff_tax_rate':.206,'fcff_note':'Mixed-scope fixture','sources':('test',)} if ticker=='CYNCA.ST' else None)}):
             reference=valuation_engine(ticker,info,fin,cash,balance,{},pd.DataFrame())
             mismatch=valuation_engine(ticker,{**info,'financialCurrency':'EUR'},fin,cash,balance,{},pd.DataFrame())
@@ -1032,6 +1066,14 @@ if __name__=='__main__':
             # Verify actual model output for report-backed historical cash references,
             # independently of the unit tests for the filing parsers.
             has_cash_reference=v.get('reported_fcf_reference') is not None
+            if symbol in ('GARO.ST','XANO-B.ST','CYNCA.ST','YUBICO.ST'):
+                records=borsapi_r12_records(symbol,borsapi_key())
+                record=records[0] if records else {}
+                period=record.get('report_End_Date') or record.get('reportEndDate')
+                checks=historical_cash_reference_diagnostics(symbol,record,period)
+                print(symbol,'historical cash reference checks',checks,
+                      'reference displayed',has_cash_reference,
+                      'R12 integrity rejected',bool(v.get('r12_integrity_block')),flush=True)
             if has_cash_reference:
                 ref_period=v.get('reported_fcf_period')
                 operating_period=v.get('operating_period',v.get('period'))
@@ -1042,6 +1084,7 @@ if __name__=='__main__':
                 operating_inputs=v.get('operating_inputs',v.get('inputs',{}))
                 assert numeric(operating_inputs.get('FCFF')) is None, 'Historical cash reference must not populate FCFF'
                 assert 'DCF' not in v.get('models',{}), 'Historical cash reference must not populate DCF'
+                assert v.get('target') is None and v.get('upside') is None and v.get('buy_limit') is None, 'Historical cash reference leaked into actionable valuation'
                 assert not v.get('r12_integrity_block'), 'Historical cash reference leaked from rejected R12'
                 print(symbol,'verified historical cash reference (not FCFF)',flush=True)
             avanza=info.get('_avanza_snapshot') or {}
