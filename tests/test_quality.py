@@ -54,6 +54,30 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(target(10,20,True,12,1))
 
 
+    def test_yubico_r12_cash_reference_is_not_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("yubico_r12_cash_reference",ns)
+        official=load_function("official_r12_fcff",ns)
+        rec={"currency":"SEK","revenues":2279.5,"net_Sales":2279.5,
+             "operating_Income":279.1,"cash_Flow_From_Operating_Activities":416.3}
+        end="2026-09-30"
+        result=calc(rec,end)
+        self.assertAlmostEqual(result["cash_reference"],339.9e6,places=3)
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("value",result)
+        self.assertIn("Inte FCFF",result["note"])
+        self.assertIsNone(official("YUBICO.ST",rec,end))
+        for key,value in (("currency","USD"),("revenues",1731.2),
+                          ("net_Sales",2218.0),("operating_Income",272.7),
+                          ("cash_Flow_From_Operating_Activities",365.7)):
+            self.assertIsNone(calc(dict(rec,**{key:value}),end))
+        self.assertIsNone(calc(rec,"2026-06-30"))
+        self.assertIsNone(calc(dict(rec,revenues=None,net_Sales=None),end))
+        self.assertIn("if symbol=='YUBICO.ST' and rfcff is None:",SOURCE)
+        self.assertIn("cash_reference=(yubico_cash['cash_reference']",SOURCE)
+
     def test_sectra_october_r12_fcff_matches_official_fiscal_period(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
