@@ -2453,6 +2453,30 @@ def xano_r12_cash_reference(record, period):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='SECT-B.ST':
+        # Official six-month 2026/27 report pp. 14 and 16, SEK thousands.
+        # R12 = FY2025/26 + H1 2026/27 - H1 2025/26 (October year-end).
+        if str(period)[:10]!='2026-10-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-4106.882),abs(sales-4226.940))>1.0) or
+            (net_sales is not None and abs(net_sales-4106.882)>1.0) or
+            ebit is None or abs(ebit-857.408)>1.0 or
+            ocf is None or abs(ocf-1078.570)>1.0):
+            return None
+        tax=0.206  # Explicit model tax, not reported cash tax.
+        noncash=177794+157915-115777
+        wc=(-4943-161043+521149)+(-20007+4143-325884)-(-2421-26656-133357)
+        gross_capex=103115+85488+48483+67131-53767-16518
+        return {'fcff':(857408*(1-tax)+noncash+wc-gross_capex)*1000,
+                'fcff_tax_rate':tax,
+                'sources':('https://investor.sectra.com/wp-content/uploads/sites/2/2026/11/sectras-six-month-report-2026-20271125.pdf',),
+                'fcff_note':'Sectra R12 oktober 2026: historisk FCFF-indikation med modellskatt 20,6 %, rapporterat EBIT, samlade ej kassaflödespåverkande poster, rörelsekapital och kontanta investeringar i materiella och immateriella tillgångar. Ränta och betald skatt ingår inte i bryggan. Före förvärv och leasingamortering. Kundförskott, incitamentsprogram, nyttjanderättsinvesteringar och minoritetsintressen måste normaliseras; ingen separat EBITA härleds.'}
+
     if symbol=='GRNG.ST':
         # Q3 2026 pp. 2 and 16, consolidated SEK m.
         # R12 = FY2025 + Jan-Sep 2026 - Jan-Sep 2025.
@@ -4991,6 +5015,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
     if symbol=='NELLY.ST': return None  # Tax payment deferrals and lease-adjusted enterprise value not reconciled.
+    if symbol=='SECT-B.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
     if symbol=='GRNG.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
     if symbol=='GARO.ST': return None  # Entity wind-down, impairment and normalized cash-flow basis unresolved.
     if symbol=='OEM-B.ST' and nci is None: return None
@@ -5637,6 +5662,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Lindab: rapporterad förvärvsrelaterad amortering och nedskrivning är inte ren amortering. Avstäm separat immateriell amortering, leasing, tilläggsköpeskillingar och förvärv efter rapportperioden före riktkurs.')
             if symbol=='ERIC-B.ST':
                 audit.append('Ericsson: verifiera separat immateriell amortering, pensionsåtaganden, leasing, rörelsekapital och normaliserade investeringar före riktkurs.')
+            if symbol=='SECT-B.ST':
+                audit.append('Sectra: separat immateriell amortering, leasing, minoritetsintressen, kundförskott och normaliserade incitamentskostnader måste avstämmas före riktkurs.')
             if symbol=='GRNG.ST':
                 audit.append('Gränges: negativ historisk FCFF, normaliserat rörelsekapital, leasing, minoritetsintressen och intressebolag måste avstämmas före riktkurs.')
             if symbol=='MIPS.ST':
@@ -5764,6 +5791,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Attendo lease investment, acquisitions and post-buyback shares not fully reconciled.
             if symbol=='ACAD.ST':
                 adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.
+            if symbol=='SECT-B.ST':
+                adjusted_debt=None  # Sectra NCI, leases and nonoperating investments not reconciled.
             if symbol=='GRNG.ST':
                 adjusted_debt=None  # Granges NCI, leases and nonoperating investments not reconciled.
             if symbol=='GARO.ST':
