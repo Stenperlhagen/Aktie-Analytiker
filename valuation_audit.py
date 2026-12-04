@@ -1028,6 +1028,21 @@ if __name__=='__main__':
                               for issuer in ('Sagax','Corem','Mips','Sleep Cycle','Lundbergs','Elanders','Bactiguard','Bure') for prefix,label in class_checks)
                 labels=sorted({label for prefix,label in checks if any(str(w).startswith(prefix) for w in cap_warnings)})
                 print(symbol,'share structure blockers',','.join(labels) or 'unclassified',flush=True)
+            # Verify actual model output for report-backed historical cash references,
+            # independently of the unit tests for the filing parsers.
+            has_cash_reference=v.get('reported_fcf_reference') is not None
+            if has_cash_reference:
+                ref_period=v.get('reported_fcf_period')
+                operating_period=v.get('operating_period',v.get('period'))
+                assert numeric(v.get('reported_fcf_reference')) is not None, 'Invalid historical cash reference'
+                assert ref_period and ref_period==operating_period, 'Historical cash reference period mismatch'
+                assert v.get('reported_fcf_currency') and v.get('reported_fcf_currency')==v.get('report_currency'), 'Historical cash reference currency mismatch'
+                assert v.get('reported_fcf_sources') and v.get('reported_fcf_note'), 'Historical cash reference missing provenance'
+                operating_inputs=v.get('operating_inputs',v.get('inputs',{}))
+                assert numeric(operating_inputs.get('FCFF')) is None, 'Historical cash reference must not populate FCFF'
+                assert 'DCF' not in v.get('models',{}), 'Historical cash reference must not populate DCF'
+                assert not v.get('r12_integrity_block'), 'Historical cash reference leaked from rejected R12'
+                print(symbol,'verified historical cash reference (not FCFF)',flush=True)
             avanza=info.get('_avanza_snapshot') or {}
             entry=registry[symbol]
             registry_match=avanza_registry_identity_matches(entry,avanza)
@@ -1037,7 +1052,7 @@ if __name__=='__main__':
             nav_only=v.get('nav_reference') is not None and not v.get('models')
             if nav_only:
                 assert v.get('target') is None and v.get('upside') is None and v.get('buy_limit') is None, 'NAV reference leaked into target or upside'
-            rows.append({'capital_structure_verified':info.get('_capital_structure_verified') is True,'avanza_registry_match':registry_match,'avanza_identity_verified':bool(avanza.get('verified')),'avanza_fresh_quote':fresh,'avanza_quote_status':avanza.get('quote_status') or ('fresh' if fresh else 'unavailable'),'avanza_quote_timestamp':stamp,'nav_reference_only':nav_only,'upside':v.get('upside'),'price_source':info.get('_price_source'),'ticker':symbol,'category':v.get('category'),'target':v.get('target'),'price':v.get('price'),'method':v.get('method'),'period':v.get('period'),'inputs':str(v.get('inputs')),'models':str(v.get('models')),'missing':str(v.get('missing')),'source':v.get('source','Source not recorded'),'fetch_errors':str(errors),'annual_reports':not fin.empty,'price_history':not hist.empty,'report_verified':bool((v.get('r12_ebita_evidence') or {}).get('source') in ('Bolagsrapport (avstämd)','Bolagsrapport (omräknad kvarvarande verksamhet)') or (nav_only and v.get('nav_kind'))),'status':v.get('status'),'audit':str(v.get('audit',[])),'finite_positive_target':bool(v.get('target') is not None and math.isfinite(v['target']) and v['target']>0)})
+            rows.append({'historical_cash_reference_verified':has_cash_reference,'capital_structure_verified':info.get('_capital_structure_verified') is True,'avanza_registry_match':registry_match,'avanza_identity_verified':bool(avanza.get('verified')),'avanza_fresh_quote':fresh,'avanza_quote_status':avanza.get('quote_status') or ('fresh' if fresh else 'unavailable'),'avanza_quote_timestamp':stamp,'nav_reference_only':nav_only,'upside':v.get('upside'),'price_source':info.get('_price_source'),'ticker':symbol,'category':v.get('category'),'target':v.get('target'),'price':v.get('price'),'method':v.get('method'),'period':v.get('period'),'inputs':str(v.get('inputs')),'models':str(v.get('models')),'missing':str(v.get('missing')),'source':v.get('source','Source not recorded'),'fetch_errors':str(errors),'annual_reports':not fin.empty,'price_history':not hist.empty,'report_verified':bool((v.get('r12_ebita_evidence') or {}).get('source') in ('Bolagsrapport (avstämd)','Bolagsrapport (omräknad kvarvarande verksamhet)') or (nav_only and v.get('nav_kind'))),'status':v.get('status'),'audit':str(v.get('audit',[])),'finite_positive_target':bool(v.get('target') is not None and math.isfinite(v['target']) and v['target']>0)})
         except Exception as e:
             failures.append(symbol+': '+str(e))
             rows.append({'ticker':symbol,'missing':type(e).__name__+': '+str(e),'report_verified':False})
@@ -1064,6 +1079,7 @@ if __name__=='__main__':
     print('EBITA coverage:',pd.Series([r.get('ebita_status','Fel') for r in rows]).value_counts().to_dict(),flush=True)
     print('FCFF coverage:',pd.Series([r.get('fcff_status','Fel') for r in rows]).value_counts().to_dict(),flush=True)
     print('Dual model coverage:',pd.Series([r.get('dual_model_status','Fel') for r in rows]).value_counts().to_dict(),flush=True)
+    print('Verified historical cash references (not FCFF):',sum(bool(r.get('historical_cash_reference_verified')) for r in rows),flush=True)
     print('Matched R12 EBITA evidence (separate from model):',sum(bool(r.get('r12_ebita_matched')) for r in rows),flush=True)
     print('Live Avanza identity coverage:',sum(bool(r.get('avanza_identity_verified')) for r in rows),'of',len(rows),flush=True)
     print('Live Avanza fresh quote coverage:',sum(bool(r.get('avanza_fresh_quote')) for r in rows),'of',len(rows),flush=True)
