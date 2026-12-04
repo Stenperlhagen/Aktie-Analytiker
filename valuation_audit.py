@@ -186,7 +186,8 @@ def tests():
     assert cynca_continuing_cash_reference(dict(cynca_record,currency='EUR'),'2026-09-30') is None
     assert cynca_continuing_cash_reference(dict(cynca_record,revenues=3000),'2026-09-30') is None
     diagnostic=historical_cash_reference_diagnostics('CYNCA.ST',cynca_record,'2026-09-30')
-    assert diagnostic=={'period':'match','currency':'match','revenues':'match','net_sales':'match','ebit':'match','cfo':'match','filing_match':True}
+    assert diagnostic=={'period':'match','currency':'match','revenues':'match','net_sales':'match','ebit':'match','cfo':'match','filing_match':True,
+                        'other_public_cash_subtotals':[],'other_public_revenue_subtotals':[]}
     wrong_cfo=historical_cash_reference_diagnostics('CYNCA.ST',dict(cynca_record,cash_Flow_From_Operating_Activities=130),'2026-09-30')
     assert wrong_cfo['cfo']=='mismatch' and wrong_cfo['filing_match'] is False
     assert historical_cash_reference_diagnostics('XANO-B.ST',{},None)=={'record':'missing'}
