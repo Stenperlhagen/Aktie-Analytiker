@@ -5432,6 +5432,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if symbol!='VOLO.ST':
                         if rfcff is None:
                             rfcff=primary_model_tax_fcff(rebit,rda,rcapex,rwc)
+                    # Cash references must share the same validated report window as the model.
+                    current_r12=(current_date and bool(rccy) and rccy==report and
+                                 rebit is not None and rsales is not None and rsales>0)
+                    cash_reference=None
                     # Cynca's divestment makes mixed pre-/post-disposal R12 flows unsafe.
                     # Even a matched continuing CFO is not unlevered cash flow.
                     if symbol=='CYNCA.ST':
@@ -5441,7 +5445,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         if not scope_evidence or not scope_evidence.get('continuing_scope_verified'):
                             r12_integrity_block=True
                         else:
-                            out['reported_fcf_reference']=scope_evidence['reported_fcf']
+                            cash_reference=(scope_evidence['reported_fcf'],scope_evidence['fcff_note'],scope_evidence['sources'])
                         rebita=None  # Filing EBITA definition includes potential impairments.
                         out.pop('r12_ebita_evidence',None)
                     # Prefer a reconciled official report to a secondary-vendor
@@ -5455,12 +5459,11 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if symbol=='GARO.ST':
                         # Neither total D&A nor combined interest/tax/noncash items establish unlevered cash flow.
                         rfcff=None
+                        cash_filing=None
                         yahoo_fcff_used=False
                         garo_cash=garo_r12_cash_reference(rec,rdate)
                         if garo_cash:
-                            out['reported_fcf_reference']=garo_cash['reported_fcf']
-                            out['fcff_note']=garo_cash['note']
-                            out['fcff_sources']=(garo_cash['source'],)
+                            cash_reference=(garo_cash['reported_fcf'],garo_cash['note'],(garo_cash['source'],))
                     if symbol=='XANO-B.ST':
                         # Net investing flow and combined cash adjustments cannot establish FCFF.
                         rfcff=None
@@ -5468,19 +5471,19 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         yahoo_fcff_used=False
                         xano_cash=xano_r12_cash_reference(rec,rdate)
                         if xano_cash:
-                            out['reported_fcf_reference']=xano_cash['reported_fcf']
-                            out['fcff_note']=xano_cash['note']
-                            out['fcff_sources']=(xano_cash['source'],)
+                            cash_reference=(xano_cash['reported_fcf'],xano_cash['note'],(xano_cash['source'],))
                     # A newer currency-matched R12 with reconciled revenue and EBIT
                     # takes precedence even if an input is missing. An older annual
                     # EBITA/FCFF/debt must not mask missing or adverse current data.
-                    current_r12=(current_date and bool(rccy) and rccy==report and
-                                 rebit is not None and rsales is not None and rsales>0)
                     # If a current primary report exists but cannot be reconciled,
                     # annual inputs remain historical references, not a current target.
                     if not current_r12 and (pd.isna(rdate) or not common or rdate>=pd.Timestamp(common[0])):
                         r12_integrity_block=True
                     if current_r12:
+                        if cash_reference is not None and not r12_integrity_block:
+                            out['reported_fcf_reference'],out['reported_fcf_note'],out['reported_fcf_sources']=cash_reference
+                            out['reported_fcf_period']=str(rdate.date())
+                            out['reported_fcf_currency']=rccy
                         earnings=rebita if rebita is not None else rebit
                         earnings_label='EBITA' if rebita is not None else 'EBIT'
                         debt=rdebt
@@ -8199,6 +8202,14 @@ with four:
         st.caption(valuation_result['pending_acquisition_note'])
         st.markdown('[Förvärvsmeddelande](https://investors.boliden.com/en/press/boliden-acquire-controlling-stake-nexa-resources)')
     if valuation_result.get('ebita_note'): st.caption(valuation_result['ebita_note'])
+    if valuation_result.get('reported_fcf_reference') is not None:
+        ref_value=numeric(valuation_result['reported_fcf_reference'])
+        ref_currency=valuation_result.get('reported_fcf_currency')
+        ref_period=valuation_result.get('reported_fcf_period')
+        if ref_value is not None and ref_currency and ref_period:
+            valuation_tile('Historiskt kassaflöde (ej FCFF)',show(ref_value/1e6,' M'+ref_currency,1))
+            st.caption('R12 till '+ref_period+' · '+valuation_result['reported_fcf_note'])
+            st.markdown(' · '.join(f'[Kassaflödesrapport {i}]({url})' for i,url in enumerate(valuation_result['reported_fcf_sources'],1)))
     if valuation_result.get('fcff_note'): st.caption(valuation_result['fcff_note'])
     if valuation_result.get('fcff_sources'):
         st.markdown(' · '.join(f'[FCFF-källrapport {i}]({url})' for i,url in enumerate(valuation_result['fcff_sources'],1)))
