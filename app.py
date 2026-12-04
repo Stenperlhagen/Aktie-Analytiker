@@ -2036,6 +2036,44 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    if symbol in ('HMS.ST','LATO-B.ST'):
+        # HMS/Latour: Q3 closing-share evidence; published average shares
+        # can reconcile a provider denominator but must not replace closing shares.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        if symbol=='HMS.ST':
+            # Q3 pp. 9, 16: 50,318,868 issued less 124,852 treasury shares.
+            # https://attachment.news.eu.nasdaq.com/ae086da81cfdcfe1b81f49ad3c7cf66b3
+            issuer='HMS'
+            outstanding=50318868-124852
+            acceptable=(50.318868,50.194016,50.190,50.139)
+            source_label='HMS Q3: utestående stamaktier'
+            note='HMS: 124 852 egna aktier exkluderas; aktieantal per 2026-09-30, inte realtid.'
+        else:
+            # Q3 pp. 13, 16: 47,586,360 A + 592,253,640 B less 521,750 treasury B.
+            # https://mb.cision.com/Main/487/4418836/4351492.pdf
+            # A/B have identical economic rights (articles of association §6).
+            # https://www.latour.se/sv/bolagsstyrning/bolagsordning
+            issuer='Latour'
+            outstanding=47586360+592253640-521750
+            acceptable=(639.84,639.318250,592.253640,591.731890,640.451250)
+            source_label='Latour Q3: utestående A+B efter egna B'
+            note='Latour: A värderas till noterad B-kurs (proxy); 521 750 egna B exkluderas; aktieantal per 2026-09-30.'
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in acceptable)<=0.005+1e-9),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':issuer+': aktieantal ej verifierat',
+                    'warnings':[issuer+' kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=float(outstanding),'2026-09-30',source_label
+        notes.append(note+' Framtida utspädning ingår inte.')
     if symbol=='BURE.ST':
         # Q3 2026 p. 5: 74,195,294 ordinary shares, no ordinary treasury
         # shares; all 451,023 issued C shares held in treasury.
