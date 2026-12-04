@@ -2255,10 +2255,21 @@ def verified_capitalization(symbol,info,quick,fin,history):
                     'verified':False}
         shares,date,source=35043885.0,'2026-09-30','Bactiguard Q3: utestående A+B; egna C exkluderade'
         notes.append('Bactiguard: onoterade A värderas till B-kurs (proxy); 715 000 egna C exkluderas, potentiell LTIP-utspädning ingår inte.')
-    if symbol in ('SAGA-B.ST','CORE-B.ST'):
-        # D shares have limited dividends; never multiply the total share
-        # count by the B price. All class prices must refer to one close.
-        if symbol=='SAGA-B.ST':
+    if symbol in ('SAGA-B.ST','CORE-B.ST','ATCO-A.ST','ATCO-B.ST'):
+        # Distinct listed classes require separate prices on one close.
+        # D shares have limited dividends; never multiply the total share count by the B price.
+        if symbol in ('ATCO-A.ST','ATCO-B.ST'):
+            # Atlas Copco Q3 2026 p. 17; issuer share information confirms ISINs.
+            # https://www.atlascopcogroup.com/content/dam/brands/atlas-copco-group/cision/20261022-en-Q3_2026.pdf
+            # https://www.atlascopcogroup.com/en/investors/atlas-copco-ab-share/share-information
+            issuer='Atlas Copco'
+            asof=pd.Timestamp('2026-09-30')
+            max_age=120
+            classes={
+                'ATCO-A.ST':('SE0017486889',3357576384,38006291),
+                'ATCO-B.ST':('SE0017486897',1560876032,0),
+            }
+        elif symbol=='SAGA-B.ST':
             # Sagax issuer announcement 2026-11-30:
             # https://www.sagax.se/press/new-number-votes-2501413
             issuer='Sagax'
@@ -2304,6 +2315,8 @@ def verified_capitalization(symbol,info,quick,fin,history):
                 'SAGA-D.ST':('SE0009161052',156261329,0),
             }
             groups.append(['SAGA-B.ST'])
+        if issuer=='Atlas Copco':
+            groups.append([symbol])
         acceptable=[sum(report_classes[k][1]-(report_classes[k][2] if net else 0) for k in group)/1e6
                     for group in groups for net in (False,True)]
         # Sagax Q3 p. 23 also discloses R12 weighted averages (millions):
@@ -2312,11 +2325,28 @@ def verified_capitalization(symbol,info,quick,fin,history):
         # never use weighted averages for market cap or current share count.
         rounded_r12_match=(issuer=='Sagax' and n is not None and
                            (abs(n-338.4)<=0.05+1e-9 or abs(n-(338.4+135.1))<=0.10+1e-9))
+        # Atlas Copco Q3 p. 9 and Q4 2025 p. 10 publish basic/diluted averages.
+        # R12 uses 273 days of Jan-Sep and 92 days of Oct-Dec, not overlapping periods.
+        # Averages reconcile the denominator definition only; closing counts come from Q3 p. 17.
+        atlas_count_match=False
+        if issuer=='Atlas Copco':
+            r12_basic=(4877.5*273+4869.7*92)/365
+            r12_diluted=(4880.9*273+4873.3*92)/365
+            atlas_count_match=(n is not None and min(abs(n-v) for v in
+                (4879.9,4883.7,4877.5,4880.9,r12_basic,r12_diluted))<=0.06)
+        # Missing provider count is not evidence of conflict. Atlas has exact
+        # issuer closing counts; only allow this independent route if the
+        # matching consolidated R12 income anchors and both live listings agree.
+        atlas_anchors=(issuer=='Atlas Copco' and
+            bd_field(latest,'revenues') is not None and abs(bd_field(latest,'revenues')-176216)<=1.5 and
+            bd_field(latest,'operating_Income') is not None and abs(bd_field(latest,'operating_Income')-35930)<=1.5)
+        atlas_missing_count=atlas_anchors and n is None
         checks=(
             ('report-period',latest_date=='2026-09-30'),
             ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
-            ('provider-count-present',n is not None),
-            ('provider-count-reconciled',n is not None and (min(abs(n-v) for v in acceptable)<=0.01 or rounded_r12_match)),
+            ('provider-count-present',n is not None or atlas_missing_count),
+            ('provider-count-reconciled',atlas_missing_count or (n is not None and (min(abs(n-v) for v in acceptable)<=0.01 or rounded_r12_match or atlas_count_match))),
+            ('atlas-report-anchors',issuer!='Atlas Copco' or atlas_anchors),
             ('provider-period-accepted',not rejected),
             ('issuer-count-date',0<=(today-asof).days<=max_age),
             ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
@@ -2341,6 +2371,15 @@ def verified_capitalization(symbol,info,quick,fin,history):
             if close is None or close<=0 or close_date<asof or not 0<=(today-close_date).days<=7:
                 result['warnings'].append(issuer+' kontroll: quote-stale-or-invalid '+cls)
                 return result
+            if issuer=='Atlas Copco':
+                live,live_error=avanza_market_snapshot(cls)
+                live_price=numeric(live.get('price'))
+                if (live_error or live.get('verified') is not True or live.get('isin')!=isin or
+                    re.sub(r'[^A-Z0-9]','',str(live.get('ticker') or '').upper())!=cls.removesuffix('.ST').replace('-','') or
+                    live.get('market')!='XSTO' or live.get('currency')!='SEK' or live.get('quote_status')!='fresh' or
+                    live_price is None or live_price<=0 or abs(live_price/close-1)>0.05):
+                    result['warnings'].append(issuer+' kontroll: Avanza-identitet eller kurs '+cls)
+                    return result
             dates.add(close_date)
             closes[cls]=close*(issued-treasury)
         if len(dates)!=1:
@@ -2354,6 +2393,10 @@ def verified_capitalization(symbol,info,quick,fin,history):
                       verified=True)
         if issuer=='Corem':
             result['warnings'].append('Corem: aktieantal per 2026-09-30; fortsatt återköpsmandat, inte ett realtidsantal.')
+        if issuer=='Atlas Copco':
+            result['warnings'].append('Atlas Copco: A och B värderas separat; 38 006 291 egna A exkluderas. Aktieantal 2026-09-30, inte realtid; potentiell LTIP-utspädning ingår inte.')
+            if atlas_count_match or atlas_missing_count:
+                result['warnings'].append('Atlas Copco: R12-antal är vägt genomsnitt eller saknas; verifierat rapporterat slutantal används i stället.')
         return result
     # NP3 has a separate preferential equity claim. The issuer confirmed the
     # class counts on 2026-06-30 and again in Q3 2026, page 24.
