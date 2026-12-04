@@ -2221,8 +2221,8 @@ class QualityTests(unittest.TestCase):
         self.assertIn("xano_cash=xano_r12_cash_reference(rec,rdate)",SOURCE)
         for key,value in (("currency","EUR"),("revenues",3402),("net_Sales",2455),
                           ("operating_Income",216),("cash_Flow_From_Operating_Activities",66)):
-            self.assertIsNone(calc("XANO-B.ST",dict(record,**{key:value}),end))
-        self.assertIsNone(calc("XANO-B.ST",record,"2026-06-30"))
+            self.assertIsNone(calc(dict(record,**{key:value}),end))
+        self.assertIsNone(calc(record,"2026-06-30"))
         self.assertIsNone(market_ev("XANO-B.ST",3000e6,1,746e6,300e6))
         self.assertIn("adjusted_debt=None  # XANO convertible debt",SOURCE)
 
