@@ -775,7 +775,7 @@ if __name__=='__main__':
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
-        for symbol in ('ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'):
+        for symbol in ('HMS.ST','LATO-B.ST','ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'):
             key=borsapi_key()
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             annual,_=borsapi_reports(symbol,key)
@@ -789,6 +789,19 @@ if __name__=='__main__':
                   'report source',info.get('_report_source'),'market cap present',info.get('_cap_verified'),'profile',model.get('profile'),
                   'model names',list(model.get('models',{})),'issue count',len(model.get('missing',[])),'provider error labels',list(errors),
                   flush=True)
+            # Only public filing comparisons and booleans; never log raw licensed values.
+            if symbol in ('HMS.ST','LATO-B.ST'):
+                record=trailing[0] if trailing else {}
+                count=bd_field(record,'number_Of_Shares')
+                candidates=(50.318868,50.194016,50.190,50.139) if symbol=='HMS.ST' else (639.84,639.318250,592.253640,591.731890,640.451250)
+                print(symbol,'share count diagnostic', {
+                    'report_period_match':str(record.get('report_End_Date') or record.get('reportEndDate') or '')[:10]=='2026-09-30',
+                    'report_currency_match':str(record.get('currency') or '').upper()=='SEK',
+                    'listing_currency_match':str(info.get('currency') or quick.get('currency') or '').upper()=='SEK',
+                    'provider_count_present':count is not None,
+                    'provider_count_matches_public_filing':count is not None and min(abs(count-v) for v in candidates)<=0.005+1e-9,
+                    'capital_structure_verified':bool(info.get('_capital_structure_verified')),
+                },flush=True)
             # Diagnose reserve coverage without printing restricted financial values.
             if trailing:
                 record=trailing[0]
@@ -1075,7 +1088,7 @@ if __name__=='__main__':
                     ('quote-date-mismatch','quote-date-mismatch'),
                 )
                 checks+=tuple((issuer+' kontroll: '+prefix,label)
-                              for issuer in ('Sagax','Corem','Mips','Sleep Cycle','Lundbergs','Elanders','Bactiguard','Bure') for prefix,label in class_checks)
+                              for issuer in ('Sagax','Corem','Mips','Sleep Cycle','Lundbergs','Elanders','Bactiguard','Bure','HMS','Latour') for prefix,label in class_checks)
                 labels=sorted({label for prefix,label in checks if any(str(w).startswith(prefix) for w in cap_warnings)})
                 print(symbol,'share structure blockers',','.join(labels) or 'unclassified',flush=True)
             # Verify actual model output for report-backed historical cash references,
