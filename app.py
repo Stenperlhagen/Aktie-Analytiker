@@ -2455,7 +2455,7 @@ def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
     if symbol=='SECT-B.ST':
         # Official six-month 2026/27 report pp. 14 and 16, SEK thousands.
-        # R12 = FY2025/26 + H1 2026/27 - H1 2025/26 (October year-end).
+        # R12 = FY2025/26 + H1 2026/27 - H1 2025/26 (October interim period-end).
         if str(period)[:10]!='2026-10-31' or str(record.get('currency') or '').upper()!='SEK':
             return None
         sales=bd_field(record,'revenues')
