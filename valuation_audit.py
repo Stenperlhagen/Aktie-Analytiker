@@ -89,6 +89,38 @@ def avanza_registry_identity_matches(entry, snapshot):
                 entry.get('market_code') and entry['market_code']==snapshot.get('market') and
                 normalize(entry.get('ticker')) and normalize(entry.get('ticker'))==normalize(snapshot.get('ticker')))
 
+def selected_price_diagnostic(info, valuation, history, snapshot, registry_match, now):
+    """Check the price actually used by the valuation, not merely an available quote."""
+    price=numeric(valuation.get('price'))
+    primary=numeric(info.get('currentPrice'))
+    source=str(info.get('_price_source') or '')
+    if price is None or price<=0 or primary is None or not math.isclose(price,primary,rel_tol=1e-10):
+        return 'missing-or-inconsistent-model-price'
+    if not registry_match or valuation.get('currency')!=snapshot.get('currency') or info.get('currency')!=snapshot.get('currency'):
+        return 'unverified-listing-or-currency'
+    avprice=numeric(snapshot.get('price'))
+    stamp=numeric(snapshot.get('quote_timestamp'))
+    fresh=(snapshot.get('quote_status')=='fresh' and avprice is not None and avprice>0 and
+           stamp is not None and 0<=now.timestamp()-stamp/1000<=7*86400)
+    if source.startswith('Börsdata Pro+ (stängning '):
+        if history.empty or 'Close' not in history.columns or not history.index.is_unique or not history.index.is_monotonic_increasing:
+            return 'unverified-primary-history'
+        date=history.index[-1].date()
+        close=numeric(history.Close.iloc[-1])
+        if (source!='Börsdata Pro+ (stängning '+str(date)+')' or
+            not 0<=(now.date()-date).days<=7 or close is None or close<=0 or
+            not math.isclose(price,close,rel_tol=1e-10)):
+            return 'unverified-primary-close'
+        if not fresh: return 'avanza-cross-check-unavailable'
+        if abs(avprice/price-1)>0.05: return 'cross-source-price-divergence'
+        return 'primary-verified'
+    if source=='Avanza (reserv)':
+        return 'avanza-verified' if fresh and math.isclose(price,avprice,rel_tol=1e-10) else 'unverified-avanza-reserve'
+    if source.startswith('Yahoo Finance (matchad reserv,'):
+        # With a fresh verified Avanza quote, Yahoo must never win the fallback order.
+        return 'fallback-order-conflict' if fresh else 'avanza-cross-check-unavailable'
+    return 'unknown-price-source'
+
 def historical_cash_reference_diagnostics(symbol, record, period):
     """Classify filing-anchor gaps without printing licensed provider values."""
     # Public Q3 report anchors, identical to the production filing helpers.
@@ -146,6 +178,21 @@ def historical_cash_reference_diagnostics(symbol, record, period):
     }
 
 def tests():
+    # Verify the price actually consumed by the model independently of identity coverage.
+    now=dt.datetime(2026,12,4,20,tzinfo=dt.timezone.utc)
+    quote={'quote_status':'fresh','price':100,'quote_timestamp':now.timestamp()*1000,'currency':'SEK'}
+    h=pd.DataFrame({'Close':[100.]},index=pd.DatetimeIndex(['2026-12-04']))
+    i={'currentPrice':100,'currency':'SEK','_price_source':'Börsdata Pro+ (stängning 2026-12-04)'}
+    v={'price':100,'currency':'SEK'}
+    assert selected_price_diagnostic(i,v,h,quote,True,now)=='primary-verified'
+    assert selected_price_diagnostic(i,{**v,'price':101},h,quote,True,now)=='missing-or-inconsistent-model-price'
+    assert selected_price_diagnostic(i,{**v,'currency':'EUR'},h,quote,True,now)=='unverified-listing-or-currency'
+    assert selected_price_diagnostic(i,v,h,quote,False,now)=='unverified-listing-or-currency'
+    assert selected_price_diagnostic(i,v,h,{**quote,'price':110},True,now)=='cross-source-price-divergence'
+    assert selected_price_diagnostic(i,v,h,{**quote,'quote_status':'stale_timestamp'},True,now)=='avanza-cross-check-unavailable'
+    assert selected_price_diagnostic({**i,'_price_source':'Börsdata Pro+ (stängning 2026-12-03)'},v,h,quote,True,now)=='unverified-primary-close'
+    assert selected_price_diagnostic({**i,'_price_source':'Avanza (reserv)'},v,h,quote,True,now)=='avanza-verified'
+    assert selected_price_diagnostic({**i,'_price_source':'Yahoo Finance (matchad reserv, stängning 2026-12-04)'},v,h,quote,True,now)=='fallback-order-conflict'
     entry={'orderbook_id':'123','isin':'SE0011337708','currency':'SEK','market_code':'XSTO','ticker':'AAK B'}
     snapshot={'verified':True,'id':'123','isin':'SE0011337708','currency':'SEK','market':'XSTO','ticker':'AAK-B'}
     assert avanza_registry_identity_matches(entry,snapshot)
@@ -1161,11 +1208,12 @@ if __name__=='__main__':
             registry_match=avanza_registry_identity_matches(entry,avanza)
             stamp=numeric(avanza.get('quote_timestamp'))
             quote_age=dt.datetime.now(dt.timezone.utc).timestamp()-stamp/1000 if stamp is not None else None
-            fresh=bool(avanza.get('verified') and numeric(avanza.get('price')) is not None and avanza['price']>0 and quote_age is not None and 0<=quote_age<=7*86400 and avanza.get('currency')==v.get('currency'))
+            fresh=bool(avanza.get('verified') and avanza.get('quote_status')=='fresh' and numeric(avanza.get('price')) is not None and avanza['price']>0 and quote_age is not None and 0<=quote_age<=7*86400 and avanza.get('currency')==v.get('currency'))
+            price_diagnostic=selected_price_diagnostic(info,v,hist,avanza,registry_match,dt.datetime.now(dt.timezone.utc))
             nav_only=v.get('nav_reference') is not None and not v.get('models')
             if nav_only:
                 assert v.get('target') is None and v.get('upside') is None and v.get('buy_limit') is None, 'NAV reference leaked into target or upside'
-            rows.append({'historical_cash_reference_verified':has_cash_reference,'capital_structure_verified':info.get('_capital_structure_verified') is True,'avanza_registry_match':registry_match,'avanza_identity_verified':bool(avanza.get('verified')),'avanza_fresh_quote':fresh,'avanza_quote_status':avanza.get('quote_status') or ('fresh' if fresh else 'unavailable'),'avanza_quote_timestamp':stamp,'nav_reference_only':nav_only,'upside':v.get('upside'),'price_source':info.get('_price_source'),'ticker':symbol,'category':v.get('category'),'target':v.get('target'),'price':v.get('price'),'method':v.get('method'),'period':v.get('period'),'inputs':str(v.get('inputs')),'models':str(v.get('models')),'missing':str(v.get('missing')),'source':v.get('source','Source not recorded'),'fetch_errors':str(errors),'annual_reports':not fin.empty,'price_history':not hist.empty,'report_verified':bool((v.get('r12_ebita_evidence') or {}).get('source') in ('Bolagsrapport (avstämd)','Bolagsrapport (omräknad kvarvarande verksamhet)') or (nav_only and v.get('nav_kind'))),'status':v.get('status'),'audit':str(v.get('audit',[])),'finite_positive_target':bool(v.get('target') is not None and math.isfinite(v['target']) and v['target']>0)})
+            rows.append({'selected_price_diagnostic':price_diagnostic,'historical_cash_reference_verified':has_cash_reference,'capital_structure_verified':info.get('_capital_structure_verified') is True,'avanza_registry_match':registry_match,'avanza_identity_verified':bool(avanza.get('verified')),'avanza_fresh_quote':fresh,'avanza_quote_status':avanza.get('quote_status') or ('fresh' if fresh else 'unavailable'),'avanza_quote_timestamp':stamp,'nav_reference_only':nav_only,'upside':v.get('upside'),'price_source':info.get('_price_source'),'ticker':symbol,'category':v.get('category'),'target':v.get('target'),'price':v.get('price'),'method':v.get('method'),'period':v.get('period'),'inputs':str(v.get('inputs')),'models':str(v.get('models')),'missing':str(v.get('missing')),'source':v.get('source','Source not recorded'),'fetch_errors':str(errors),'annual_reports':not fin.empty,'price_history':not hist.empty,'report_verified':bool((v.get('r12_ebita_evidence') or {}).get('source') in ('Bolagsrapport (avstämd)','Bolagsrapport (omräknad kvarvarande verksamhet)') or (nav_only and v.get('nav_kind'))),'status':v.get('status'),'audit':str(v.get('audit',[])),'finite_positive_target':bool(v.get('target') is not None and math.isfinite(v['target']) and v['target']>0)})
         except Exception as e:
             failures.append(symbol+': '+str(e))
             rows.append({'ticker':symbol,'missing':type(e).__name__+': '+str(e),'report_verified':False})
@@ -1238,7 +1286,11 @@ if __name__=='__main__':
         print('Avanza quote coverage gaps:',','.join(r['ticker']+':'+str(r.get('avanza_quote_status','unavailable')) for r in rows if r['ticker'] in missing_quotes),flush=True)
     print('Positive targets without preliminary review flags:',len(rows)-len(missing_targets)-len(preliminary),'of',len(rows),flush=True)
     missing_capital=[r['ticker'] for r in rows if not r.get('capital_structure_verified')]
-    incomplete=bool(missing_targets or missing_upside or missing_dual or missing_identity or missing_registry or missing_quotes or missing_capital or preliminary)
+    unverified_model_prices=[r for r in rows if r.get('selected_price_diagnostic') not in ('primary-verified','avanza-verified')]
+    print('Verified selected valuation prices:',len(rows)-len(unverified_model_prices),'of',len(rows),flush=True)
+    if unverified_model_prices:
+        print('Selected valuation price blockers:',','.join(r['ticker']+':'+str(r.get('selected_price_diagnostic','missing')) for r in unverified_model_prices),flush=True)
+    incomplete=bool(missing_targets or missing_upside or missing_dual or missing_identity or missing_registry or missing_quotes or missing_capital or preliminary or unverified_model_prices)
     print('Missing verified capital structures:',len(missing_capital),flush=True)
     print('Publication coverage gate:', 'NOT READY' if incomplete else 'PASS',flush=True)
     print('Missing independent positive targets:',len(missing_targets),'Missing comparable upside:',len(missing_upside),'Missing applicable dual models:',len(missing_dual),
