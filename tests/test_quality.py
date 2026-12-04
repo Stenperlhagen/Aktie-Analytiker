@@ -2206,16 +2206,19 @@ class QualityTests(unittest.TestCase):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
         load_function("bd_field",ns)
-        calc=load_function("official_r12_fcff",ns)
+        calc=load_function("xano_r12_cash_reference",ns)
+        official=load_function("official_r12_fcff",ns)
         market_ev=load_function("verified_market_ev_ebita",ns)
         record={"currency":"SEK","revenues":3299,"net_Sales":3299,
                 "operating_Income":206,"cash_Flow_From_Operating_Activities":201}
         end="2026-09-30"
-        result=calc("XANO-B.ST",record,end)
-        self.assertAlmostEqual(result["fcff"],154564000.0,delta=0.01)
-        self.assertEqual(result["fcff_tax_rate"],.206)
+        result=calc(record,end)
+        self.assertAlmostEqual(result["reported_fcf"],107000000.0,delta=0.01)
+        self.assertNotIn("fcff",result)
         self.assertNotIn("value",result)
-        self.assertIn("Ej separat brutto-capex",result["fcff_note"])
+        self.assertIn("Inte FCFF",result["note"])
+        self.assertIsNone(official("XANO-B.ST",record,end))
+        self.assertIn("xano_cash=xano_r12_cash_reference(rec,rdate)",SOURCE)
         for key,value in (("currency","EUR"),("revenues",3402),("net_Sales",2455),
                           ("operating_Income",216),("cash_Flow_From_Operating_Activities",66)):
             self.assertIsNone(calc("XANO-B.ST",dict(record,**{key:value}),end))
