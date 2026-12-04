@@ -2060,13 +2060,45 @@ def verified_capitalization(symbol,info,quick,fin,history):
             acceptable=(639.84,639.318250,592.253640,591.731890,640.451250)
             source_label='Latour Q3: utestående A+B efter egna B'
             note='Latour: A värderas till noterad B-kurs (proxy); 521 750 egna B exkluderas; aktieantal per 2026-09-30.'
+        count_reconciled=n is None or min(abs(n-v) for v in acceptable)<=0.005+1e-9
+        independent_count=False
+        if (symbol=='HMS.ST' and not count_reconciled and n is not None
+            and abs(n/50.318868-1)<=0.02 and latest_date=='2026-09-30'
+            and str(latest.get('currency') or '').upper()=='SEK' and not rejected
+            and 0<=(pd.Timestamp.now().normalize()-asof).days<=120
+            and str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'):
+            # Independent corroboration: Nasdaq Nordic Q3 trading statistics
+            # confirms 50,318,868 issued shares on 2026-09-30, as does HMS Q3
+            # p. 9; the issuer alone specifies 124,852 treasury shares.
+            # https://attachment.news.eu.nasdaq.com/a6523e62d930191fbef075310095cff38
+            # A bounded provider discrepancy is NOT reconciliation. Accept the
+            # independently corroborated closing count only with matched
+            # consolidated R12 anchors and exact live Avanza listing identity.
+            sales=bd_field(latest,'revenues')
+            net_sales=bd_field(latest,'net_Sales')
+            ebit=bd_field(latest,'operating_Income')
+            ocf=bd_field(latest,'cash_Flow_From_Operating_Activities')
+            if ((sales is not None or net_sales is not None)
+                and (sales is None or min(abs(sales-v) for v in (3937,3956))<=1.5)
+                and (net_sales is None or abs(net_sales-3937)<=1.5)
+                and ebit is not None and abs(ebit-964)<=1.5
+                and ocf is not None and abs(ocf-1148)<=1.5):
+                live,_=avanza_market_snapshot(symbol)
+                independent_count=(live.get('verified') is True
+                    and live.get('quote_status')=='fresh'
+                    and live.get('isin')=='SE0009997018'
+                    and live.get('ticker')=='HMS'
+                    and live.get('market')=='XSTO' and live.get('currency')=='SEK')
+            if independent_count:
+                source_label='HMS Q3 + Nasdaq Q3: utestående stamaktier'
+                notes.append('HMS: Börsdata R12-aktieantal avviker och används inte. Nasdaq Q3 bekräftar emitterat antal; egna aktier enligt bolagsrapport. R12-resultat och Avanza-notering avstämda. https://attachment.news.eu.nasdaq.com/a6523e62d930191fbef075310095cff38')
         checks=(
             ('report-period',latest_date=='2026-09-30'),
             ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
             ('provider-period-accepted',not rejected),
             ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
             ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
-            ('provider-count-reconciled',n is None or min(abs(n-v) for v in acceptable)<=0.005+1e-9),
+            ('provider-count-reconciled',count_reconciled or independent_count),
         )
         if not all(passed for _,passed in checks):
             return {'market_cap':None,'shares':None,'source':issuer+': aktieantal ej verifierat',

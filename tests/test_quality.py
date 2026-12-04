@@ -477,6 +477,44 @@ class QualityTests(unittest.TestCase):
                 ns["borsapi_r12_response"]=lambda *_: ([record],"Inga verifierbara historiska R12-perioder.")
                 self.assertFalse(run()["verified"])
 
+    def test_hms_independent_exchange_count_requires_live_identity_and_r12_anchors(self):
+        ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
+        for name in ("numeric","val","bd_field"):
+            load_function(name,ns)
+        calc=load_function("verified_capitalization",ns)
+        ns["borsapi_key"]=lambda: "test"
+        ns["borsapi_instruments"]=lambda *_: ([],"")
+        record={"report_End_Date":"2026-09-30","number_Of_Shares":50.4,"currency":"SEK",
+                "net_Sales":3937,"revenues":3956,"operating_Income":964,
+                "cash_Flow_From_Operating_Activities":1148}
+        live={"verified":True,"quote_status":"fresh","isin":"SE0009997018",
+              "ticker":"HMS","market":"XSTO","currency":"SEK"}
+        ns["borsapi_r12_response"]=lambda *_: ([record],"")
+        ns["avanza_market_snapshot"]=lambda *_: (live,"")
+        def run():
+            return calc("HMS.ST",{"currentPrice":200,"currency":"SEK"},{},pd.DataFrame(),pd.DataFrame())
+        if not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp("2026-09-30")).days<=120:
+            self.assertFalse(run()["verified"])
+            return
+        result=run()
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["shares"],50194016)
+        self.assertIn("Nasdaq",result["source"])
+        self.assertTrue(any("avviker och används inte" in w for w in result["warnings"]))
+        for key,bad in (("verified",False),("quote_status","stale_timestamp"),("isin","SE0000000000"),
+                        ("ticker","HMS B"),("market","FNSE"),("currency","EUR")):
+            old=live[key]
+            live[key]=bad
+            self.assertFalse(run()["verified"])
+            live[key]=old
+        for key,bad in (("number_Of_Shares",1),("revenues",4000),("net_Sales",3800),
+                        ("operating_Income",900),("cash_Flow_From_Operating_Activities",None),
+                        ("report_End_Date","2026-06-30"),("currency","EUR")):
+            old=record[key]
+            record[key]=bad
+            self.assertFalse(run()["verified"])
+            record[key]=old
+
     def test_bure_capitalization_excludes_treasury_c_shares(self):
         ns={"pd":pd,"math":math,"re":re,"VOLATI_Q3_2026":{"ordinary_shares":100}}
         for name in ("numeric","val","bd_field"):
