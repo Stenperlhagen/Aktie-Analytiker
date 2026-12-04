@@ -2422,7 +2422,13 @@ def garo_r12_cash_reference(record, period):
     ebit=bd_field(record,'operating_Income')
     ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
     if ((sales is None and net_sales is None) or
-        (sales is not None and abs(sales-1045.4)>0.3) or
+        # Q3 p.13 distinguishes net sales 1045.4, total operating income
+        # 1047.2, and separately capitalized production costs 1.0 (SEK m).
+        # Accept the two broader revenue definitions only with an independent
+        # matching net-sales field; EBIT and CFO must still reconcile exactly.
+        (sales is not None and abs(sales-1045.4)>0.3 and
+         (net_sales is None or abs(net_sales-1045.4)>0.3 or
+          min(abs(sales-v) for v in (1047.2,1048.2))>0.3)) or
         (net_sales is not None and abs(net_sales-1045.4)>0.3) or
         ebit is None or abs(ebit-(-147.5))>0.3 or
         ocf is None or abs(ocf-32.0)>0.3):
