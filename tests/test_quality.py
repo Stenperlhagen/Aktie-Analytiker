@@ -54,6 +54,29 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(target(10,20,True,12,1))
 
 
+    def test_granges_negative_r12_fcff_is_not_adjusted_operating_cash_flow(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        rec={"currency":"SEK","revenues":34625,"net_Sales":34625,
+             "operating_Income":1943,"cash_Flow_From_Operating_Activities":294}
+        result=calc("GRNG.ST",rec,"2026-09-30")
+        self.assertAlmostEqual(result["fcff"],-436.258e6,places=3)
+        self.assertEqual(result["fcff_tax_rate"],.206)
+        self.assertNotIn("ebita",result)
+        self.assertLess(result["fcff"],0)
+        self.assertIn("Räntor redovisas under finansiering",result["fcff_note"])
+        for key,value in (("currency","EUR"),("revenues",27403),
+                          ("net_Sales",27323),("operating_Income",2008),
+                          ("cash_Flow_From_Operating_Activities",-35)):
+            self.assertIsNone(calc("GRNG.ST",dict(rec,**{key:value}),"2026-09-30"))
+        self.assertIsNone(calc("GRNG.ST",rec,"2026-06-30"))
+        self.assertIsNone(calc("GRNG.ST",dict(rec,revenues=None,net_Sales=None),"2026-09-30"))
+        self.assertIsNone(market_ev("GRNG.ST",10e9,1,4987e6,1943e6))
+        self.assertIn("adjusted_debt=None  # Granges NCI, leases and nonoperating investments not reconciled.",SOURCE)
+
     def test_garo_cash_reference_is_not_fcff_or_turnaround_target(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
