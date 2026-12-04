@@ -874,7 +874,7 @@ if __name__=='__main__':
                     'SOF-B.ST':{'net_Sales':(978.3,), 'revenues':(978.3,980.6), 'operating_Income':(92.1,), 'cash_Flow_From_Operating_Activities':(93.9,)},
                     'BETS-B.ST':{'net_Sales':(1226.0,), 'revenues':(1226.0,), 'operating_Income':(175.5,), 'cash_Flow_From_Operating_Activities':(196.3,)},
                     'NEWA-B.ST':{'net_Sales':(10745,), 'revenues':(10745,10855), 'operating_Income':(1281,), 'cash_Flow_From_Operating_Activities':(964,)},
-                    'CLAS-B.ST':{'net_Sales':(12977.9,), 'revenues':(12977.9,12978.0), 'operating_Income':(1642.4,), 'cash_Flow_From_Operating_Activities':(2313.4,)},
+                    'CLAS-B.ST':{'net_Sales':(13496.2,), 'revenues':(13496.2,13495.5), 'operating_Income':(1748.2,), 'cash_Flow_From_Operating_Activities':(2312.6,),'net_Debt':(430.7,)},
                     'EKTA-B.ST':{'net_Sales':(16898,), 'revenues':(16898,), 'operating_Income':(631,), 'cash_Flow_From_Operating_Activities':(2239,)},
                     'ELAN-B.ST':{'net_Sales':(11790,), 'revenues':(11790,11883), 'operating_Income':(658,), 'cash_Flow_From_Operating_Activities':(1254,), 'net_Debt':(7895,)},
                     'BHG.ST':{'net_Sales':(11209.7,), 'revenues':(11209.7,11249.0), 'operating_Income':(399.6,), 'cash_Flow_From_Operating_Activities':(750.7,)},
@@ -904,7 +904,7 @@ if __name__=='__main__':
                     filing=abb_r12_ebita(symbol,record,period)
                     cash_filing=official_r12_fcff(symbol,record,period)
                     print(symbol,'public filing anchor checks',checks,
-                          'expected period match',period==('2026-07-31' if symbol=='CLAS-B.ST' else '2026-10-31' if symbol=='EKTA-B.ST' else '2026-09-30'),
+                          'expected period match',period==('2026-10-31' if symbol in ('CLAS-B.ST','EKTA-B.ST') else '2026-09-30'),
                           'report currency match',str(record.get('currency') or '').upper()==('EUR' if symbol in ('TROAX.ST','BETS-B.ST') else 'SEK'),
                           'filing EBITA matched',bool(filing and filing.get('value') is not None),
                           'filing FCFF matched',any(bool(r and r.get('fcff') is not None) for r in (filing,cash_filing)),
