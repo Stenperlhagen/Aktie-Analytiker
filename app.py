@@ -5502,6 +5502,12 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if rfcff is None and symbol!='VOLO.ST' and bridge.get('fcff') is not None:
                         rfcff=bridge['fcff']
                         yahoo_fcff_used=True
+                    if symbol=='CYNCA.ST':
+                        # The continuing-scope veto must run after every FCFF adapter.
+                        # A generic filing or vendor bridge cannot restore mixed-scope cash flow.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
                     if symbol=='GARO.ST':
                         # Neither total D&A nor combined interest/tax/noncash items establish unlevered cash flow.
                         rfcff=None
