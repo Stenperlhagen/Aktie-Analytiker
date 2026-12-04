@@ -1000,7 +1000,7 @@ if __name__=='__main__':
                     ('quote-date-mismatch','quote-date-mismatch'),
                 )
                 checks+=tuple((issuer+' kontroll: '+prefix,label)
-                              for issuer in ('Sagax','Corem','Mips','Sleep Cycle','Lundberg') for prefix,label in class_checks)
+                              for issuer in ('Sagax','Corem','Mips','Sleep Cycle','Lundbergs','Elanders','Bactiguard','Bure') for prefix,label in class_checks)
                 labels=sorted({label for prefix,label in checks if any(str(w).startswith(prefix) for w in cap_warnings)})
                 print(symbol,'share structure blockers',','.join(labels) or 'unclassified',flush=True)
             avanza=info.get('_avanza_snapshot') or {}
