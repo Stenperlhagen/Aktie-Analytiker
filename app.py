@@ -2614,6 +2614,29 @@ def yubico_r12_cash_reference(record, period):
             'source':'https://storage.mfn.se/17675872-9122-4aa0-8f09-4abe838534a5/report-interim-report-q3-2026.pdf',
             'note':'Yubico R12: rapporterat CFO 416,3 Mkr plus nettoinvesteringskassaflöde −76,4 Mkr = 339,9 Mkr före finansieringskassaflöden. Inte FCFF eller brutto-capex: fullständiga bruttoinvesteringar, kontanta räntor och finansiella icke-kassaposter måste särredovisas.'}
 
+def systemair_r12_cash_reference(record, period):
+    """Match consolidated R12 cash flow after all investing, never FCFF."""
+    # Q1 2026/27 pp. 11 and 14, original SEK m. Use latest interim
+    # comparative figures throughout, not the earlier year-end cash-flow table.
+    if str(period)[:10]!='2026-07-31' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-12690)>1.5 and
+         (net_sales is None or abs(net_sales-12690)>1.5 or abs(sales-(12690+235))>1.5)) or
+        (net_sales is not None and abs(net_sales-12690)>1.5) or
+        ebit is None or abs(ebit-1177)>1.5 or
+        ocf is None or abs(ocf-(1163+183-218))>1.5):
+        return None
+    # The condensed statement shows only net investment cash flows,
+    # including acquisitions; gross cash capex is not established.
+    return {'cash_reference':(1163+183-218-668-348+110)*1e6,
+            'source':'https://group.systemair.com/files/Main/22134/4388579/systemair_interim-report_q1.pdf',
+            'note':'Systemair R12 juli 2026: rapporterat CFO 1 128 Mkr minus totalt nettoinvesteringskassaflöde 906 Mkr = 222 Mkr inklusive förvärv, före finansieringskassaflöden. Avrundade delperioder enligt senaste delårsrapport. Inte FCFF eller brutto-capex; förvärv, leasing, kontanta bruttoinvesteringar och finansiella poster måste avstämmas separat. Inget EBITA härleds från total D&A.'}
+
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
     if symbol=='SECT-B.ST':
@@ -5701,6 +5724,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         yubico_cash=yubico_r12_cash_reference(rec,rdate)
                         if yubico_cash:
                             cash_reference=(yubico_cash['cash_reference'],yubico_cash['note'],(yubico_cash['source'],))
+                    if symbol=='SYSR.ST' and rfcff is None:
+                        systemair_cash=systemair_r12_cash_reference(rec,rdate)
+                        if systemair_cash:
+                            cash_reference=(systemair_cash['cash_reference'],systemair_cash['note'],(systemair_cash['source'],))
                     # A newer currency-matched R12 with reconciled revenue and EBIT
                     # takes precedence even if an input is missing. An older annual
                     # EBITA/FCFF/debt must not mask missing or adverse current data.
