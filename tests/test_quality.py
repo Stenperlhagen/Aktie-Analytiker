@@ -54,6 +54,31 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(target(10,20,True,12,1))
 
 
+    def test_nibe_cash_reference_requires_unadjusted_ebit_and_matched_r12(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("nibe_r12_cash_reference",ns)
+        official=load_function("official_r12_fcff",ns)
+        rec={"currency":"SEK","revenues":42731,"net_Sales":42731,
+             "operating_Income":4884,"cash_Flow_From_Operating_Activities":6426}
+        end="2026-09-30"
+        result=calc(rec,end)
+        self.assertEqual(result["cash_reference"],4908e6)
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("value",result)
+        self.assertIn("Inte FCFF",result["note"])
+        self.assertIsNone(official("NIBE-B.ST",rec,end))
+        self.assertEqual(calc(dict(rec,revenues=43230),end)["cash_reference"],4908e6)
+        self.assertIsNone(calc(dict(rec,revenues=43230,net_Sales=None),end))
+        for key,value in (("currency","EUR"),("revenues",40000),
+                          ("net_Sales",40000),("operating_Income",5062),
+                          ("cash_Flow_From_Operating_Activities",4908)):
+            self.assertIsNone(calc(dict(rec,**{key:value}),end))
+        self.assertIsNone(calc(rec,"2026-06-30"))
+        self.assertIsNone(calc(dict(rec,revenues=None,net_Sales=None),end))
+        self.assertIn("if symbol=='NIBE-B.ST' and rfcff is None:",SOURCE)
+
     def test_yubico_r12_cash_reference_is_not_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
