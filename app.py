@@ -2036,6 +2036,30 @@ def verified_capitalization(symbol,info,quick,fin,history):
         n=bd_field(latest,'number_Of_Shares')
         if 0<=age<=180 and n is not None and 0<n<1000000:
             shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    if symbol=='BURE.ST':
+        # Q3 2026 p. 5: 74,195,294 ordinary shares, no ordinary treasury
+        # shares; all 451,023 issued C shares held in treasury.
+        # https://storage.mfn.se/01017bc8-d193-4470-8ac2-f746167501a0/bureequity-2026q3-se.pdf
+        # The issuer's undated share page also confirms the ordinary count,
+        # but lists a different C count; do not treat it as a dated update.
+        # https://www.bure.se/investerare/aktien
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        checks=(
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('report-period',latest_date=='2026-09-30'),
+            ('provider-period-accepted',not rejected),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (74.195294,74.646317,74.501755))<=0.01),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Bure: aktieantal ej verifierat',
+                    'warnings':['Bure kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=74195294.0,'2026-09-30','Bure Q3: utestående stamaktier'
+        notes.append('Bure: egna C-aktier exkluderas; aktieantal per 2026-09-30, inte realtid. Potentiell LTIP-utspädning ingår inte.')
     if symbol=='MIPS.ST':
         # Q3 2026 p. 16: 26,497,986 registered and outstanding ordinary shares.
         # https://storage.mfn.se/4a444208-7865-483a-9b6c-c09a0937d56c/mips-ab-q3-interim-report-january-september-2026.pdf
