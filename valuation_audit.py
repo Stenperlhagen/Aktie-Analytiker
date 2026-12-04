@@ -111,7 +111,31 @@ def historical_cash_reference_diagnostics(symbol, record, period):
             revenue_check='documented operating-income alias'
     if symbol=='NIBE-B.ST' and revenue_check=='mismatch' and check('net_Sales',sales)=='match' and check('revenues',43230)=='match':
         revenue_check='documented operating-income alias'
+    # Diagnostic only: a match to another public subtotal or time window is
+    # not a reconciled R12 CFO. Never accept it as FCFF or replace the input.
+    subtotal_candidates={}
+    if symbol=='XANO-B.ST':
+        # Q3 2026 p.9: consolidated cash flow, SEK m.
+        subtotal_candidates={'R12 before working capital':285,'R12 after net investing':42,
+                             'R12 excluding acquisitions':107,'nine months 2026':66,
+                             'third quarter 2026':92,'full year 2025':444,
+                             'nine months 2025':309,'third quarter 2025':161}
+    elif symbol=='GARO.ST':
+        # Q3 2026 pp.13,16: consolidated income and cash flows, SEK m.
+        subtotal_candidates={'R12 before working capital':14.9,'R12 after net investing':9.3,
+                             'R12 excluding acquisitions':10.8,'nine months 2026':-5.0,
+                             'third quarter 2026':-10.8,'full year 2025':57.9}
+    alternatives=[label for label,value in subtotal_candidates.items()
+                  if check('cash_Flow_From_Operating_Activities',value)=='match']
+    revenue_alternatives=[]
+    if symbol=='GARO.ST':
+        revenue_alternatives=[label for label,value in
+            {'net sales plus capitalized production':1046.4,'prior full-year net sales':1043.5,
+             'prior full-year operating income':1046.0,'nine months net sales':784.4}.items()
+            if check('revenues',value)=='match']
     return {
+        'other_public_cash_subtotals':alternatives,
+        'other_public_revenue_subtotals':revenue_alternatives,
         'period':'match' if str(period)[:10]=='2026-09-30' else 'mismatch',
         'currency':'match' if str(record.get('currency') or '').upper()=='SEK' else 'mismatch',
         'revenues':revenue_check,
@@ -361,6 +385,16 @@ def tests():
         assert abs(aliased['reported_fcf_reference']-10.8e6)<0.1
         assert aliased['operating_inputs']['FCFF'] is None
         assert aliased['target'] is None and aliased['upside'] is None
+    # Other report windows and subtotals must never pass the R12 filing gate.
+    xano={'currency':'SEK','net_Sales':3299,'revenues':3299,'operating_Income':206,
+          'cash_Flow_From_Operating_Activities':285}
+    diagnostic=historical_cash_reference_diagnostics('XANO-B.ST',xano,'2026-09-30')
+    assert diagnostic['other_public_cash_subtotals']==['R12 before working capital']
+    assert diagnostic['cfo']=='mismatch' and not diagnostic['filing_match']
+    garo_alias={**garo_record,'revenues':1046.4}
+    diagnostic=historical_cash_reference_diagnostics('GARO.ST',garo_alias,'2026-09-30')
+    assert 'net sales plus capitalized production' in diagnostic['other_public_revenue_subtotals']
+    assert diagnostic['revenues']=='mismatch' and not diagnostic['filing_match']
     # Historical filing references retain original period/currency and must
     # never acquire an FCFF source label or enter the model's FCFF field.
     for ticker,record,expected in (
