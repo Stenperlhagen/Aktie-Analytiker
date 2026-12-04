@@ -2411,6 +2411,30 @@ def garo_r12_cash_reference(record, period):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='GRNG.ST':
+        # Q3 2026 pp. 2 and 16, consolidated SEK m.
+        # R12 = FY2025 + Jan-Sep 2026 - Jan-Sep 2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-34625)>1.5) or
+            (net_sales is not None and abs(net_sales-34625)>1.5) or
+            ebit is None or abs(ebit-1943)>1.5 or
+            ocf is None or abs(ocf-(1342+91-1139))>2.0):
+            return None
+        tax=0.206
+        noncash=852+645-643
+        wc=-853-1893+552
+        gross_capex=773+415-549
+        return {'fcff':(1943*(1-tax)+noncash+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://prod.granges.com/globalassets/05.-investerare/04.-rapporter-och-presentationer/2026/05.-interim-report-q3-2026/granges-q3-2026-interim-report.pdf',),
+                'fcff_note':'Gränges R12: negativ historisk FCFF-indikation med modellskatt 20,6 %, rapporterat EBIT, totala av- och nedskrivningar, rörelsekapital och kontanta bruttoinvesteringar. Räntor redovisas under finansiering och återläggs inte. Inte bolagets alternativa operativa kassaflöde. Inte normaliserat FCFF; nya nyttjanderättsinvesteringar, minoritetsintressen och rörelsekapital måste avstämmas. Ingen EBITA härleds från total D&A.'}
+
     if symbol=='HUSQ-B.ST':
         # Q3 2026 p. 11, consolidated original SEK m.
         # R12 = FY2025 + Jan-Sep 2026 - Jan-Sep 2025.
@@ -4953,6 +4977,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
     if symbol=='NELLY.ST': return None  # Tax payment deferrals and lease-adjusted enterprise value not reconciled.
+    if symbol=='GRNG.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
     if symbol=='GARO.ST': return None  # Entity wind-down, impairment and normalized cash-flow basis unresolved.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
@@ -5585,6 +5610,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Lindab: rapporterad förvärvsrelaterad amortering och nedskrivning är inte ren amortering. Avstäm separat immateriell amortering, leasing, tilläggsköpeskillingar och förvärv efter rapportperioden före riktkurs.')
             if symbol=='ERIC-B.ST':
                 audit.append('Ericsson: verifiera separat immateriell amortering, pensionsåtaganden, leasing, rörelsekapital och normaliserade investeringar före riktkurs.')
+            if symbol=='GRNG.ST':
+                audit.append('Gränges: negativ historisk FCFF, normaliserat rörelsekapital, leasing, minoritetsintressen och intressebolag måste avstämmas före riktkurs.')
             if symbol=='MIPS.ST':
                 audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
             if symbol=='HPOL-B.ST':
@@ -5710,6 +5737,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Attendo lease investment, acquisitions and post-buyback shares not fully reconciled.
             if symbol=='ACAD.ST':
                 adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.
+            if symbol=='GRNG.ST':
+                adjusted_debt=None  # Granges NCI, leases and nonoperating investments not reconciled.
             if symbol=='GARO.ST':
                 adjusted_debt=None  # Entity wind-down and normalized cash-flow basis unresolved.
             if symbol=='SHOT.ST':
