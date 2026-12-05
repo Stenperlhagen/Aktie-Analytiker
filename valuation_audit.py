@@ -121,6 +121,41 @@ def selected_price_diagnostic(info, valuation, history, snapshot, registry_match
         return 'fallback-order-conflict' if fresh else 'avanza-cross-check-unavailable'
     return 'unknown-price-source'
 
+def operating_gap_diagnostics(record, valuation, today):
+    """Report only fixed availability/consistency labels, not licensed values."""
+    inputs=valuation.get('operating_inputs',valuation.get('inputs',{}))
+    evidence=valuation.get('r12_ebita_evidence') or {}
+    fields=('revenues','net_Sales','operating_Income','ebita',
+            'amortization_Of_Intangibles','depreciation_And_Amortization',
+            'capital_Expenditure','change_In_Working_Capital',
+            'cash_Flow_From_Operating_Activities','net_Debt')
+    if not record:
+        period_status='missing'
+        currency_status='missing'
+    else:
+        date=pd.to_datetime(record.get('report_End_Date') or record.get('reportEndDate'),errors='coerce',utc=True)
+        if pd.isna(date):
+            period_status='invalid'
+        else:
+            report_date=date.date()
+            model_period=valuation.get('operating_period',valuation.get('period'))
+            period_status=('future-or-stale' if not 0<=(today-report_date).days<=180 else
+                           'model-period-mismatch' if str(model_period)[:10]!=str(report_date) else 'match')
+        currency=str(record.get('currency') or '').upper()
+        model_currency=str(valuation.get('report_currency') or '').upper()
+        currency_status='missing' if not currency or not model_currency else 'match' if currency==model_currency else 'mismatch'
+    # Evidence may exist without a comparable EV/EBITA or a usable model.
+    return {'period':period_status,'currency':currency_status,
+            'primary_fields_missing':[k for k in fields if bd_field(record,k) is None],
+            'matched_ebita_evidence':bool(evidence),
+            'r12_integrity_rejected':bool(valuation.get('r12_integrity_block')),
+            'model_debt_present':numeric(inputs.get('Nettoskuld')) is not None,
+            'model_fx_present':numeric(inputs.get('Valutakurs')) is not None,
+            'model_shares_present':numeric(inputs.get('Antal aktier')) is not None,
+            'historical_cash_only':valuation.get('reported_fcf_reference') is not None,
+            'ev_model_present':'EV/EBITA' in valuation.get('models',{}),
+            'dcf_model_present':'DCF' in valuation.get('models',{})}
+
 def historical_cash_reference_diagnostics(symbol, record, period):
     """Classify filing-anchor gaps without printing licensed provider values."""
     # Public Q3 report anchors, identical to the production filing helpers.
@@ -181,6 +216,25 @@ def historical_cash_reference_diagnostics(symbol, record, period):
     }
 
 def tests():
+    # Diagnostic labels must distinguish zero from missing, and stale data from
+    # a current period that the model did not actually consume.
+    record={'report_End_Date':'2026-09-30','currency':'SEK','ebita':0,
+            'operating_Income':10,'net_Debt':0,'capital_Expenditure':0}
+    model={'report_currency':'SEK','operating_period':'2026-09-30',
+           'operating_inputs':{'Nettoskuld':0,'Valutakurs':1,'Antal aktier':100},
+           'models':{'DCF':5},'r12_ebita_evidence':{'value':0}}
+    today=dt.date(2026,12,5)
+    diagnostic=operating_gap_diagnostics(record,model,today)
+    assert diagnostic['period']=='match' and diagnostic['currency']=='match'
+    assert 'ebita' not in diagnostic['primary_fields_missing'] and 'net_Debt' not in diagnostic['primary_fields_missing']
+    assert 'amortization_Of_Intangibles' in diagnostic['primary_fields_missing']
+    assert diagnostic['model_debt_present'] and diagnostic['matched_ebita_evidence']
+    assert diagnostic['dcf_model_present'] and not diagnostic['ev_model_present']
+    assert operating_gap_diagnostics(record,{**model,'operating_period':'2026-06-30'},today)['period']=='model-period-mismatch'
+    assert operating_gap_diagnostics({**record,'currency':'EUR'},model,today)['currency']=='mismatch'
+    assert operating_gap_diagnostics({**record,'report_End_Date':'2025-12-31'},model,today)['period']=='future-or-stale'
+    assert operating_gap_diagnostics({**record,'report_End_Date':'broken'},model,today)['period']=='invalid'
+    assert operating_gap_diagnostics({},model,today)['period']=='missing'
     # Verify the price actually consumed by the model independently of identity coverage.
     now=dt.datetime(2026,12,4,20,tzinfo=dt.timezone.utc)
     quote={'quote_status':'fresh','price':100,'quote_timestamp':now.timestamp()*1000,'currency':'SEK'}
@@ -1236,6 +1290,11 @@ if __name__=='__main__':
                              'ebita':earnings,'ev_ebita':multiple,'ebita_status':'Ej tillämpligt' if not applicable else 'Saknas EBITA' if earnings is None else 'Saknas jämförbar EV/EBITA' if multiple is None else 'Underlag finns',
                              'fcff_status':'Ej tillämpligt' if not applicable else 'Saknas FCFF' if numeric(inputs.get('FCFF')) is None else 'FCFF <= 0' if inputs['FCFF']<=0 else 'Underlag finns',
                              'dual_model_status':'Ej tillämpligt' if not applicable else 'Underlag finns' if {'EV/EBITA','DCF'}<=set(v.get('models',{})) and v.get('target') is not None else 'Ofullständig huvudmodell'})
+        if rows[-1].get('dual_model_status')=='Ofullständig huvudmodell':
+            records=borsapi_r12_records(symbol,borsapi_key())
+            gap=operating_gap_diagnostics(records[0] if records else {},v,dt.date.today())
+            rows[-1]['operating_gap_diagnostic']=str(gap)
+            print(symbol,'operating model gap',gap,flush=True)
         print(symbol,'target present',bool(rows[-1].get('finite_positive_target')),rows[-1].get('ebita_status'),rows[-1].get('fcff_status'),rows[-1].get('dual_model_status'),'matched R12 EBITA',bool(rows[-1].get('r12_ebita_matched')),flush=True)
         pd.DataFrame(rows).to_csv('valuation-audit.csv',index=False)
     print('Total:',len(rows),'With target:',sum(r.get('target') is not None for r in rows))
