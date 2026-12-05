@@ -2971,6 +2971,19 @@ class QualityTests(unittest.TestCase):
         self.assertIn("IFRS 5",block("CYNCA.ST",{}))
         self.assertIn("Motstridiga",block("TEST.ST",{"missing":[
             "R12: EBITA i Börsdata och avstämd bolagsrapport motsäger varandra; EBITA spärrad."]}))
+        self.assertIn("Motstridiga",block("TEST.ST",{"r12_ebita_conflict":True}))
+        self.assertIn("Motstridiga",block("TEST.ST",{"missing":[
+            "R12: Börsdatas EBITA avviker från EBIT plus separat immateriell amortering; definitionen måste avstämmas."]}))
+        self.assertIn("Motstridiga",block("TEST.ST",{"missing":[
+            "R12: motsägande EBITA-underlag utan avstämd definition; EBITA spärrad."]}))
+        self.assertIsNone(block("TEST.ST",{"r12_ebita_conflict":False}))
+        ns={"pd":pd,"math":math}
+        load_function("numeric",ns)
+        evidence=load_function("overview_matched_r12_ebita",ns)
+        self.assertEqual(evidence({"r12_ebita_conflict":True,"r12_ebita_evidence":{
+            "value":123e6,"period":"2026-09-30","currency":"SEK","source":"Börsdata Pro+"}},
+            "SEK","2026-09-30","2026-12-05"),{})
+        self.assertIn("out['r12_ebita_conflict']=True",SOURCE)
         self.assertIn("R12-period",block("TEST.ST",{"r12_integrity_block":True}))
         self.assertIsNone(block("TEST.ST",{"missing":["R12: separat EBITA saknas."]}))
         self.assertIsNone(block("TEST.ST",{"r12_integrity_block":False}))
