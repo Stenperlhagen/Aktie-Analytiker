@@ -17,6 +17,48 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_borsdata_read_retry_is_bounded_and_respects_cooldown(self):
+        import requests
+        import time
+        from unittest.mock import patch
+        ns={"math":math,"requests":requests}
+        load_function("numeric",ns)
+        read=load_function("request_borsdata",ns)
+        def response(status,headers=None):
+            return Mock(status_code=status,headers=headers or {})
+        ok=response(200)
+        for failures,delays in (
+            ([response(503),response(502)],[1,3]),
+            ([requests.Timeout(),requests.ConnectionError()],[1,3]),
+            ([response(429,{"Retry-After":"2"}),response(429,{"Retry-After":"4"})],[2,4]),
+            ([response(429)],[10]),
+        ):
+            with patch.object(requests,"get",side_effect=failures+[ok]) as get, patch.object(time,"sleep") as sleep:
+                self.assertIs(read("https://example.invalid",params={"authKey":"test"},timeout=5),ok)
+                self.assertEqual(get.call_count,len(failures)+1)
+                self.assertEqual([c.args[0] for c in sleep.call_args_list],delays)
+        for terminal in (response(401),response(403),response(404),
+                         response(429,{"Retry-After":"60"}),response(429,{"Retry-After":"invalid"})):
+            with patch.object(requests,"get",return_value=terminal) as get, patch.object(time,"sleep") as sleep:
+                self.assertIs(read("https://example.invalid",params={},timeout=5),terminal)
+                get.assert_called_once()
+                sleep.assert_not_called()
+        terminal=response(503)
+        with patch.object(requests,"get",side_effect=[terminal,terminal,terminal]) as get, patch.object(time,"sleep") as sleep:
+            self.assertIs(read("https://example.invalid",params={},timeout=5),terminal)
+            self.assertEqual(get.call_count,3)
+            self.assertEqual(sleep.call_count,2)
+        cooldown=response(429,{"Retry-After":"15"})
+        with patch.object(requests,"get",side_effect=[cooldown,cooldown]) as get, patch.object(time,"sleep") as sleep:
+            self.assertIs(read("https://example.invalid",params={},timeout=5),cooldown)
+            self.assertEqual(get.call_count,2)
+            sleep.assert_called_once_with(15)
+        with patch.object(requests,"get",side_effect=requests.Timeout()) as get, patch.object(time,"sleep"):
+            with self.assertRaises(requests.Timeout):
+                read("https://example.invalid",params={},timeout=5)
+            self.assertEqual(get.call_count,3)
+
+
     def test_dcf_rejects_nonfinite_or_economically_invalid_assumptions(self):
         ns={"math":math}
         load_function("numeric",ns)
