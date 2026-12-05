@@ -874,15 +874,27 @@ def overview_money_metric(label, amount, report_currency, display_currency, rate
     return label+' (M'+currency+')',show(amount/1e6,'',0)
 
 @st.cache_data(ttl=86400,show_spinner=False)
-def trailing_dividend_yield(ticker,price):
-    if not price or price<=0: return None
+def trailing_dividend_yield(ticker,price,report_currency,trade_currency,as_of=None):
+    """Report-based trailing cash dividend yield, explicitly dated and currency-matched."""
+    price=numeric(price)
+    expected_trade='DKK' if ticker.endswith('.CO') else 'SEK' if ticker.endswith('.ST') else None
+    if price is None or price<=0 or not expected_trade or trade_currency!=expected_trade or not report_currency:
+        return None,None
     records=borsapi_r12_records(ticker,borsapi_key())
-    if not records: return None
+    if not records: return None,None
     rec=records[0]
-    currency='DKK' if ticker.endswith('.CO') else 'SEK' if ticker.endswith('.ST') else None
-    rate=fx_rate(str(rec.get('currency') or '').upper(),currency)
-    dividend=bd_field(rec,'dividend')
-    return dividend*rate/price*100 if rate and dividend is not None and dividend>=0 else None
+    currency=str(rec.get('currency') or '').upper()
+    dates=[pd.to_datetime(rec[k],errors='coerce',utc=True)
+           for k in ('report_End_Date','reportEndDate') if rec.get(k) is not None]
+    if not dates or any(pd.isna(d) for d in dates) or len({d.normalize() for d in dates})!=1:
+        return None,None
+    if not overview_current_report(currency,report_currency,dates[0],as_of):
+        return None,None
+    rate=numeric(fx_rate(currency,trade_currency))
+    dividend=numeric(bd_field(rec,'dividend'))
+    if rate is None or rate<=0 or dividend is None or dividend<0: return None,None
+    value=dividend*rate/price*100
+    return (value,dates[0].date().isoformat()) if math.isfinite(value) else (None,None)
 
 def verified_quarter_frames(records, expected_currency, as_of=None):
     """Original-currency individual quarters, with no ambiguous date or fiscal period."""
@@ -6970,7 +6982,7 @@ if report_ccy and fin is not None and not fin.empty:
         if income is not None and eq0 is not None and eq1 is not None and eq0>0 and eq1>0:
             roe_overview=100*income/((eq0+eq1)/2)
 # Beräkna historisk direktavkastning från faktiska utdelningar, aldrig från tvetydigt procentfält.
-dividend_yield = trailing_dividend_yield(ticker, price)
+dividend_yield,dividend_period=None,None
 # ROIC kompletterar endast verifierade, saknade värden.
 if _roic_income:
     latest=_roic_income[0]
@@ -7040,7 +7052,8 @@ elif pe is None and ticker not in ('WBGR-B.ST','SLEEP.ST') and not valuation_res
 if valuation_result.get('r12_integrity_block'):
     pe=None
     pe_source='Saknas'
-if dividend_yield is None: dividend_yield=trailing_dividend_yield(ticker,valuation_price)
+if not valuation_result.get('r12_integrity_block') and not info.get('_r12_integrity_rejected'):
+    dividend_yield,dividend_period=trailing_dividend_yield(ticker,valuation_price,report_ccy,quote_ccy)
  # No unlabelled provider-period fallback for annual ROE or growth.
 if _roic_income and report_ccy and _roic_income[0].get('currency')==report_ccy:
     latest=_roic_income[0]
@@ -7129,7 +7142,6 @@ if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,st
     bd_cf=bd_field(record,'cash_Flow_From_Operating_Activities')
     bd_profit=bd_field(record,'profit_To_Equity_Holders')
     bd_equity=bd_field(record,'total_Equity')
-    bd_div=bd_field(record,'dividend')
     if bd_currency and bd_currency==report_ccy:
         # EBITA and EV/EBITA are selected only from the reconciled valuation
         # evidence below, never from a raw second provider read.
@@ -7142,9 +7154,6 @@ if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,st
             old_equity=bd_field(prior,'total_Equity')
             if bd_revenue is not None and old_revenue and old_revenue>0: sales_growth_pct=(bd_revenue/old_revenue-1)*100
             if bd_profit is not None and bd_equity is not None and old_equity is not None and min(bd_equity,old_equity)>0: roe_overview=100*bd_profit/((bd_equity+old_equity)/2)
-    if bd_div is not None and bd_div>=0 and valuation_price and valuation_price>0:
-        rate=fx_rate(bd_currency,quote_ccy)
-        if rate and rate>0: dividend_yield=100*bd_div*rate/valuation_price
     st.caption('Börsdata R12: '+bd_overview_period+' · tillgängliga jämförbara nyckeltal prioriteras.')
 # Shared matched-year fallback for every operating company; never substitute EBIT for EBITA.
 if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and report_ccy:
@@ -7350,7 +7359,7 @@ overview_items = [
     (pe_label,overview_pe_display(pe,valuation_result.get('pe_zero'),valuation_result.get('pe_nonpositive'),pe_source)),
     (ev_ebita_label,show(ev_ebita,'×',1) if ev_ebita is not None else 'Saknas'),
     ('Nettoskuld/EBITDA'+(' ('+leverage_period+')' if leverage_period else ''),show(netdebt_ebitda,'×',2) if netdebt_ebitda is not None and leverage_period else 'Saknas'),
-    ('Direktavkastning (12 mån)',show(dividend_yield,' %',1) if dividend_yield is not None else 'Saknas')
+    ('Direktavkastning (R12'+(' '+dividend_period if dividend_period else '')+')',show(dividend_yield,' %',1) if dividend_yield is not None else 'Saknas')
 ]
 # Sector-aware overview: do not present operating metrics as applicable to investment holdings.
 if valuation_result.get('category') in ('Investmentbolag / kapitalförvaltning','Kapitalförvaltare'):
@@ -8779,8 +8788,8 @@ with four:
     current=v.get('price')
     fair=v.get('target')
     if current and current>0:
-        dy=trailing_dividend_yield(ticker,current)
-        st.metric('Historisk direktavkastning (12 månader)',show(dy,' %',2))
+        dy,dy_period=dividend_yield,dividend_period
+        st.metric('Historisk direktavkastning (R12'+(' '+dy_period if dy_period else '')+')',show(dy,' %',2))
         if dy is not None and fair is not None and not v.get('audit'):
             st.metric('Illustrativ totalavkastning vid uppnått modellvärde inom ett år',show((fair/current-1)*100+dy,' %',1))
             st.caption('Antar oförändrad kontantutdelning och att modellvärdet uppnås inom ett år. Inte en prognos.')
