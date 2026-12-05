@@ -148,6 +148,9 @@ def operating_gap_diagnostics(record, valuation, today):
     return {'period':period_status,'currency':currency_status,
             'primary_fields_missing':[k for k in fields if bd_field(record,k) is None],
             'matched_ebita_evidence':bool(evidence),
+            'r12_ebita_conflict':valuation.get('r12_ebita_conflict') is True,
+            'model_ebita_present':numeric(inputs.get('EBITA')) is not None or numeric(inputs.get('EBITA (beräknad)')) is not None,
+            'model_fcff_status':('missing' if numeric(inputs.get('FCFF')) is None else 'nonpositive' if numeric(inputs.get('FCFF'))<=0 else 'positive'),
             'r12_integrity_rejected':bool(valuation.get('r12_integrity_block')),
             'model_debt_present':numeric(inputs.get('Nettoskuld')) is not None,
             'model_fx_present':numeric(inputs.get('Valutakurs')) is not None,
@@ -233,6 +236,12 @@ def tests():
     assert 'amortization_Of_Intangibles' in diagnostic['primary_fields_missing']
     assert diagnostic['model_debt_present'] and diagnostic['matched_ebita_evidence']
     assert diagnostic['dcf_model_present'] and not diagnostic['ev_model_present']
+    assert diagnostic['model_fcff_status']=='missing' and not diagnostic['model_ebita_present']
+    conflicted={**model,'r12_ebita_conflict':True,'operating_inputs':{'FCFF':0}}
+    assert operating_gap_diagnostics(record,conflicted,today)['r12_ebita_conflict']
+    assert operating_gap_diagnostics(record,conflicted,today)['model_fcff_status']=='nonpositive'
+    assert operating_gap_diagnostics(record,{**model,'operating_inputs':{'FCFF':1,'EBITA':0}},today)['model_ebita_present']
+    assert operating_gap_diagnostics(record,{**model,'operating_inputs':{'FCFF':1}},today)['model_fcff_status']=='positive'
     assert operating_gap_diagnostics(record,{**model,'operating_period':'2026-06-30'},today)['period']=='model-period-mismatch'
     assert operating_gap_diagnostics({**record,'currency':'EUR'},model,today)['currency']=='mismatch'
     assert operating_gap_diagnostics({**record,'report_End_Date':'2025-12-31'},model,today)['period']=='future-or-stale'
@@ -1225,6 +1234,11 @@ if __name__=='__main__':
         try:
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             v=valuation_engine(symbol,info,fin,cash,balance,quick,hist)
+            if v.get('r12_ebita_conflict') is True:
+                inputs=v.get('operating_inputs',v.get('inputs',{}))
+                assert not v.get('r12_ebita_evidence'), 'Rejected EBITA evidence restored'
+                assert numeric(inputs.get('EBITA')) is None and numeric(inputs.get('EBITA (beräknad)')) is None, 'Rejected EBITA restored to model inputs'
+                assert 'EV/EBITA' not in v.get('models',{}), 'Rejected EBITA restored to valuation'
             if v.get('target') is not None:
                 assert info.get('_capital_structure_verified') is True, 'Target with unverified share structure'
                 assert math.isfinite(v['target']) and v['target']>0, 'Invalid target'
