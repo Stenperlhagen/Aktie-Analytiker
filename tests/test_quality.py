@@ -60,6 +60,35 @@ class QualityTests(unittest.TestCase):
         self.assertIn("r12_eps=None if valuation_result.get('r12_integrity_block') or ticker=='SLEEP.ST'",SOURCE)
         self.assertIn("valuation_result['pe_nonpositive']=annual_eps<=0",SOURCE)
 
+    def test_annual_ebita_conflict_is_not_resurrected_by_overview_or_legacy_fallback(self):
+        ns={"math":math}
+        load_function("numeric",ns)
+        load_function("primary_ebita_components_conflict",ns)
+        reason=load_function("overview_ebita_block_reason",ns)
+        self.assertIsNotNone(reason("OTHER.ST",{"annual_ebita_conflict":True}))
+        self.assertIsNone(reason("OTHER.ST",{"annual_ebita_conflict":False}))
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        guard=next(n for n in ast.walk(engine) if isinstance(n,ast.If) and
+                   isinstance(n.test,ast.Name) and n.test.id=="annual_ebita_conflict")
+        selection=compile(ast.Module(body=[guard],type_ignores=[]),"app.py","exec")
+        for ebit,earnings,amort,expected,label in (
+            (100e6,140e6,20e6,100e6,"EBIT"),
+            (100e6,120e6,20e6,120e6,"EBITA"),
+            (100e6,None,-20e6,120e6,"EBITA (beräknad)"),
+            (100e6,None,None,100e6,"EBIT"),
+        ):
+            scope={**ns,"ebit":ebit,"earnings":earnings,"amort":amort,
+                   "earnings_label":"EBITA",
+                   "annual_ebita_conflict":ns["primary_ebita_components_conflict"](ebit,earnings,amort)}
+            exec(selection,scope)
+            self.assertEqual(scope["earnings"],expected)
+            self.assertEqual(scope["earnings_label"],label)
+        self.assertIn("if annual_ebita_conflict and not r12_used:",SOURCE)
+        self.assertIn("allow_report_fallback=(not out.get('annual_ebita_conflict')",SOURCE)
+        self.assertIn("if annual_conflict: ea=None",SOURCE)
+        self.assertIn("ea is not None and period==max(fin.columns)",SOURCE)
+        self.assertIn("da is not None and da>=0: ed=e+da",SOURCE)
+
     def test_primary_ebita_components_reject_unexplained_definition_conflict(self):
         ns={"math":math}
         load_function("numeric",ns)
