@@ -340,6 +340,22 @@ def avanza_market_snapshot(symbol):
                 discovered=discover_ids()
                 if len(discovered)>10: return {},'Avanza: för många kandidater'
                 matches=verify(discovered-ids)
+            # A successful identity response can temporarily omit its quote.
+            # Retry that exact ID once; never combine price/timestamp across responses.
+            if len(matches)==1:
+                iid,data=matches[0]
+                quote=data.get('quote') or {}
+                price=numeric(quote.get('last'))
+                if price is None: price=numeric(quote.get('lastPrice'))
+                timestamp=numeric(quote.get('updated'))
+                if price is None or price<=0 or timestamp is None:
+                    try:
+                        time.sleep(1)
+                        refreshed=verify({iid})
+                        if len(refreshed)==1:
+                            matches=refreshed
+                    except (requests.exceptions.RequestException,ValueError,TypeError):
+                        pass  # Keep the original verified identity, not an unverified price.
         if len(matches)!=1: return {},'Avanza: ingen entydig fyrfältsmatch'
         iid,data=matches[0]
         quote=data.get('quote') or {}
