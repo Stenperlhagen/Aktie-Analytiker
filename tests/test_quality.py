@@ -2951,11 +2951,23 @@ class QualityTests(unittest.TestCase):
         ns={"pd":pd,"math":math,"re":re,"fx_rate":lambda source,dest: 1.0 if source==dest else 10.0}
         load_function("numeric",ns)
         load_function("bd_field",ns)
-        ns["borsapi_r12_records"]=lambda symbol,key: [{"currency":"EUR","earnings_Per_Share":-2}]
+        record={"currency":"EUR","earnings_Per_Share":-2,"report_End_Date":"2026-09-30"}
+        ns["borsapi_r12_records"]=lambda symbol,key: [record]
         r12=load_function("borsapi_r12_eps",ns)
-        self.assertEqual(r12("TEST.ST","key","SEK","EUR"),-20)
-        self.assertIsNone(r12("TEST.ST","key","SEK","SEK"))
-        self.assertIsNone(r12("TEST.ST","key","SEK",None))
+        today="2026-12-05"
+        self.assertEqual(r12("TEST.ST","key","SEK","EUR",today),-20)
+        self.assertIsNone(r12("TEST.ST","key","SEK","SEK",today))
+        self.assertIsNone(r12("TEST.ST","key","SEK",None,today))
+        self.assertIsNone(r12("TEST.ST","key",None,"EUR",today))
+        for bad in (None,"2026-03-31","2026-12-31","invalid"):
+            record["report_End_Date"]=bad
+            self.assertIsNone(r12("TEST.ST","key","SEK","EUR",today))
+        record["report_End_Date"]="2026-09-30"
+        record["earnings_Per_Share"]=0
+        self.assertEqual(r12("TEST.ST","key","SEK","EUR",today),0)
+        self.assertIn("r12_eps=None if valuation_result.get('r12_integrity_block')",SOURCE)
+        self.assertIn("bd_overview=[] if valuation_result.get('r12_integrity_block')",SOURCE)
+        self.assertIn("and not valuation_result.get('r12_integrity_block') and netdebt_ebitda is None:",SOURCE)
         annual=load_function("matched_latest_annual_eps",ns)
         f=pd.DataFrame([[4.0,-2.0],[5.0,3.0]],index=["Diluted EPS","Basic EPS"],columns=pd.to_datetime(["2024-12-31","2025-12-31"]))
         self.assertEqual(annual(f,"EUR","SEK","2026-12-02"),(-20,"2025-12-31"))

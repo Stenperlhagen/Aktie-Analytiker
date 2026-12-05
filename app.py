@@ -5121,12 +5121,17 @@ def report_ebita_extract(website, company, period, currency):
     except Exception: pass
     return None
 
-def borsapi_r12_eps(symbol,api_key,quote_currency,report_currency):
+def borsapi_r12_eps(symbol,api_key,quote_currency,report_currency,as_of=None):
+    """Use only the latest verified R12 period; stale EPS is not current R12."""
     records=borsapi_r12_records(symbol,api_key)
-    if not records or not report_currency: return None
+    if not records or not report_currency or not quote_currency: return None
     record=records[0]
     currency=str(record.get('currency') or '').upper()
     if currency!=report_currency: return None
+    period=pd.to_datetime(record.get('report_End_Date') or record.get('reportEndDate'),errors='coerce',utc=True)
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if pd.isna(period) or pd.isna(today) or not 0<=(today.normalize()-period.normalize()).days<=180:
+        return None
     eps=bd_field(record,'earnings_Per_Share')
     rate=fx_rate(currency,quote_currency)
     return eps*rate if eps is not None and rate and rate>0 else None
@@ -6957,7 +6962,7 @@ if valuation_result.get('pe_ttm') is not None:
     pe_source='Värderingsmotor'
     eps_report_period=None
 # A verified R12 loss or zero EPS must not be hidden by an earlier profitable year.
-r12_eps=borsapi_r12_eps(ticker,borsapi_key(),quote_ccy,report_ccy)
+r12_eps=None if valuation_result.get('r12_integrity_block') else borsapi_r12_eps(ticker,borsapi_key(),quote_ccy,report_ccy)
 if r12_eps is not None and valuation_price is not None and valuation_price>0:
     pe=valuation_price/r12_eps if r12_eps>0 else None
     pe_source='Börsdata R12'
@@ -7044,8 +7049,11 @@ if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and overview_current_report(report_c
     st.caption('Wästbygg: rapporterade R12-värden per 2026-09-30. [Delårsrapport](https://storage.mfn.se/483f4127-3e38-4f38-8898-fd6d6f348c61/delarsrapport-q3-2026-sv.pdf). Aktieantal 175 988 388 och nettoskuld 72 M inkluderar genomförd emission.')
     netdebt_ebitda=None
 # Börsdata R12 overrides only directly supported, comparable metrics.
-bd_overview=borsapi_r12_records(ticker,borsapi_key())
+# A rejected R12 must not reappear via an independent overview read.
+bd_overview=[] if valuation_result.get('r12_integrity_block') else borsapi_r12_records(ticker,borsapi_key())
 bd_overview_period=None
+if valuation_result.get('r12_integrity_block'):
+    st.caption('Börsdata R12: spärrad efter integritetskontroll. Enbart separat avstämda rapportvärden kan visas.')
 if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,str(bd_overview[0].get('currency') or '').upper(),str(bd_overview[0].get('report_End_Date') or bd_overview[0].get('reportEndDate'))[:10]):
     record=bd_overview[0]
     bd_overview_period=str(record.get('report_End_Date') or record.get('reportEndDate'))[:10]
@@ -7102,13 +7110,13 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
                 if ev_ebita is not None:
                     ev_ebita_source='Matchad årsrapport '+str(period)[:10]+'; '+report_ccy
         if ebita is not None and ev_ebita is not None and netdebt_ebitda is not None: break
-if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and borsapi_key():
+if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and borsapi_key() and not valuation_result.get('r12_integrity_block') and netdebt_ebitda is None:
     bd_kpis,bd_kpi_error=borsapi_debt_ebitda_map(borsapi_key())
     bd_identity,_=borsapi_instrument(ticker,borsapi_key())
     bd_ratio=bd_kpis.get(str(bd_identity.get('instrument_id')))
     if bd_ratio is not None:
         netdebt_ebitda=bd_ratio
-        st.caption('Nettoskuld/EBITDA: Börsdata senaste nyckeltalsvärde.')
+        st.caption('Nettoskuld/EBITDA: Börsdata senaste nyckeltalsvärde; separat leverantörsuppgift utan verifierat rapportdatum.')
     else:
         with st.expander('Börsdata – nyckeltalstäckning'):
             st.caption(bd_kpi_error or 'Nettoskuld/EBITDA saknas för matchat instrument i nyckeltalssvaret.')
