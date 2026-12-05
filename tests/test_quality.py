@@ -17,6 +17,23 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_primary_ebita_components_reject_unexplained_definition_conflict(self):
+        ns={"math":math}
+        load_function("numeric",ns)
+        conflict=load_function("primary_ebita_components_conflict",ns)
+        for amort in (20e6,-20e6):
+            self.assertFalse(conflict(100e6,120e6,amort))
+            self.assertFalse(conflict(100e6,121e6,amort))
+            self.assertTrue(conflict(100e6,140e6,amort))
+            self.assertTrue(conflict(100e6,95e6,amort))
+        self.assertFalse(conflict(-100e6,-80e6,20e6))
+        self.assertFalse(conflict(100e6,100e6,0))
+        self.assertFalse(conflict(100e6,None,20e6))
+        self.assertFalse(conflict(100e6,140e6,None))
+        self.assertIn("if not filing and not ebita_conflict and primary_ebita_components_conflict(",SOURCE)
+        self.assertLess(SOURCE.index("if not filing and not ebita_conflict and primary_ebita_components_conflict("),
+                        SOURCE.index("if rebita is None and rebit is not None and not ebita_conflict:"))
+
     def test_borsdata_read_retry_is_bounded_and_respects_cooldown(self):
         import requests
         import time
