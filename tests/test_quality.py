@@ -17,6 +17,46 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_investment_overview_separates_common_equity_pb_from_group_r12_equity(self):
+        ns={"pd":pd,"math":math,"re":re,"fx_rate":lambda source,dest:10 if (source,dest)==("EUR","SEK") else None}
+        for name in ("numeric","bd_field","overview_current_report","_annual_balance_value","matched_annual_bank_roe"):
+            load_function(name,ns)
+        calc=load_function("investment_overview_basis",ns)
+        dates=pd.to_datetime(["2025-12-31","2024-12-31"])
+        fin=pd.DataFrame([[30e6,20e6]],index=["Net Income Common Stockholders"],columns=dates)
+        balance=pd.DataFrame([[100e6,80e6],[150e6,120e6]],index=["Common Stock Equity","Stockholders Equity"],columns=dates)
+        record={"currency":"EUR","report_End_Date":"2026-09-30","total_Equity":160,"profit_To_Equity_Holders":35}
+        info={"_cap_verified":True,"_capital_structure_verified":True,"_common_cap":2e9,"marketCap":2.5e9}
+        today="2026-12-05"
+        def run(rec=record,capital=info,bal=balance,inc=fin,report="EUR",trade="SEK",date=today):
+            return calc(inc,bal,rec,report,trade,capital,date)
+        result=run()
+        self.assertEqual(result["equity"],160e6)
+        self.assertEqual(result["equity_label"],"Eget kapital (koncern)")
+        self.assertEqual(result["equity_period"],"R12 2026-09-30")
+        self.assertEqual(result["profit"],35e6)
+        self.assertEqual(result["profit_period"],"R12 2026-09-30")
+        self.assertEqual(result["pb"],2.0)
+        self.assertEqual(result["pb_period"],"Helår 2025-12-31")
+        self.assertAlmostEqual(result["roe"],100*30/90)
+        self.assertEqual(result["roe_period"],"Helår 2025-12-31")
+        for rec in (dict(record,currency="SEK"),dict(record,report_End_Date="2026-12-31"),dict(record,report_End_Date="2026-03-31"),dict(record,reportEndDate="2026-06-30")):
+            fallback=run(rec)
+            self.assertEqual(fallback["equity"],100e6)
+            self.assertEqual(fallback["profit"],30e6)
+            self.assertEqual(fallback["equity_period"],"Helår 2025-12-31")
+        for bad in (dict(info,_cap_verified=False),dict(info,_capital_structure_verified=False),dict(info,_common_cap=None),dict(info,_common_cap=0)):
+            self.assertIsNone(run(capital=bad)["pb"])
+        group_only=balance.drop(index="Common Stock Equity")
+        self.assertIsNone(run(bal=group_only)["pb"])
+        self.assertIsNone(run(bal=group_only)["roe"])
+        self.assertIsNone(run(trade="DKK")["pb"])
+        self.assertIsNone(run(report=None)["equity"])
+        self.assertIsNone(run(date="2027-12-05")["pb"])
+        zero=run(dict(record,profit_To_Equity_Holders=0))
+        self.assertEqual(zero["profit"],0)
+        self.assertIn("basis=investment_overview_basis(fin,balance,bd_overview[0] if bd_overview_period else None",SOURCE)
+
     def test_bank_records_require_current_report_currency_and_issuer_quarter(self):
         ns={"pd":pd,"math":math,"re":re}
         load_function("overview_current_report",ns)
