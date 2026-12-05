@@ -750,9 +750,12 @@ def fetch(ticker):
                     info['totalRevenue']=filing['verified_net_sales']
                     info['_revenue_source']='Bolagsrapport (avstämd nettoomsättning R12; bredare providerfält ej avstämt)'
             eps=bd_field(rec,'earnings_Per_Share')
-            if eps is not None:
+            eps_period=pd.to_datetime(rec.get('report_End_Date') or rec.get('reportEndDate'),errors='coerce',utc=True)
+            now=pd.Timestamp.now(tz='UTC').normalize()
+            if eps is not None and not pd.isna(eps_period) and 0<=(now-eps_period.normalize()).days<=180:
                 info['trailingEps']=eps
                 info['_eps_currency']=str(rec['currency']).upper()
+                info['_eps_period']=str(eps_period.date())
     if not fin.empty:
         newest=max(fin.columns)
         has_ebita=any(row in fin.index and numeric(fin.at[row,newest]) is not None
@@ -5627,7 +5630,9 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             if value is not None: return value
         return None
     # Trailing EPS must carry explicit report-currency provenance from the primary R12 adapter.
-    eps=val(info,'trailingEps') if report and info.get('_eps_currency')==report else None
+    eps_period=pd.to_datetime(info.get('_eps_period'),errors='coerce',utc=True)
+    eps_current=not pd.isna(eps_period) and 0<=(pd.Timestamp.now(tz='UTC').normalize()-eps_period.normalize()).days<=180
+    eps=val(info,'trailingEps') if report and info.get('_eps_currency')==report and eps_current and not info.get('_r12_integrity_rejected') else None
     eps_fx=fx_rate(report,currency) if eps is not None else None
     out['pe_ttm']=None
     out['pe_period']='R12' if eps is not None else None
@@ -6282,6 +6287,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     if out.get('r12_integrity_block'):
         out['models']={}
         out.pop('reverse_growth',None)
+        out['pe_ttm']=None
+        out['pe_period']=None
+        out['pe_zero']=False
+        out['pe_nonpositive']=False
     if out['models']:
         out['target']=sum(out['models'].values())/len(out['models'])
         out['method']=' + '.join(out['models'])
@@ -6966,13 +6975,16 @@ r12_eps=None if valuation_result.get('r12_integrity_block') else borsapi_r12_eps
 if r12_eps is not None and valuation_price is not None and valuation_price>0:
     pe=valuation_price/r12_eps if r12_eps>0 else None
     pe_source='Börsdata R12'
-elif pe is None and not valuation_result.get('pe_nonpositive') and not valuation_result.get('pe_zero') and price and price>0:
+elif pe is None and not valuation_result.get('r12_integrity_block') and not valuation_result.get('pe_nonpositive') and not valuation_result.get('pe_zero') and valuation_price and valuation_price>0:
     annual=matched_latest_annual_eps(fin,report_ccy,quote_ccy)
     if annual is not None:
         annual_eps,eps_report_period=annual
-        pe=price/annual_eps if annual_eps!=0 else None
+        pe=valuation_price/annual_eps if annual_eps!=0 else None
         valuation_result['pe_zero']=annual_eps==0
         pe_source='Börsdata års-EPS'
+if valuation_result.get('r12_integrity_block'):
+    pe=None
+    pe_source='Saknas'
 if dividend_yield is None: dividend_yield=trailing_dividend_yield(ticker,valuation_price)
  # No unlabelled provider-period fallback for annual ROE or growth.
 if _roic_income and report_ccy and _roic_income[0].get('currency')==report_ccy:
