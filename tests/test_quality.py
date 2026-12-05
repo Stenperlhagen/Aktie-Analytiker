@@ -3108,6 +3108,28 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc(record,"2026-04-30"))
         self.assertIn("if symbol=='SYSR.ST' and rfcff is None:",SOURCE)
 
+    def test_fenix_r12_cash_reference_is_eur_and_not_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("fenix_r12_cash_reference",ns)
+        fcff=load_function("official_r12_fcff",ns)
+        record={"currency":"EUR","revenues":708.7,"net_Sales":708.7,
+                "operating_Income":31.6,"cash_Flow_From_Operating_Activities":64.0}
+        end="2026-09-30"
+        result=calc(record,end)
+        self.assertAlmostEqual(result["cash_reference"],42.1e6,places=3)
+        self.assertNotIn("fcff",result)
+        self.assertIsNone(fcff("FOI-B.ST",record,end))
+        self.assertEqual(calc(dict(record,revenues=719.8),end),result)
+        self.assertIsNone(calc(dict(record,revenues=719.8,net_Sales=None),end))
+        for key,value in (("currency","SEK"),("revenues",730),
+                          ("net_Sales",719.8),("operating_Income",28.6),
+                          ("cash_Flow_From_Operating_Activities",57.8)):
+            self.assertIsNone(calc(dict(record,**{key:value}),end))
+        self.assertIsNone(calc(record,"2026-06-30"))
+        self.assertIn("if symbol=='FOI-B.ST' and rfcff is None:",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
