@@ -2670,6 +2670,30 @@ def systemair_r12_cash_reference(record, period):
             'source':'https://group.systemair.com/files/Main/22134/4388579/systemair_interim-report_q1.pdf',
             'note':'Systemair R12 juli 2026: rapporterat CFO 1 128 Mkr minus totalt nettoinvesteringskassaflöde 906 Mkr = 222 Mkr inklusive förvärv, före finansieringskassaflöden. Avrundade delperioder enligt senaste delårsrapport. Inte FCFF eller brutto-capex; förvärv, leasing, kontanta bruttoinvesteringar och finansiella poster måste avstämmas separat. Inget EBITA härleds från total D&A.'}
 
+def fenix_r12_cash_reference(record, period):
+    """Match consolidated R12 cash after gross cash investment, not unlevered FCFF."""
+    # Fenix Outdoor Q3 2026 pp. 7 and 11, original EUR millions.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='EUR':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    # Total operating income includes other operating income; accept that
+    # definition only alongside independently matched net sales.
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-708.7)>0.3 and
+         (net_sales is None or abs(net_sales-708.7)>0.3 or abs(sales-719.8)>0.3)) or
+        (net_sales is not None and abs(net_sales-708.7)>0.3) or
+        ebit is None or abs(ebit-31.6)>0.3 or
+        ocf is None or abs(ocf-64.0)>0.3):
+        return None
+    # FY2025 + Jan-Sep2026 - Jan-Sep2025, rounded published amounts.
+    cash_capex=(12.8+12.8)+(8.5+7.1)-(10.2+9.1)
+    return {'cash_reference':(64.0-cash_capex)*1e6,
+            'source':'https://attachment.news.eu.nasdaq.com/a9f9754f4f0661fde29b7b04edf895166',
+            'note':'Fenix Outdoor R12 september 2026: operativt kassaflöde 64,0 MEUR minus kontanta bruttoinvesteringar i materiella och immateriella tillgångar 21,9 MEUR = 42,1 MEUR. Exklusive företagsförvärv och försäljningslikvider. Inte FCFF: kassaflödet inkluderar betald skatt och nettoränta, men inte amortering av leasingskulder. Normalisera leasing, koncernomfattning och rörelsekapital före DCF. Ingen EBITA härleds från kombinerade av- och nedskrivningar.'}
+
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
     if symbol=='SVIK.ST':
@@ -5788,6 +5812,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         yubico_cash=yubico_r12_cash_reference(rec,rdate)
                         if yubico_cash:
                             cash_reference=(yubico_cash['cash_reference'],yubico_cash['note'],(yubico_cash['source'],))
+                    if symbol=='FOI-B.ST' and rfcff is None:
+                        fenix_cash=fenix_r12_cash_reference(rec,rdate)
+                        if fenix_cash:
+                            cash_reference=(fenix_cash['cash_reference'],fenix_cash['note'],(fenix_cash['source'],))
                     if symbol=='SYSR.ST' and rfcff is None:
                         systemair_cash=systemair_r12_cash_reference(rec,rdate)
                         if systemair_cash:
