@@ -1861,6 +1861,16 @@ def bd_field(record,key):
     if not values or any(v is None for v in values): return None
     return values[0] if all(v==values[0] for v in values) else None
 
+def primary_ebita_components_conflict(ebit, ebita, amortization):
+    """Reject unexplained disagreement between explicit same-period EBITA and amortization.
+    Inputs are in original currency units; 1.5m allows three rounded million-unit
+    provider fields. Missing components alone do not prove a contradiction.
+    """
+    operating,earnings,amort=map(numeric,(ebit,ebita,amortization))
+    if None in (operating,earnings,amort): return False
+    return abs(earnings-(operating+abs(amort)))>1.5e6
+
+
 def verified_r12_periods(symbol, records, as_of=None):
     """Reject future/invalid dates; correct only an independently reconciled provider date."""
     today=pd.to_datetime(as_of if as_of is not None else dt.date.today(),errors='coerce',utc=True)
@@ -5664,6 +5674,13 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if filing and filing.get('net_debt') is not None:
                         # Use a filing-reconciled, complete debt definition only for this same R12 period.
                         rdebt=filing['net_debt']
+                    if not filing and not ebita_conflict and primary_ebita_components_conflict(
+                            rebit,rebita,ramount('amortization_Of_Intangibles')):
+                        # No reconciled filing explains the contradictory primary definitions.
+                        # Neither reconstruction nor a secondary provider may mask this conflict.
+                        rebita=None
+                        ebita_conflict=True
+                        out['missing'].append('R12: Börsdatas EBITA avviker från EBIT plus separat immateriell amortering; definitionen måste avstämmas.')
                     if rebita is None and rebit is not None and not ebita_conflict:
                         amort=ramount('amortization_Of_Intangibles')
                         if amort is not None: rebita=rebit+abs(amort)
@@ -5787,7 +5804,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             out['fcff_note']=cash_filing['fcff_note']
                             out['fcff_tax_rate']=cash_filing['fcff_tax_rate']
                             out['source']+=' + bolagsrapport (avstämt FCFF)'
-                        if ebita_conflict: out['missing'].append('R12: EBITA i Börsdata och avstämd bolagsrapport motsäger varandra; EBITA spärrad.')
+                        if ebita_conflict: out['missing'].append('R12: motsägande EBITA-underlag utan avstämd definition; EBITA spärrad.')
                         elif rebita is None: out['missing'].append('R12: separat EBITA saknas.')
                         if rfcff is None: out['missing'].append('R12: FCFF saknar komplett underlag.')
                         if rdebt is None: out['missing'].append('R12: nettoskuld saknar komplett underlag.')
