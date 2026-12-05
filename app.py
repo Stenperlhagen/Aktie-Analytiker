@@ -5335,8 +5335,11 @@ def overview_ebita_block_reason(symbol, valuation):
     """The overview must not resurrect operating metrics rejected by the current model."""
     if symbol=='CYNCA.ST':
         return 'IFRS 5: separat immateriell amortering för kvarvarande verksamhet ej verifierad.'
-    if any('EBITA i Börsdata och avstämd bolagsrapport motsäger varandra' in str(issue)
-           for issue in valuation.get('missing',[])):
+    if valuation.get('r12_ebita_conflict') is True or any(
+            marker in str(issue) for issue in valuation.get('missing',[])
+            for marker in ('EBITA i Börsdata och avstämd bolagsrapport motsäger varandra',
+                           'Börsdatas EBITA avviker från EBIT plus separat immateriell amortering',
+                           'motsägande EBITA-underlag utan avstämd definition')):
         return 'Motstridiga R12-källor.'
     if valuation.get('r12_integrity_block'):
         return 'Aktuell R12-period, valuta eller resultatankare ej verifierade.'
@@ -5355,7 +5358,7 @@ def overview_matched_r12_ebita(valuation, report_currency, period, today=None):
     evidence=valuation.get('r12_ebita_evidence') or {}
     if not report_currency or not period or evidence.get('currency')!=report_currency or evidence.get('period')!=period:
         return {}
-    if valuation.get('r12_integrity_block') or not evidence.get('source') or numeric(evidence.get('value')) is None:
+    if valuation.get('r12_integrity_block') or valuation.get('r12_ebita_conflict') is True or not evidence.get('source') or numeric(evidence.get('value')) is None:
         return {}
     date=pd.to_datetime(period,errors='coerce',utc=True)
     now=pd.to_datetime(today if today is not None else pd.Timestamp.now(),errors='coerce',utc=True)
@@ -5856,7 +5859,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             out['fcff_note']=cash_filing['fcff_note']
                             out['fcff_tax_rate']=cash_filing['fcff_tax_rate']
                             out['source']+=' + bolagsrapport (avstämt FCFF)'
-                        if ebita_conflict: out['missing'].append('R12: motsägande EBITA-underlag utan avstämd definition; EBITA spärrad.')
+                        if ebita_conflict:
+                            out['r12_ebita_conflict']=True
+                            out.pop('r12_ebita_evidence',None)
+                            out['missing'].append('R12: motsägande EBITA-underlag utan avstämd definition; EBITA spärrad.')
                         elif rebita is None: out['missing'].append('R12: separat EBITA saknas.')
                         if rfcff is None: out['missing'].append('R12: FCFF saknar komplett underlag.')
                         if rdebt is None: out['missing'].append('R12: nettoskuld saknar komplett underlag.')
