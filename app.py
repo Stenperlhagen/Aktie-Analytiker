@@ -1667,15 +1667,38 @@ def borsapi_key():
     except Exception: return ''
 
 def request_borsdata(url, *, params, timeout):
+    """Bounded retries for idempotent reads; never retry auth or malformed requests."""
     import time
-    response=requests.get(url,params=params,timeout=timeout)
-    if response.status_code==429:
-        retry_after=numeric(response.headers.get('Retry-After'))
-        delay=max(1,retry_after if retry_after is not None else 10)
-        if delay<=15:
-            time.sleep(delay)
+    from email.utils import parsedate_to_datetime
+    slept=0
+    for attempt in range(3):
+        try:
             response=requests.get(url,params=params,timeout=timeout)
-    return response
+        except (requests.Timeout,requests.ConnectionError):
+            if attempt==2:
+                raise
+            delay=1+2*attempt
+        else:
+            status=response.status_code
+            if status not in (408,429,500,502,503,504) or attempt==2:
+                return response
+            header=response.headers.get('Retry-After')
+            if header is not None:
+                seconds=numeric(header)
+                if seconds is None:
+                    try:
+                        seconds=parsedate_to_datetime(header).timestamp()-time.time()
+                    except (ValueError,TypeError,OverflowError,OSError):
+                        return response
+                delay=max(1,seconds)
+            else:
+                delay=10 if status==429 else 1+2*attempt
+            # Respect a longer provider cooldown instead of retrying early.
+            if delay>15 or slept+delay>25:
+                return response
+        time.sleep(delay)
+        slept+=delay
+    raise AssertionError('Unreachable retry state')
 
 @st.cache_data(ttl=86400,show_spinner=False)
 def borsapi_instruments(api_key):
