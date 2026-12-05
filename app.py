@@ -6317,9 +6317,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     if capital_flags:
         out.setdefault('audit',[]).extend(capital_flags)
     if symbol=='WBGR-B.ST':
-        if currency=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
-            out['pe_ttm']=price/(-1.00) if price is not None else None
-            out['pe_zero']=False
+        if currency=='SEK' and 0<=(pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
+            # EPS must come from the shared verified R12 path, not this capital-event snapshot.
             out['roe']=-0.20
         out['emission']={'Tidigare antal aktier':51744264,'Nya aktier inklusive garantiemission':124244124,'Totalt antal aktier':175988388,'Utspädning (%)':124244124/175988388*100,'Emissionsbelopp (rapporterat)':191e6,'Emissionskostnader':27e6,'Nettoskuld efter emission':72e6}
         out['emission_source']='https://storage.mfn.se/483f4127-3e38-4f38-8898-fd6d6f348c61/delarsrapport-q3-2026-sv.pdf'
@@ -6966,21 +6965,24 @@ elif not ebita_block_reason and ebita is None and fin is not None and not fin.em
         if operating is not None and amort is not None:
             ebita=operating+abs(amort)
             break
-if valuation_result.get('pe_ttm') is not None:
-    pe=valuation_result['pe_ttm']
+if valuation_result.get('pe_ttm') is not None or valuation_result.get('pe_nonpositive') or valuation_result.get('pe_zero'):
+    pe=valuation_result.get('pe_ttm')
     pe_source='Värderingsmotor'
     eps_report_period=None
 # A verified R12 loss or zero EPS must not be hidden by an earlier profitable year.
-r12_eps=None if valuation_result.get('r12_integrity_block') else borsapi_r12_eps(ticker,borsapi_key(),quote_ccy,report_ccy)
+r12_eps=None if valuation_result.get('r12_integrity_block') or ticker=='SLEEP.ST' else borsapi_r12_eps(ticker,borsapi_key(),quote_ccy,report_ccy)
 if r12_eps is not None and valuation_price is not None and valuation_price>0:
     pe=valuation_price/r12_eps if r12_eps>0 else None
+    valuation_result['pe_zero']=r12_eps==0
+    valuation_result['pe_nonpositive']=r12_eps<=0
     pe_source='Börsdata R12'
-elif pe is None and not valuation_result.get('r12_integrity_block') and not valuation_result.get('pe_nonpositive') and not valuation_result.get('pe_zero') and valuation_price and valuation_price>0:
+elif pe is None and ticker not in ('WBGR-B.ST','SLEEP.ST') and not valuation_result.get('r12_integrity_block') and not valuation_result.get('pe_nonpositive') and not valuation_result.get('pe_zero') and valuation_price and valuation_price>0:
     annual=matched_latest_annual_eps(fin,report_ccy,quote_ccy)
     if annual is not None:
         annual_eps,eps_report_period=annual
-        pe=valuation_price/annual_eps if annual_eps!=0 else None
+        pe=valuation_price/annual_eps if annual_eps>0 else None
         valuation_result['pe_zero']=annual_eps==0
+        valuation_result['pe_nonpositive']=annual_eps<=0
         pe_source='Börsdata års-EPS'
 if valuation_result.get('r12_integrity_block'):
     pe=None
@@ -7055,9 +7057,7 @@ if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and overview_current_report(report_c
     roe_overview=-20
     opcf=-82e6
     netdebt=72e6
-    # Market capitalization remains governed by the shared capitalization check.
-    pe=valuation_price/(-1.00) if valuation_price is not None else None
-    valuation_result['pe_zero']=False
+    # Market capitalization and P/E remain governed by their shared checks.
     st.caption('Wästbygg: rapporterade R12-värden per 2026-09-30. [Delårsrapport](https://storage.mfn.se/483f4127-3e38-4f38-8898-fd6d6f348c61/delarsrapport-q3-2026-sv.pdf). Aktieantal 175 988 388 och nettoskuld 72 M inkluderar genomförd emission.')
     netdebt_ebitda=None
 # Börsdata R12 overrides only directly supported, comparable metrics.
@@ -7195,10 +7195,11 @@ elif valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade l
 if ticker=='SLEEP.ST':
     pe=None
     pe_source='Saknas'
+    valuation_result['pe_zero']=False
+    valuation_result['pe_nonpositive']=False
     st.caption('P/E och EV/EBITA spärrade: historiska rapporter avser inte den nya koncernen efter Audiowell-förvärvet.')
 pe_period_label=valuation_result.get('pe_period') if pe_source=='Värderingsmotor' else ('R12' if pe_source=='Börsdata R12' else str(eps_report_period)[:4] if eps_report_period else None)
-if ticker=='WBGR-B.ST' and pe_source=='Värderingsmotor': pe_period_label=None
-pe_label='P/E'+(' ('+pe_period_label+')' if pe_period_label and pe is not None else '')
+pe_label='P/E'+(' ('+pe_period_label+')' if pe_period_label and (pe is not None or valuation_result.get('pe_nonpositive') or valuation_result.get('pe_zero')) else '')
 ebita_period_label=None
 if report_fallback and ev_ebita is not None:
     # Report fallback is explicitly described as R12 in the report caption.
@@ -7206,6 +7207,16 @@ if report_fallback and ev_ebita is not None:
 elif ev_ebita is not None and ev_ebita_source.startswith(('Börsdata årsrapport ','Matchad årsrapport ')):
     ebita_period_label=ev_ebita_source.split()[2][:4]
 ev_ebita_label='EV/EBITA'+(' ('+ebita_period_label+')' if ebita_period_label else '')
+def overview_pe_display(pe, zero, nonpositive, source):
+    """Distinguish verified zero/loss from missing EPS; never show an unverified ratio."""
+    if source=='Saknas': return 'Saknas'
+    if zero: return 'Ej definierat (nollvinst)'
+    if nonpositive: return 'Ej meningsfullt (förlust)'
+    value=numeric(pe)
+    if value is not None and value>0: return show(value,'×')
+    if value is not None and value<0: return 'Ej meningsfullt (förlust)'
+    return 'Saknas'
+
 def matched_balance_ratio(frame, numerator_labels, denominator_labels):
     """Use only the latest balance date; never combine rows from different periods."""
     if frame.empty or not len(frame.columns):
@@ -7250,7 +7261,7 @@ overview_items = [
     money_metric('EBITA',ebita),
     ('ROE',show(roe_overview,' %',1) if roe_overview is not None else 'Saknas'),
     money_metric('Operativt kassaflöde',opcf),
-    (pe_label,('Ej definierat (nollvinst)' if r12_eps==0 else 'Ej meningsfullt (förlust)') if pe_source=='Börsdata R12' and r12_eps<=0 else show(pe,'×') if pe is not None and pe>0 else 'Ej meningsfullt (förlust)' if pe is not None and pe<0 else 'Ej definierat (nollvinst)' if valuation_result.get('pe_zero') else 'Saknas'),
+    (pe_label,overview_pe_display(pe,valuation_result.get('pe_zero'),valuation_result.get('pe_nonpositive'),pe_source)),
     (ev_ebita_label,show(ev_ebita,'×',1) if ev_ebita is not None else 'Saknas'),
     ('Nettoskuld/EBITDA',show(netdebt_ebitda,'×',2) if netdebt_ebitda is not None else 'Saknas'),
     ('Direktavkastning (12 mån)',show(dividend_yield,' %',1) if dividend_yield is not None else 'Saknas')
