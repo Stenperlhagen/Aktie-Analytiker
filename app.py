@@ -14,21 +14,24 @@ st.markdown('''<style>.block-container{max-width:1300px;padding-top:2rem}div[dat
 # Swedish large-cap-oriented starter universe. Entries are not asserted to be an exhaustive, live Nasdaq classification.
 GROUPS={
 'Industri': {'ABB':'ABB.ST','Addtech B':'ADDT-B.ST','AFRY':'AFRY.ST','Alfa Laval':'ALFA.ST','Assa Abloy B':'ASSA-B.ST','Atlas Copco A':'ATCO-A.ST','Atlas Copco B':'ATCO-B.ST','Beijer Ref B':'BEIJ-B.ST','Bravida':'BRAV.ST','Bufab':'BUFAB.ST','Epiroc A':'EPI-A.ST','Indutrade':'INDT.ST','Lifco B':'LIFCO-B.ST','Nibe B':'NIBE-B.ST','Saab B':'SAAB-B.ST','Sandvik':'SAND.ST','Securitas B':'SECU-B.ST','Skanska B':'SKA-B.ST','Sweco B':'SWEC-B.ST','Trelleborg B':'TREL-B.ST','Volvo B':'VOLV-B.ST','Volvo A':'VOLV-A.ST','Munters':'MTRS.ST','Mycronic':'MYCR.ST','Loomis':'LOOMIS.ST','NCC B':'NCC-B.ST','Peab B':'PEAB-B.ST','SKF B':'SKF-B.ST','Systemair':'SYSR.ST','Lindab':'LIAB.ST','Alimak':'ALIG.ST','Clas Ohlson B':'CLAS-B.ST','AQ Group':'AQ.ST','Beijer Alma B':'BEIA-B.ST'},
-'Bank och finans': {'Investor B':'INVE-B.ST','Investor A':'INVE-A.ST','Industrivärden C':'INDU-C.ST','SEB A':'SEB-A.ST','Handelsbanken A':'SHB-A.ST','Swedbank A':'SWED-A.ST','Nordea':'NDA-SE.ST','Avanza':'AZA.ST','Nordnet':'SAVE.ST','EQT':'EQT.ST','Latour B':'LATO-B.ST','Lundbergföretagen B':'LUND-B.ST','Kinnevik B':'KINV-B.ST','Bure Equity':'BURE.ST','Sampo':'SAMPO-SDB.ST','Storskogen B':'STOR-B.ST'},
+'Bank och finans': {'Investor B':'INVE-B.ST','Investor A':'INVE-A.ST','Industrivärden C':'INDU-C.ST','SEB A':'SEB-A.ST','Handelsbanken A':'SHB-A.ST','Swedbank A':'SWED-A.ST','Nordea':'NDA-SE.ST','Avanza':'AZA.ST','Nordnet':'SAVE.ST','EQT':'EQT.ST','Latour B':'LATO-B.ST','Lundbergföretagen B':'LUND-B.ST','Kinnevik B':'KINV-B.ST','Bure Equity':'BURE.ST','Sampo':'SAMPO-SEK.ST','Storskogen B':'STOR-B.ST'},
 'Fastigheter': {'Balder B':'BALD-B.ST','Castellum':'CAST.ST','Catena':'CATE.ST','Fabege':'FABG.ST','Sagax B':'SAGA-B.ST','Wallenstam B':'WALL-B.ST','Wihlborgs':'WIHL.ST','Hufvudstaden A':'HUFV-A.ST','Atrium Ljungberg B':'ATRLJ-B.ST','Pandox B':'PNDX-B.ST','NP3 Fastigheter':'NP3.ST','Hemnet':'HEM.ST','Corem B':'CORE-B.ST'},
 'Teknik och telekom': {'Ericsson B':'ERIC-B.ST','Hexagon B':'HEXA-B.ST','Tele2 B':'TEL2-B.ST','Telia':'TELIA.ST','Sinch':'SINCH.ST','Truecaller B':'TRUE-B.ST','Vitec B':'VIT-B.ST','Addnode B':'ANOD-B.ST','Lagercrantz B':'LAGR-B.ST','HMS Networks':'HMS.ST','Yubico':'YUBICO.ST'},
 'Hälsovård': {'AstraZeneca':'AZN.ST','Getinge B':'GETI-B.ST','Sobi':'SOBI.ST','Elekta B':'EKTA-B.ST','Sectra B':'SECT-B.ST','BioArctic B':'BIOA-B.ST','Camurus':'CAMX.ST','Bonesupport':'BONEX.ST','Vitrolife':'VITR.ST','Medicover B':'MCOV-B.ST','AddLife B':'ALIF-B.ST'},
 'Konsument och övrigt': {'H&M B':'HM-B.ST','Evolution':'EVO.ST','Essity B':'ESSITY-B.ST','Axfood':'AXFO.ST','AAK':'AAK.ST','Electrolux B':'ELUX-B.ST','Husqvarna B':'HUSQ-B.ST','Thule':'THULE.ST','Dometic':'DOM.ST','Scandic Hotels':'SHOT.ST','SkiStar B':'SKIS-B.ST','Betsson B':'BETS-B.ST','Embracer B':'EMBRAC-B.ST','Autoliv':'ALIV-SDB.ST','Bilia A':'BILI-A.ST','New Wave B':'NEWA-B.ST','Mips':'MIPS.ST'},
 'Material och skog': {'Boliden':'BOL.ST','SSAB B':'SSAB-B.ST','SCA B':'SCA-B.ST','Holmen B':'HOLM-B.ST','Billerud':'BILL.ST','Stora Enso R':'STE-R.ST','Gränges':'GRNG.ST','Hexpol B':'HPOL-B.ST','Alleima':'ALLEI.ST','Lundin Mining':'LUMI.ST'},
-'Övriga bolag': {'Volati AB':'VOLO.ST','Salix Group':'SALIX.ST','Röko':'ROKO.ST','Asker Healthcare':'ASKER.ST','Verisure':'VSURE.ST','Paradox Interactive':'PDX.ST'}
+'Övriga bolag': {'Volati AB':'VOLO.ST','Salix Group':'SALIX.ST','Röko':'ROKO-B.ST','Asker Healthcare':'ASKER.ST','Verisure':'VSURE.ST','Paradox Interactive':'PDX.ST'}
 }
 CAT={n:(t,g) for g,items in GROUPS.items() for n,t in items.items()}
 
 def numeric(v):
+    # JSON booleans and numpy boolean scalars are flags, not financial amounts.
+    if isinstance(v,bool) or (type(v).__module__=='numpy' and type(v).__name__ in ('bool','bool_')):
+        return None
     try:
         f=float(v)
         return f if math.isfinite(f) else None
-    except (ValueError,TypeError): return None
+    except (ValueError,TypeError,OverflowError): return None
 
 def show(v, suffix='', digits=1):
     v=numeric(v)
@@ -233,61 +236,235 @@ def roic_annual_cashflow(identifier, api_key):
 
 @st.cache_data(ttl=1800,show_spinner=False)
 def avanza_market_snapshot(symbol):
-    """Experimental read-only cross-check. Never assume search result ordering or units."""
+    """Discover by Börsdata ISIN; verify exact orderbook identity before using quotes."""
+    import unicodedata
+    import time
     root='https://www.avanza.se'
-    ticker=symbol.removesuffix('.ST').removesuffix('.CO').replace('-',' ').upper()
-    norm=lambda x: re.sub(r'[^A-Z0-9]','',str(x or '').upper())
-    currency='DKK' if symbol.endswith('.CO') else 'SEK' if symbol.endswith('.ST') else None
+    norm=lambda x: re.sub(r'[^A-Z0-9]','',unicodedata.normalize('NFKD',str(x or '').upper()))
+    identity,error=borsapi_instrument(symbol,borsapi_key())
+    isin=str(identity.get('isin') or '').upper()
+    if not re.fullmatch(r'[A-Z]{2}[A-Z0-9]{9}[0-9]',isin):
+        return {},'Avanza: verifierad Börsdata-ISIN saknas'
+    ticker=norm(symbol.rsplit('.',1)[0])
+    # Exchange announcements corroborate these exceptions to suffix-based defaults.
+    # BOKUS/SUS/SES: Nasdaq First North; VSURE: XSTO trading currency EUR.
+    market='FNSE' if symbol in ('BOKUS.ST','SUS.ST','SES.ST') else 'XCSE' if symbol.endswith('.CO') else 'XSTO' if symbol.endswith('.ST') else None
+    currency='EUR' if symbol=='VSURE.ST' else 'DKK' if symbol.endswith('.CO') else 'SEK' if symbol.endswith('.ST') else None
+    bd_currency=str(identity.get('stockPriceCurrency') or '').upper()
+    if not market or not currency or (bd_currency and bd_currency!=currency):
+        return {},'Avanza: handelsvaluta eller handelsplats ej bekräftad'
+    def venue(x):
+        n=norm(x)
+        if n in ('XSTO','STOCKHOLMSBORSEN','NASDAQSTOCKHOLM','STOCKHOLM'): return 'XSTO'
+        if n in ('FNSE','FIRSTNORTHSTOCKHOLM','FIRSTNORTHSWEDEN','NASDAQFIRSTNORTHGROWTHMARKET'): return 'FNSE'
+        if n in ('XCSE','KOPENHAMNSBORSEN','NASDAQCOPENHAGEN','COPENHAGEN'): return 'XCSE'
+        return None
     try:
         headers={'Accept':'application/json','User-Agent':'EquityLab market data'}
         with requests.Session() as session:
-            response=session.post(root+'/_api/search/filtered-search',json={'query':ticker,'searchFilter':{'types':['STOCK']},'pagination':{'from':0,'size':20}},headers=headers,timeout=8)
-            response.raise_for_status()
-            hits=response.json().get('hits',[])
-            matches={}
-            for hit in hits:
-                inst=hit.get('instrument',hit)
-                if not isinstance(inst,dict): continue
-                if norm(inst.get('tickerSymbol') or inst.get('symbol'))!=norm(ticker): continue
-                iid=str(inst.get('id') or inst.get('orderbookId') or '')
-                if iid.isdigit(): matches[iid]=inst
-            if len(matches)!=1: return {},'Avanza: ingen entydig tickermatch'
-            iid=next(iter(matches))
-            response=session.get(root+'/_api/market-guide/stock/'+iid,headers=headers,timeout=8)
-            response.raise_for_status()
-            data=response.json()
-        listing=data.get('listing',{})
-        quote=data.get('quote',{})
-        if norm(listing.get('tickerSymbol') or listing.get('symbol'))!=norm(ticker):
-            return {},'Avanza: aktieslag kunde inte bekräftas'
-        ccy=listing.get('currency') or quote.get('currency')
-        if ccy!=currency: return {},'Avanza: handelsvaluta kunde inte bekräftas'
+            session.headers.update(headers)
+            def read_request(method, url, **kwargs):
+                # Search POST is a read-only query. Retry only transient transport
+                # or server failures once; never retry an identity mismatch or
+                # authentication failure. Respect an explicit Retry-After.
+                for attempt in range(2):
+                    try:
+                        response=getattr(session,method)(url,**kwargs)
+                    except (requests.exceptions.Timeout,requests.exceptions.ConnectionError):
+                        if attempt: raise
+                        time.sleep(1)
+                        continue
+                    if attempt or response.status_code not in (429,500,502,503,504):
+                        return response
+                    retry_after=response.headers.get('Retry-After')
+                    if retry_after is None:
+                        if response.status_code==429: return response
+                        delay=1
+                    else:
+                        try: delay=int(retry_after)
+                        except (TypeError,ValueError): return response
+                        if not 0<=delay<=5: return response
+                    time.sleep(delay)
+                raise RuntimeError('Avanza read retry exhausted')
+            # The authenticated registry is discovery only: always revalidate the actual detail response.
+            import json
+            from pathlib import Path
+            ids=set()
+            try:
+                entries=json.loads(Path(__file__).with_name('avanza-registry.json').read_text(encoding='utf-8'))['listings']
+                entry=entries.get(symbol,{})
+                candidate=str(entry.get('orderbook_id') or '')
+                if (candidate.isdigit() and entry.get('isin')==isin and
+                    norm(entry.get('ticker'))==ticker and entry.get('currency')==currency and entry.get('market_code')==market):
+                    ids.add(candidate)
+            except (OSError,ValueError,KeyError,TypeError):
+                pass
+            def discover_ids():
+                response=read_request('post',root+'/_api/search/filtered-search',json={'query':isin,'searchFilter':{'types':['STOCK']},'pagination':{'from':0,'size':50}},timeout=12)
+                response.raise_for_status()
+                found=set()
+                def visit(hit,kind=None):
+                    if not isinstance(hit,dict): return
+                    kind=str(hit.get('type') or hit.get('instrumentType') or kind or '').upper()
+                    if kind and kind!='STOCK': return
+                    for field in ('topHits','hits'):
+                        for child in hit.get(field) or []: visit(child,kind)
+                    if isinstance(hit.get('instrument'),dict): visit(hit['instrument'],kind)
+                    path=urllib.parse.urlsplit(str(hit.get('path') or '')).path
+                    match=re.search(r'(?:^|/)(?:om-aktien[.]html|stock)/([0-9]+)(?:/|$)',path)
+                    if match: found.add(match.group(1))
+                    if kind=='STOCK' or hit.get('tickerSymbol'):
+                        for field in ('orderBookId','orderbookId','id'):
+                            value=str(hit.get(field) or '')
+                            if value.isdigit(): found.add(value)
+                for hit in response.json().get('hits') or []: visit(hit)
+                return found
+            def verify(candidates):
+                verified=[]
+                for iid in sorted(candidates):
+                    response=read_request('get',root+'/_api/market-guide/stock/'+iid,timeout=12)
+                    if response.status_code==404: continue
+                    response.raise_for_status()
+                    data=response.json()
+                    listing=data.get('listing') or {}
+                    markets={venue(listing.get(k)) for k in ('marketPlaceCode','marketPlaceName')}-{None}
+                    if (str(data.get('orderbookId'))==iid and str(data.get('isin') or '').upper()==isin and
+                        norm(listing.get('tickerSymbol'))==ticker and listing.get('currency')==currency and markets=={market}):
+                        verified.append((iid,data))
+                return verified
+            # A registry entry is not authoritative after a listing migration.
+            # A failed detail match must trigger exact ISIN rediscovery, not
+            # leave the listing permanently broken until the next registry edit.
+            matches=verify(ids)
+            if not matches:
+                discovered=discover_ids()
+                if len(discovered)>10: return {},'Avanza: för många kandidater'
+                matches=verify(discovered-ids)
+            # A successful identity response can temporarily omit its quote.
+            # Retry that exact ID once; never combine price/timestamp across responses.
+            if len(matches)==1:
+                iid,data=matches[0]
+                quote=data.get('quote') or {}
+                price=numeric(quote.get('last'))
+                if price is None: price=numeric(quote.get('lastPrice'))
+                timestamp=numeric(quote.get('updated'))
+                if price is None or price<=0 or timestamp is None:
+                    try:
+                        time.sleep(1)
+                        refreshed=verify({iid})
+                        if len(refreshed)==1:
+                            matches=refreshed
+                    except (requests.exceptions.RequestException,ValueError,TypeError):
+                        pass  # Keep the original verified identity, not an unverified price.
+        if len(matches)!=1: return {},'Avanza: ingen entydig fyrfältsmatch'
+        iid,data=matches[0]
+        quote=data.get('quote') or {}
         price=numeric(quote.get('last'))
         if price is None: price=numeric(quote.get('lastPrice'))
-        fundamental=data.get('keyIndicators') or data.get('fundamental') or {}
-        raw=fundamental.get('marketCapital') or fundamental.get('marketCap')
-        cap=None
-        # Accept explicit units only; never infer millions from magnitude.
-        if isinstance(raw,dict):
-            unit=str(raw.get('unit') or '').upper()
-            amount=numeric(raw.get('value'))
-            if amount is not None and raw.get('currency')==ccy:
-                if unit in ('MILLION','MILLIONS','MSEK','MDKK'): cap=amount*1e6
-                elif unit in ('ABSOLUTE','SEK','DKK'): cap=amount
-        if price is not None and price<=0: price=None
-        return {'price':price,'market_cap':cap,'currency':ccy,'id':iid,'url':root+'/aktier/om-aktien.html/'+iid},''
+        timestamp=numeric(quote.get('updated'))
+        # Require explicit recent millisecond quote timestamp; identity alone is not a live price.
+        quote_status=('missing_price' if price is None or price<=0 else
+                      'missing_timestamp' if timestamp is None else
+                      'future_timestamp' if time.time()-timestamp/1000<0 else
+                      'stale_timestamp' if time.time()-timestamp/1000>7*86400 else 'fresh')
+        if quote_status!='fresh': price=None
+        return {'price':price,'market_cap':None,'currency':currency,'id':iid,'isin':isin,'market':market,'ticker':str((data.get('listing') or {}).get('tickerSymbol') or ''),'quote_status':quote_status,'quote_timestamp':timestamp if price is not None else None,'verified':True,'url':root+'/aktier/om-aktien.html/'+iid},''
+    except requests.exceptions.HTTPError as exc:
+        status=getattr(exc.response,'status_code',None)
+        return {},'Avanza: HTTP '+str(status) if status is not None else 'Avanza: HTTPError'
     except Exception as exc:
         return {},'Avanza: '+type(exc).__name__
+
+@st.cache_data(ttl=1800,show_spinner=False)
+def yahoo_isin_reverse_match(isin,symbol,expected_exchanges):
+    """Non-fuzzy reverse lookup: return evidence, never guess an ISIN from a name."""
+    normalize=lambda value: re.sub(r'[^A-Z0-9]','',str(value or '').upper())
+    try:
+        quotes=yf.Search(isin,max_results=20,news_count=0,lists_count=0,
+                         include_cb=False,enable_fuzzy_query=False,timeout=8).quotes
+        if not isinstance(quotes,list): return False
+        candidates=[q for q in quotes if isinstance(q,dict) and
+                    q.get('isYahooFinance') is True and
+                    str(q.get('quoteType') or '').upper()=='EQUITY' and
+                    normalize(q.get('exchange')) in expected_exchanges]
+        # A result for another share class on the same venue is ambiguous.
+        if len(candidates)!=1: return False
+        candidate=candidates[0]
+        if str(candidate.get('symbol') or '').upper()!=symbol.upper(): return False
+        returned=str(candidate.get('isin') or '').upper()
+        if returned and returned!=isin: return False
+        return True
+    except Exception:
+        return False
+
+def yahoo_identity_matches(listing,profile,symbol,identity,trade_currency,report_currency=None):
+    """Require a provider-confirmed instrument before consuming any Yahoo data."""
+    isin=str(identity.get('isin') or '').upper()
+    if not re.fullmatch(r'[A-Z]{2}[A-Z0-9]{9}[0-9]',isin):
+        return False
+    if not trade_currency or str(identity.get('stockPriceCurrency') or '').upper()!=trade_currency:
+        return False
+    first_north=symbol in ('BOKUS.ST','SUS.ST','SES.ST')
+    expected=({'FNSE','FIRSTNORTHSTOCKHOLM','FIRSTNORTHSWEDEN'} if first_north else
+              {'CPH','XCSE','COPENHAGEN','NASDAQCOPENHAGEN'} if symbol.endswith('.CO') else
+              {'STO','XSTO','STOCKHOLM','NASDAQSTOCKHOLM'} if symbol.endswith('.ST') else set())
+    normalize=lambda value: re.sub(r'[^A-Z0-9]','',str(value or '').upper())
+    if not (expected and
+            str(profile.get('symbol') or '').upper()==symbol.upper() and
+            str(profile.get('currency') or '').upper()==trade_currency and
+            normalize(profile.get('exchange')) in expected and
+            (report_currency is None or str(profile.get('financialCurrency') or '').upper()==report_currency)):
+        return False
+    try:
+        direct=str(listing.get_isin() or '').upper()
+    except Exception:
+        direct=''
+    # Never override an explicit, conflicting identifier with a search hit.
+    explicit=[str(profile.get('isin') or '').upper(),direct]
+    valid=[v for v in explicit if re.fullmatch(r'[A-Z]{2}[A-Z0-9]{9}[0-9]',v)]
+    if valid: return all(v==isin for v in valid)
+    # Some international listings do not expose an ISIN through get_isin().
+    # Require a live independent Avanza identity plus a unique non-fuzzy
+    # Yahoo response to the exact ISIN, on the already matched venue.
+    av,_=avanza_market_snapshot(symbol)
+    market='FNSE' if first_north else 'XCSE' if symbol.endswith('.CO') else 'XSTO'
+    return bool(av.get('verified') and av.get('isin')==isin and
+                av.get('currency')==trade_currency and av.get('market')==market and
+                yahoo_isin_reverse_match(isin,symbol,tuple(sorted(expected))))
+
+@st.cache_data(ttl=1800,show_spinner=False)
+def matched_yahoo_quote(symbol, identity, trade_currency):
+    """Last resort only: exact instrument, venue, currency and dated close."""
+    isin=str(identity.get('isin') or '').upper()
+    if not re.fullmatch(r'[A-Z]{2}[A-Z0-9]{9}[0-9]',isin):
+        return {},'Yahoo: verifierad ISIN saknas'
+    if not trade_currency or str(identity.get('stockPriceCurrency') or '').upper()!=trade_currency:
+        return {},'Yahoo: handelsvaluta inte verifierad av Börsdata'
+    try:
+        listing=yf.Ticker(symbol)
+        profile=listing.get_info()
+        if not yahoo_identity_matches(listing,profile,symbol,identity,trade_currency):
+            return {},'Yahoo: instrument, valuta eller handelsplats avviker'
+        history=listing.history(period='1mo',interval='1d',auto_adjust=False)
+        if history.empty or 'Close' not in history.columns:
+            return {},'Yahoo: stängningskurs saknas'
+        date=pd.Timestamp(history.index[-1]).date()
+        price=numeric(history['Close'].iloc[-1])
+        if price is None or price<=0 or not 0<=(dt.date.today()-date).days<=7:
+            return {},'Yahoo: stängningskurs ogiltig eller inaktuell'
+        return {'price':price,'date':str(date),'currency':trade_currency,'isin':isin},''
+    except Exception as exc:
+        return {},'Yahoo: '+type(exc).__name__
+
 
 @st.cache_data(ttl=21600,show_spinner=False)
 def yahoo_annual_statements(symbol,trade_currency,report_currency):
     if not report_currency or not trade_currency: return None
     try:
+        identity,_=borsapi_instrument(symbol,borsapi_key())
         listing=yf.Ticker(symbol)
         profile=listing.get_info()
-        if (str(profile.get('symbol') or '').upper()!=symbol.upper() or
-            str(profile.get('currency') or '').upper()!=trade_currency or
-            str(profile.get('financialCurrency') or '').upper()!=report_currency):
+        if not yahoo_identity_matches(listing,profile,symbol,identity,trade_currency,report_currency):
             return None
     except Exception:
         return None
@@ -298,7 +475,7 @@ def yahoo_annual_statements(symbol,trade_currency,report_currency):
             if isinstance(frame,pd.DataFrame) and not frame.empty:
                 frame=frame.copy()
                 frame.columns=pd.to_datetime(frame.columns,errors='coerce',utc=True).tz_localize(None).normalize()
-                frame=frame.loc[:,frame.columns.notna() & ~frame.columns.duplicated()]
+                frame=frame.loc[:,frame.columns.notna() & ~frame.columns.duplicated(keep=False)]
                 statements.append(frame)
                 continue
         except Exception:
@@ -306,16 +483,187 @@ def yahoo_annual_statements(symbol,trade_currency,report_currency):
         statements.append(pd.DataFrame())
     return tuple(statements)
 
+def yahoo_r12_bridge(income, cash, record, period, trailing=False):
+    """Return only explicit components from four exact quarterly periods.
+    Independently reconcile quarterly flows to Börsdata R12 before using them.
+    All statement values are in original reporting currency, not millions.
+    """
+    end=pd.to_datetime(period,errors='coerce')
+    if pd.isna(end) or not income.index.is_unique or not income.columns.is_unique: return {}
+    end=end.normalize()
+    if not end.is_month_end: return {}
+    dates=pd.DatetimeIndex([end] if trailing else [end-pd.offsets.MonthEnd(3*i) for i in range(4)])
+    def total(frame, labels):
+        if not dates.isin(frame.columns).all(): return None
+        for label in labels:
+            if label not in frame.index: continue
+            values=[numeric(frame.at[label,d]) for d in dates]
+            if all(x is not None for x in values): return sum(values)
+        return None
+    def matches(value,key):
+        reference=bd_field(record,key)
+        if value is None or reference is None: return False
+        reference*=1e6
+        return abs(value-reference)<=max(0.5e6,0.02*max(abs(value),abs(reference)))
+    revenue=total(income,['Total Revenue'])
+    ebit=total(income,['Operating Income'])
+    reported_label='Total Operating Income As Reported'
+    reported_ebit=total(income,[reported_label])
+    # A reported EBIT row takes precedence over the standardized/adjusted row.
+    # A partly populated reported series cannot be reconciled as a full R12.
+    if reported_label in income.index and dates.isin(income.columns).all():
+        reported_values=[numeric(income.at[reported_label,d]) for d in dates]
+        if any(v is not None for v in reported_values) and reported_ebit is None: return {}
+    matched_ebit=reported_ebit if reported_ebit is not None else ebit
+    operating_revenue=total(income,['Operating Revenue'])
+    # Yahoo Total Revenue can be consolidated net sales rather than total
+    # operating revenue (other operating income is reported separately).
+    if not ((matches(revenue,'revenues') or matches(revenue,'net_Sales') or
+             matches(operating_revenue,'net_Sales')) and
+            matches(matched_ebit,'operating_Income')): return {}
+    result={}
+    explicit=total(income,['EBITA'])
+    amort=total(income,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'])
+    if explicit is not None:
+        result['ebita']=explicit
+    elif amort is not None:
+        result['ebita']=bd_field(record,'operating_Income')*1e6+abs(amort)
+    if not cash.index.is_unique or not cash.columns.is_unique: return result
+    ocf=total(cash,['Operating Cash Flow','Cash Flow From Continuing Operating Activities'])
+    if not matches(ocf,'cash_Flow_From_Operating_Activities'): return result
+    if 'ebita' not in result:
+        amort=total(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'])
+        if amort is not None:
+            result['ebita']=bd_field(record,'operating_Income')*1e6+abs(amort)
+    if 'ebita' not in result:
+        # Derive intangible amortization only from a coherent D&A split on
+        # the same reconciled cash-flow statement. Never equate total D&A
+        # with amortization, or treat a missing depreciation row as zero.
+        # A depletion-inclusive total requires the matching depletion-inclusive
+        # depreciation line, not a plain depreciation-only line.
+        for da_label,dep_label in (
+            ('Depreciation And Amortization','Depreciation'),
+            ('Depreciation Amortization Depletion','Depreciation And Depletion'),
+        ):
+            if da_label not in cash.index or dep_label not in cash.index or not dates.isin(cash.columns).all():
+                continue
+            pairs=[(numeric(cash.at[da_label,d]),numeric(cash.at[dep_label,d])) for d in dates]
+            if not all(a is not None and b is not None and a>=b>=0 for a,b in pairs):
+                continue
+            amort=sum(a-b for a,b in pairs)
+            # Where the primary source supplies EBITDA, reconcile aggregate
+            # D&A as well; otherwise do not accept inconsistent definitions.
+            provider_ebitda=bd_field(record,'ebitda')
+            provider_ebit=bd_field(record,'operating_Income')
+            if provider_ebitda is not None:
+                reference=(provider_ebitda-provider_ebit)*1e6
+                aggregate=sum(a for a,b in pairs)
+                if reference<0 or abs(aggregate-reference)>max(0.5e6,0.02*max(abs(reference),aggregate)):
+                    continue
+            result['ebita']=provider_ebit*1e6+amort
+            break
+    # A signed aggregate can hide an asset disposal or a negative D&A
+    # observation in one quarter. Do not repair such a contradiction by
+    # taking abs(R12 capex), nor silently switch to a different alias.
+    if dates.isin(cash.columns).all():
+        for label in ('Depreciation And Amortization','Depreciation Amortization Depletion'):
+            if label in cash.index:
+                observations=[numeric(cash.at[label,d]) for d in dates]
+                if any(v is not None and v<0 for v in observations): return result
+        for label in ('Capital Expenditure','Capital Expenditure Reported'):
+            if label in cash.index:
+                observations=[numeric(cash.at[label,d]) for d in dates]
+                present=[v for v in observations if v is not None]
+                if present and min(present)<0<max(present): return result
+    da=total(cash,['Depreciation And Amortization','Depreciation Amortization Depletion'])
+    cap=total(cash,['Capital Expenditure'])
+    if cap is None and dates.isin(cash.columns).all():
+        # The reported-capex alias is not necessarily Yahoo's standardized
+        # capex. Accept it only if every exact period independently ties
+        # to the provider's explicit operating and free cash flow.
+        required=('Capital Expenditure Reported','Operating Cash Flow','Free Cash Flow')
+        if all(label in cash.index for label in required):
+            triples=[tuple(numeric(cash.at[label,d]) for label in required) for d in dates]
+            if all(c is not None and o is not None and f is not None and
+                   abs((o-abs(c))-f)<=max(0.5e6,0.002*max(abs(o),abs(f),abs(c)))
+                   for c,o,f in triples):
+                cap=-sum(abs(c) for c,o,f in triples)
+    wc=total(cash,['Change In Working Capital'])
+    # The primary R12 provider may contain one or two explicit components
+    # even when Yahoo is missing those rows. Both statements have already
+    # been reconciled to the same R12 revenue, EBIT and operating cash flow.
+    # Fill only missing components from explicit primary values; do not
+    # combine contradictory values or derive D&A from an EBITDA proxy.
+    def reconcile_component(secondary,key,magnitude=False,nonnegative=False):
+        primary=bd_field(record,key)
+        primary=primary*1e6 if primary is not None else None
+        if magnitude:
+            primary=abs(primary) if primary is not None else None
+            secondary=abs(secondary) if secondary is not None else None
+        if nonnegative and any(v is not None and v<0 for v in (primary,secondary)):
+            return None
+        if primary is None: return secondary
+        if secondary is not None and abs(primary-secondary)>max(0.5e6,0.002*max(abs(primary),abs(secondary))):
+            return None
+        return primary
+    da=reconcile_component(da,'depreciation_And_Amortization',nonnegative=True)
+    cap=reconcile_component(cap,'capital_Expenditure',magnitude=True)
+    wc=reconcile_component(wc,'change_In_Working_Capital')
+    if all(x is not None for x in (da,cap,wc)):
+        result['fcff']=bd_field(record,'operating_Income')*1e6*(1-0.206)+da-abs(cap)+wc
+    return result
+
+@st.cache_data(ttl=1800,show_spinner=False)
+def matched_yahoo_r12(symbol, trade_currency, report_currency, record, period):
+    if not trade_currency or not report_currency or str(record.get('currency') or '').upper()!=report_currency:
+        return {}
+    try:
+        listing=yf.Ticker(symbol)
+        profile=listing.get_info()
+        identity,_=borsapi_instrument(symbol,borsapi_key())
+        if not yahoo_identity_matches(listing,profile,symbol,identity,trade_currency,report_currency):
+            return {}
+        def frames(attributes):
+            result=[]
+            for attribute in attributes:
+                try:
+                    frame=getattr(listing,attribute).copy()
+                    frame.columns=pd.to_datetime(frame.columns,errors='coerce',utc=True).tz_localize(None).normalize()
+                    frame=frame.loc[:,frame.columns.notna() & ~frame.columns.duplicated(keep=False)]
+                except Exception:
+                    frame=pd.DataFrame()
+                result.append(frame)
+            return result
+        result=yahoo_r12_bridge(*frames(('quarterly_income_stmt','quarterly_cashflow')),record,period)
+        if not all(key in result for key in ('ebita','fcff')):
+            # Yahoo exposes separately dated TTM statements. Reconcile the
+            # complete trailing flows independently; never sum a TTM column
+            # with quarterly observations or accept an undated TTM label.
+            ttm=yahoo_r12_bridge(*frames(('ttm_income_stmt','ttm_cashflow')),record,period,trailing=True)
+            for key,value in ttm.items():
+                result.setdefault(key,value)
+        return result
+    except Exception:
+        return {}
+
 def comparable_yahoo_periods(primary,secondary):
+    """Match annual income periods using explicit consolidated revenue and EBIT."""
     accepted=[]
+    if not all(axis.is_unique for frame in (primary,secondary) for axis in (frame.index,frame.columns)):
+        return pd.DatetimeIndex([])
+    def close(period,left_label,right_label):
+        if left_label not in primary.index or right_label not in secondary.index: return False
+        left,right=numeric(primary.at[left_label,period]),numeric(secondary.at[right_label,period])
+        return left is not None and right is not None and abs(left-right)<=max(0.5e6,0.02*max(abs(left),abs(right)))
     for period in primary.columns.intersection(secondary.columns):
-        anchors=[]
-        for line in ('Total Revenue','Operating Income'):
-            if line not in primary.index or line not in secondary.index: continue
-            left,right=numeric(primary.at[line,period]),numeric(secondary.at[line,period])
-            if left is not None and right is not None:
-                anchors.append(abs(left-right)<=0.02*max(abs(left),abs(right)))
-        if anchors and all(anchors): accepted.append(period)
+        reported_label='Total Operating Income As Reported'
+        ebit_label=(reported_label if reported_label in secondary.index and
+                    numeric(secondary.at[reported_label,period]) is not None else 'Operating Income')
+        if close(period,'Operating Income',ebit_label) and (
+            close(period,'Total Revenue','Total Revenue') or
+            close(period,'Net Sales','Total Revenue') or
+            close(period,'Net Sales','Operating Revenue')):
+            accepted.append(period)
     return pd.DatetimeIndex(accepted)
 
 def fill_matching_statement_periods(primary,secondary,periods):
@@ -387,34 +735,72 @@ def fetch(ticker):
             info['longName']=inst.get('name') or inst.get('longName') or ticker
             info['website']=inst.get('url') or inst.get('website')
             break
-    av,_=avanza_market_snapshot(ticker)
-    if not info.get('currentPrice') and av.get('price') and av.get('currency')==info.get('currency'):
+    av,av_error=avanza_market_snapshot(ticker)
+    if av_error: errors['Avanza']=av_error
+    if not info.get('currentPrice') and av.get('verified') and av.get('price') and av.get('currency')==info.get('currency'):
         info['currentPrice']=av['price']
+        info['regularMarketPrice']=av['price']
+        quick['last_price']=av['price']
         info['_price_source']='Avanza (reserv)'
+    if not info.get('currentPrice'):
+        reserve,reserve_error=matched_yahoo_quote(ticker,identity,info.get('currency'))
+        if reserve_error: errors['Yahoo kurs']=reserve_error
+        if reserve.get('price') is not None:
+            info['currentPrice']=reserve['price']
+            info['regularMarketPrice']=reserve['price']
+            quick['last_price']=reserve['price']
+            info['_price_source']='Yahoo Finance (matchad reserv, stängning '+reserve['date']+')'
     records,r12_error=borsapi_r12_response(ticker,borsapi_key())
     if r12_error: errors['Börsdata R12']=r12_error
+    # Distinguish a rejected primary response from an unavailable endpoint.
+    info['_r12_integrity_rejected']=r12_error=='Inga verifierbara historiska R12-perioder.'
     if records:
         rec=records[0]
         if str(rec.get('currency') or '').upper()==info.get('financialCurrency'):
             for field,key in [('totalRevenue','revenues'),('ebitda','ebitda'),('operatingCashflow','cash_Flow_From_Operating_Activities')]:
                 n=bd_field(rec,key)
                 if n is not None: info[field]=n*1e6
+            if ticker=='SCST.ST':
+                filing=abb_r12_ebita(ticker,rec,str(rec.get('report_End_Date') or rec.get('reportEndDate'))[:10])
+                if filing and filing.get('verified_net_sales') is not None:
+                    info['totalRevenue']=filing['verified_net_sales']
+                    info['_revenue_source']='Bolagsrapport (avstämd nettoomsättning R12; bredare providerfält ej avstämt)'
             eps=bd_field(rec,'earnings_Per_Share')
-            if eps is not None:
+            eps_period=pd.to_datetime(rec.get('report_End_Date') or rec.get('reportEndDate'),errors='coerce',utc=True)
+            now=pd.Timestamp.now(tz='UTC').normalize()
+            if eps is not None and not pd.isna(eps_period) and 0<=(now-eps_period.normalize()).days<=180:
                 info['trailingEps']=eps
                 info['_eps_currency']=str(rec['currency']).upper()
+                info['_eps_period']=str(eps_period.date())
     if not fin.empty:
         newest=max(fin.columns)
         has_ebita=any(row in fin.index and numeric(fin.at[row,newest]) is not None
-                      for row in ('EBITA','Amortization Of Intangibles'))
+                      for row in ('EBITA','Amortization Of Intangibles','Amortization Of Intangibles Income Statement'))
         has_fcff_inputs=all(row in cash.index and newest in cash.columns and numeric(cash.at[row,newest]) is not None
                             for row in ('Capital Expenditure','Depreciation And Amortization','Change In Working Capital'))
         if not (has_ebita and has_fcff_inputs):
             supplemental=yahoo_annual_statements(ticker,info.get('currency'),info.get('financialCurrency'))
             if supplemental:
                 periods=comparable_yahoo_periods(fin,supplemental[0])
-                combined=tuple(fill_matching_statement_periods(primary,secondary,periods)
-                               for primary,secondary in zip((fin,cash,balance),supplemental))
+                # Income agreement alone is not sufficient for cash-flow or
+                # balance-sheet lines: verify the same consolidated statement.
+                def statement_periods(primary,secondary,anchors):
+                    accepted=[]
+                    for period in periods.intersection(primary.columns).intersection(secondary.columns):
+                        pairs=[(numeric(primary.at[a,period]),numeric(secondary.at[b,period]))
+                               for a,b in anchors if a in primary.index and b in secondary.index]
+                        if len(pairs)==len(anchors) and all(
+                            a is not None and b is not None and abs(a-b)<=max(0.5e6,0.02*max(abs(a),abs(b)))
+                            for a,b in pairs):
+                            accepted.append(period)
+                    return pd.DatetimeIndex(accepted)
+                cash_periods=statement_periods(cash,supplemental[1],[
+                    ('Operating Cash Flow','Operating Cash Flow')])
+                balance_periods=statement_periods(balance,supplemental[2],[
+                    ('Total Assets','Total Assets'),('Stockholders Equity','Stockholders Equity')])
+                combined=tuple(fill_matching_statement_periods(primary,secondary,matched)
+                               for primary,secondary,matched in zip((fin,cash,balance),supplemental,
+                                                                    (periods,cash_periods,balance_periods)))
                 if any(not enriched.equals(primary) for enriched,primary in zip(combined,(fin,cash,balance))):
                     fin,cash,balance=combined
                     info['_report_source']='Börsdata Pro+ + Yahoo Finance (matchad årsperiod och valuta)'
@@ -454,13 +840,17 @@ def fetch(ticker):
     info['_cap_source']=capitalization['source']
     info['_cap_warnings']=capitalization['warnings']
     info['_cap_verified']=capitalization['verified']
+    # A provider market cap (KPI 50) is not evidence of the share denominator
+    # or the rights/value of additional equity classes.
+    info['_capital_structure_verified']=capital_structure_verified
     info['_preferred_cap']=capitalization.get('preferred_cap') if capital_structure_verified else None
-    info['_common_cap']=capitalization.get('common_cap')
+    info['_common_cap']=capitalization.get('common_cap') if capital_structure_verified else None
     info['marketCap']=capitalization['market_cap']
     quick['market_cap']=capitalization['market_cap']
-    if capitalization['shares'] is not None:
-        info['sharesOutstanding']=capitalization['shares']
-        quick['shares']=capitalization['shares']
+    # Explicitly overwrite both slots, including None: an unmatched Yahoo
+    # share count must not survive the failed primary-source share check.
+    info['sharesOutstanding']=capitalization['shares'] if capital_structure_verified else None
+    quick['shares']=info['sharesOutstanding']
     return info or {}, history, fin, cash, balance, quick or {}, errors
 
 @st.cache_data(ttl=3600,show_spinner=False)
@@ -500,18 +890,75 @@ def overview_money_metric(label, amount, report_currency, display_currency, rate
     return label+' (M'+currency+')',show(amount/1e6,'',0)
 
 @st.cache_data(ttl=86400,show_spinner=False)
-def trailing_dividend_yield(ticker,price):
-    if not price or price<=0: return None
+def trailing_dividend_yield(ticker,price,report_currency,trade_currency,as_of=None):
+    """Report-based trailing cash dividend yield, explicitly dated and currency-matched."""
+    price=numeric(price)
+    expected_trade='DKK' if ticker.endswith('.CO') else 'SEK' if ticker.endswith('.ST') else None
+    if price is None or price<=0 or not expected_trade or trade_currency!=expected_trade or not report_currency:
+        return None,None
     records=borsapi_r12_records(ticker,borsapi_key())
-    if not records: return None
+    if not records: return None,None
     rec=records[0]
-    currency='DKK' if ticker.endswith('.CO') else 'SEK' if ticker.endswith('.ST') else None
-    rate=fx_rate(str(rec.get('currency') or '').upper(),currency)
-    dividend=bd_field(rec,'dividend')
-    return dividend*rate/price*100 if rate and dividend is not None and dividend>=0 else None
+    currency=str(rec.get('currency') or '').upper()
+    dates=[pd.to_datetime(rec[k],errors='coerce',utc=True)
+           for k in ('report_End_Date','reportEndDate') if rec.get(k) is not None]
+    if not dates or any(pd.isna(d) for d in dates) or len({d.normalize() for d in dates})!=1:
+        return None,None
+    if not overview_current_report(currency,report_currency,dates[0],as_of):
+        return None,None
+    rate=numeric(fx_rate(currency,trade_currency))
+    dividend=numeric(bd_field(rec,'dividend'))
+    if rate is None or rate<=0 or dividend is None or dividend<0: return None,None
+    value=dividend*rate/price*100
+    return (value,dates[0].date().isoformat()) if math.isfinite(value) else (None,None)
+
+def verified_quarter_frames(records, expected_currency, as_of=None):
+    """Original-currency individual quarters, with no ambiguous date or fiscal period."""
+    result={k:pd.DataFrame() for k in ('quarterly_income','quarterly_cash','quarterly_balance','valuation_history')}
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.now(tz='UTC'),errors='coerce',utc=True)
+    currency=str(expected_currency or '').strip().upper()
+    if not isinstance(records,list) or pd.isna(today) or not re.fullmatch(r'[A-Z]{3}',currency):
+        return result
+    today=today.normalize()
+    maps={'quarterly_income':{'Total Revenue':'revenues','Operating Income':'operating_Income','Net Income Common Stockholders':'profit_To_Equity_Holders','Basic EPS':'earnings_Per_Share','EBITA':'ebita'},
+          'quarterly_cash':{'Operating Cash Flow':'cash_Flow_From_Operating_Activities','Free Cash Flow':'free_Cash_Flow'},
+          'quarterly_balance':{'Net Debt':'net_Debt','Stockholders Equity':'total_Equity','Cash And Cash Equivalents':'cash_And_Equivalents','Total Debt':'total_Debt'}}
+    by_date={}
+    rejected=set()
+    observed=set()
+    for rec in records:
+        if not isinstance(rec,dict): continue
+        period=str(rec.get('period'))
+        if period not in ('1','2','3','4'): continue
+        aliases=[pd.to_datetime(rec[k],errors='coerce',utc=True) for k in ('report_End_Date','reportEndDate') if rec.get(k) is not None]
+        dates={d.normalize() for d in aliases if not pd.isna(d)}
+        observed.update(d for d in dates if d<=today)
+        if len(dates)!=1 or any(pd.isna(d) for d in aliases):
+            rejected.update(d for d in dates if d<=today)
+            continue
+        date=next(iter(dates))
+        if date>today: continue
+        if str(rec.get('currency') or '').strip().upper()!=currency:
+            rejected.add(date)
+            continue
+        # Compare actual displayed fields and fiscal quarter, not JSON order.
+        data={label:{k:v if k=='Basic EPS' else v*1e6 for k,field in mapping.items()
+                     if (v:=bd_field(rec,field)) is not None} for label,mapping in maps.items()}
+        candidate=(period,data)
+        if date in by_date and by_date[date]!=candidate: rejected.add(date)
+        else: by_date[date]=candidate
+    # A rejected newest quarter cannot silently become an older "latest" quarter.
+    if observed and max(observed) in rejected: return result
+    dates=sorted(set(by_date)-rejected,reverse=True)
+    fiscal_periods={d.tz_localize(None):int(by_date[d][0]) for d in dates}
+    for label in maps:
+        frame=pd.DataFrame({d.tz_localize(None):by_date[d][1][label] for d in dates}).dropna(how='all')
+        frame.attrs.update(report_currency=currency,fiscal_periods=fiscal_periods)
+        result[label]=frame
+    return result
 
 @st.cache_data(ttl=7200,show_spinner=False)
-def extended_financials(ticker):
+def extended_financials(ticker,expected_currency=None):
     result={k:pd.DataFrame() for k in ('quarterly_income','quarterly_cash','quarterly_balance','valuation_history')}
     identity,error=borsapi_instrument(ticker,borsapi_key())
     iid=identity.get('instrument_id')
@@ -519,19 +966,9 @@ def extended_financials(ticker):
     try:
         response=request_borsdata('https://apiservice.borsdata.se/v1/instruments/'+iid+'/reports/quarter',params={'authKey':borsapi_key(),'maxcount':20,'original':1},timeout=20)
         response.raise_for_status()
-        records=response.json().get('reports',[])
-        records=sorted(records,key=lambda r:str(r.get('report_End_Date') or r.get('reportEndDate')),reverse=True)
-        if not records: return result,{'Börsdata kvartal':'Tomt svar'}
-        currency=records[0].get('currency')
-        maps={'quarterly_income':{'Total Revenue':'revenues','Operating Income':'operating_Income','Net Income Common Stockholders':'profit_To_Equity_Holders','Basic EPS':'earnings_Per_Share','EBITA':'ebita'},'quarterly_cash':{'Operating Cash Flow':'cash_Flow_From_Operating_Activities','Free Cash Flow':'free_Cash_Flow'},'quarterly_balance':{'Net Debt':'net_Debt','Stockholders Equity':'total_Equity','Cash And Cash Equivalents':'cash_And_Equivalents'}}
-        for label,mapping in maps.items():
-            series={}
-            for rec in records:
-                if rec.get('currency')!=currency: continue
-                date=pd.Timestamp(rec.get('report_End_Date') or rec.get('reportEndDate'))
-                if pd.isna(date): continue
-                series[date]={k:v if k=='Basic EPS' else v*1e6 for k,field in mapping.items() if (v:=bd_field(rec,field)) is not None}
-            result[label]=pd.DataFrame(series).dropna(how='all')
+        result=verified_quarter_frames(response.json().get('reports',[]),expected_currency)
+        if not any(not frame.empty for frame in result.values()):
+            return result,{'Börsdata kvartal':'Ingen entydig aktuell kvartalsserie i verifierad rapportvaluta.'}
         return result,{}
     except Exception as exc: return result,{'Börsdata kvartal':type(exc).__name__}
 
@@ -1184,7 +1621,7 @@ st.caption('Automatisk bolagsöversikt · Svenska börsbolag · Egna rapporter �
 ADDITIONAL_COMPANIES = {
     'Bokusgruppen AB':'BOKUS.ST',
     'Attendo':'ATT.ST',
-    'Humana':'HUM.ST',
+     # Humana delisted 2026-10-27: https://www.mfn.se/a/humana/avnotering-av-humana
     'Byggmax':'BMAX.ST',
     'Rusta':'RUSTA.ST',
     'RevolutionRace':'RVRC.ST',
@@ -1201,7 +1638,7 @@ ADDITIONAL_COMPANIES = {
     'Fortnox':'FNOX.ST','Garo':'GARO.ST','Hansa Biopharma':'HNSA.ST',
     'Heba B':'HEBA-B.ST','Hexpol B':'HPOL-B.ST','Instalco':'INSTAL.ST',
     'Inwido':'INWI.ST','Karnov Group':'KAR.ST','Knowit':'KNOW.ST',
-    'Lime Technologies':'LIME.ST','Maha Energy':'MAHA-A.ST','Medcap':'MCAP.ST',
+    'Lime Technologies':'LIME.ST','Keo Capital':'KEOC.ST','Medcap':'MCAP.ST',
     'Midsona B':'MSON-B.ST','MilDef Group':'MILDEF.ST','Momentum Group B':'MMGR-B.ST',
     'Nelly Group':'NELLY.ST','Nolato B':'NOLA-B.ST','OEM International B':'OEM-B.ST',
     'Scandi Standard':'SCST.ST','Scandic Hotels':'SHOT.ST','Scandinavian Enviro Systems':'SES.ST',
@@ -1209,7 +1646,7 @@ ADDITIONAL_COMPANIES = {
     'SinterCast':'SINT.ST','Sleep Cycle':'SLEEP.ST','Softronic B':'SOF-B.ST',
     'Solid Försäkring':'SFAB.ST','Stillfront Group':'SF.ST','Storytel B':'STORY-B.ST',
     'Studsvik':'SVIK.ST','Surgical Science':'SUS.ST','SynAct Pharma':'SYNACT.ST',
-    'Avarda Bank':'AVARDA.ST','Tobii Dynavox':'TDVOX.ST','Troax Group':'TROAX.ST',
+    'Avarda Bank':'AVARDA.ST','Dynavox Group':'DYVOX.ST','Troax Group':'TROAX.ST',
     'Cynca Nordic':'CYNCA.ST','VBG Group B':'VBG-B.ST','Volati AB':'VOLO.ST',
     'Wästbygg Gruppen B':'WBGR-B.ST','XANO Industri B':'XANO-B.ST'
 }
@@ -1223,7 +1660,7 @@ INVESTMENT_TICKERS={
     'KINV-B.ST','BURE.ST','EQT.ST'
 }
 BANK_TICKERS={'SEB-A.ST','SHB-A.ST','SWED-A.ST','NDA-SE.ST','AZA.ST','SAVE.ST','AVARDA.ST'}
-INSURANCE_TICKERS={'SAMPO-SDB.ST','SFAB.ST'}
+INSURANCE_TICKERS={'SAMPO-SEK.ST','SFAB.ST'}
 PROPERTY_TICKERS={
     'BALD-B.ST','CAST.ST','CATE.ST','FABG.ST','SAGA-B.ST','WALL-B.ST',
     'WIHL.ST','HUFV-A.ST','ATRLJ-B.ST','PNDX-B.ST','NP3.ST','CORE-B.ST',
@@ -1233,6 +1670,9 @@ PROPERTY_TICKERS={
 # Datum avser värderingsdatum, inte datum då börskursen hämtades.
 VOLATI_Q3_2026={'ebita_ltm':245_000_000.0,'net_debt':1_331_000_000.0,'ordinary_shares':79_406_571.0,'as_of':'2026-09-30','source':'https://www.mfn.se/a/volati/volati-delarsrapport-januari-september-2026'}
 REPORTED_NAV={
+    'BALD-B.ST':{'nav':97.03,'date':'2026-09-30','source':'https://www.balder.se/om-balder/press/rapporter/10232026-0800/fastighets-ab-balders--publ--del-rsrapport-januari-september-2026','kind':'Långsiktigt substansvärde'},
+    'CATE.ST':{'nav':468.87,'date':'2026-09-30','source':'https://www.catena.se/investerare/pressmeddelanden/?data=https%3A%2F%2Ffeed.mfn.se%2Fv1%2Ffeed%2Fcde4cc06-d748-445a-8d49-b6c023bbc9da%2Fitem%2Fc0495d63-155d-4657-9533-1217cedec34f.html','kind':'EPRA NRV'},
+    'WALL-B.ST':{'nav':65.00,'date':'2026-09-30','source':'https://www.wallenstam.se/sv/om_oss/Press_och_media/finansiella-rapporter/?pressItemId=2487989','kind':'Substansvärde'},
     'INVE-A.ST':{'nav':411.0,'date':'2026-09-30','source':'https://www.mfn.se/cis/a/investor/investor-delarsredogorelse-januari-september-2026-c66c331e.iframe','kind':'Justerat substansvärde'},
     'INVE-B.ST':{'nav':411.0,'date':'2026-09-30','source':'https://www.mfn.se/cis/a/investor/investor-delarsredogorelse-januari-september-2026-c66c331e.iframe','kind':'Justerat substansvärde'},
     'LUND-B.ST':{'nav':644.0,'date':'2026-11-23','source':'https://www.lundbergforetagen.se/sv/press/lundbergs-delarsrapport-januari-september-2026-2500329','kind':'Substansvärde efter uppskjuten skatt'},
@@ -1241,20 +1681,55 @@ REPORTED_NAV={
     'LATO-B.ST':{'nav':223.0,'date':'2026-11-02','source':'https://www.mfn.se/cis/a/latour/delarsrapport-januari-september-2026-d993ea5e.iframe','kind':'Substansvärde'},
     'INDU-C.ST':{'nav':517.0,'date':'2026-09-30','source':'https://mfn.se/a/industrivarden/delarsrapport-1-januari-30-september-2026.iframe','kind':'Substansvärde'}
 }
+def current_reported_nav(symbol, currency, as_of=None):
+    """Published SEK/share reference only; no unlabelled FX or stale report substitution."""
+    record=REPORTED_NAV.get(symbol)
+    if not record or currency!='SEK': return None
+    amount=numeric(record.get('nav'))
+    date=pd.to_datetime(record.get('date'),errors='coerce')
+    today=pd.Timestamp.today().normalize() if as_of is None else pd.Timestamp(as_of).normalize()
+    if (amount is None or amount<=0 or pd.isna(date) or
+        not 0<=(today-date).days<=180 or not record.get('source') or not record.get('kind')):
+        return None
+    return record
+
 def borsapi_key():
     try: return str(st.secrets.get('BORSAPI_API_KEY','')).strip()
     except Exception: return ''
 
 def request_borsdata(url, *, params, timeout):
+    """Bounded retries for idempotent reads; never retry auth or malformed requests."""
     import time
-    response=requests.get(url,params=params,timeout=timeout)
-    if response.status_code==429:
-        retry_after=numeric(response.headers.get('Retry-After'))
-        delay=max(1,retry_after if retry_after is not None else 10)
-        if delay<=15:
-            time.sleep(delay)
+    from email.utils import parsedate_to_datetime
+    slept=0
+    for attempt in range(3):
+        try:
             response=requests.get(url,params=params,timeout=timeout)
-    return response
+        except (requests.Timeout,requests.ConnectionError):
+            if attempt==2:
+                raise
+            delay=1+2*attempt
+        else:
+            status=response.status_code
+            if status not in (408,429,500,502,503,504) or attempt==2:
+                return response
+            header=response.headers.get('Retry-After')
+            if header is not None:
+                seconds=numeric(header)
+                if seconds is None:
+                    try:
+                        seconds=parsedate_to_datetime(header).timestamp()-time.time()
+                    except (ValueError,TypeError,OverflowError,OSError):
+                        return response
+                delay=max(1,seconds)
+            else:
+                delay=10 if status==429 else 1+2*attempt
+            # Respect a longer provider cooldown instead of retrying early.
+            if delay>15 or slept+delay>25:
+                return response
+        time.sleep(delay)
+        slept+=delay
+    raise AssertionError('Unreachable retry state')
 
 @st.cache_data(ttl=86400,show_spinner=False)
 def borsapi_instruments(api_key):
@@ -1343,26 +1818,59 @@ def borsapi_history(symbol,api_key):
         rows=response.json().get('stockPricesList',[])
         frame=pd.DataFrame(rows).rename(columns={'d':'Date','c':'Close','o':'Open','h':'High','l':'Low','v':'Volume'})
         if not {'Date','Close'}.issubset(frame.columns): return pd.DataFrame(),'Börsdata kursformat saknas'
-        frame['Date']=pd.to_datetime(frame['Date'],errors='coerce',utc=True).dt.tz_localize(None)
-        for k in ('Close','Open','High','Low','Volume'):
-            if k in frame: frame[k]=pd.to_numeric(frame[k],errors='coerce')
-        frame=frame.dropna(subset=['Date','Close']).loc[lambda rows: rows['Close']>0]
-        return frame.drop_duplicates('Date',keep='last').set_index('Date').sort_index(),''
+        # Stockprices is a daily series. Never select one of conflicting
+        # closes by response order or admit future observations to the chart.
+        frame['Date']=pd.to_datetime(frame['Date'],errors='coerce',utc=True).dt.normalize().dt.tz_localize(None)
+        fields=[k for k in ('Close','Open','High','Low','Volume') if k in frame]
+        for k in fields:
+            frame[k]=frame[k].map(lambda v: None if isinstance(v,bool) else numeric(v))
+        today=pd.Timestamp.now(tz='UTC').normalize().tz_localize(None)
+        frame=frame.loc[frame['Date'].notna() & (frame['Date']<=today),['Date']+fields]
+        if frame.empty: return pd.DataFrame(),'Börsdata: inga historiska kursdatum'
+        latest_date=frame['Date'].max()
+        # Identical duplicate rows are harmless. Conflicting rows, including
+        # a missing close alongside a valid close, are not verified.
+        frame=frame.drop_duplicates()
+        conflicts=frame.loc[frame.duplicated('Date',keep=False),'Date']
+        invalid=frame.loc[frame['Close'].isna() | (frame['Close']<=0),'Date']
+        rejected=set(conflicts)|set(invalid)
+        if latest_date in rejected:
+            return pd.DataFrame(),'Börsdata: senaste stängningskursen är motstridig eller ogiltig'
+        frame=frame.loc[~frame['Date'].isin(rejected)]
+        return frame.set_index('Date').sort_index(),''
     except Exception as exc: return pd.DataFrame(),type(exc).__name__
 
 def borsapi_annual_frames(symbol,api_key):
     data,error=borsapi_reports(symbol,api_key)
-    records=[]
+    by_date={}
+    conflicting=set()
+    today=pd.Timestamp.now(tz='UTC').normalize()
     for record in data.get('periods',[]):
         if not isinstance(record,dict) or str(record.get('period'))!='5' or not record.get('currency'):
             continue
-        date=pd.to_datetime(record.get('report_End_Date') or record.get('reportEndDate'),errors='coerce',utc=True)
-        if pd.notna(date): records.append((date.tz_localize(None).normalize(),record))
+        aliases=[pd.to_datetime(record[k],errors='coerce',utc=True)
+                 for k in ('report_End_Date','reportEndDate') if record.get(k) is not None]
+        dates={d.normalize() for d in aliases if not pd.isna(d)}
+        if len(dates)!=1 or any(pd.isna(d) for d in aliases):
+            conflicting.update(d.tz_localize(None) for d in dates if d<=today)
+            continue
+        date=next(iter(dates))
+        if date>today: continue
+        date=date.tz_localize(None)
+        # Identical duplicates are harmless; conflicting snapshots cannot overwrite
+        # one another by response order.
+        if date in by_date and by_date[date]!=record:
+            conflicting.add(date)
+        else:
+            by_date[date]=record
+    records=[(date,record) for date,record in by_date.items() if date not in conflicting]
     if not records: return None,error or 'Inga jämförbara årsrapporter'
+    if conflicting and max(conflicting)>=max(date for date,_ in records):
+        return None,'Motstridiga årsrapporter för senaste rapportperiod'
     records.sort(key=lambda pair:pair[0],reverse=True)
     currency=str(records[0][1]['currency']).upper()
     maps=[
-        {'EBITDA':'ebitda','Tax Provision':'tax_Provision','EBITA':'ebita','Amortization Of Intangibles':'amortization_Of_Intangibles','Total Revenue':'revenues','Gross Profit':'gross_Income','Operating Income':'operating_Income','Pretax Income':'profit_Before_Tax','Interest Expense':'interest_Expense','Net Income Common Stockholders':'profit_To_Equity_Holders','Basic EPS':'earnings_Per_Share'},
+        {'EBITDA':'ebitda','Tax Provision':'tax_Provision','EBITA':'ebita','Amortization Of Intangibles':'amortization_Of_Intangibles','Total Revenue':'revenues','Net Sales':'net_Sales','Gross Profit':'gross_Income','Operating Income':'operating_Income','Pretax Income':'profit_Before_Tax','Interest Expense':'interest_Expense','Net Income Common Stockholders':'profit_To_Equity_Holders','Basic EPS':'earnings_Per_Share'},
         {'Invested Capital':'invested_Capital','Total Debt':'total_Debt','Net Debt':'net_Debt','Cash And Cash Equivalents':'cash_And_Equivalents','Stockholders Equity':'total_Equity','Total Assets':'total_Assets','Current Assets':'current_Assets','Current Liabilities':'current_Liabilities','Ordinary Shares Number':'number_Of_Shares'},
         {'Operating Cash Flow':'cash_Flow_From_Operating_Activities','Investing Cash Flow':'cash_Flow_From_Investing_Activities','Financing Cash Flow':'cash_Flow_From_Financing_Activities','Free Cash Flow':'free_Cash_Flow','Capital Expenditure':'capital_Expenditure','Depreciation And Amortization':'depreciation_And_Amortization','Change In Working Capital':'change_In_Working_Capital'}]
     frames=[{} for _ in maps]
@@ -1376,9 +1884,161 @@ def borsapi_annual_frames(symbol,api_key):
     return (currency,*[pd.DataFrame(f).dropna(how='all') for f in frames]),''
 
 def bd_field(record,key):
+    """Read one numeric provider field without order-dependent alias collisions."""
     norm=lambda s: re.sub(r'[^a-z0-9]','',str(s).lower())
-    fields={norm(k):v for k,v in record.items()}
-    return numeric(fields.get(norm(key)))
+    wanted=norm(key)
+    values=[numeric(v) if not isinstance(v,bool) else None
+            for k,v in record.items() if norm(k)==wanted]
+    if not values or any(v is None for v in values): return None
+    return values[0] if all(v==values[0] for v in values) else None
+
+def primary_ebita_components_conflict(ebit, ebita, amortization):
+    """Reject unexplained disagreement between explicit same-period EBITA and amortization.
+    Inputs are in original currency units; 1.5m allows three rounded million-unit
+    provider fields. Missing components alone do not prove a contradiction.
+    """
+    operating,earnings,amort=map(numeric,(ebit,ebita,amortization))
+    if None in (operating,earnings,amort): return False
+    return abs(earnings-(operating+abs(amort)))>1.5e6
+
+
+def verified_r12_periods(symbol, records, as_of=None):
+    """Reject future/invalid dates; correct only an independently reconciled provider date."""
+    today=pd.to_datetime(as_of if as_of is not None else dt.date.today(),errors='coerce',utc=True)
+    if pd.isna(today): return []
+    today=today.normalize()
+    valid=[]
+    conflicting=set()
+    for original in records:
+        if not isinstance(original,dict): continue
+        raw=original.get('report_End_Date') or original.get('reportEndDate')
+        aliases=[pd.to_datetime(original[k],errors='coerce',utc=True)
+                 for k in ('report_End_Date','reportEndDate') if original.get(k) is not None]
+        dates={d.normalize() for d in aliases if not pd.isna(d)}
+        if len(dates)!=1 or any(pd.isna(d) for d in aliases):
+            conflicting.update(d for d in dates if d<=today)
+            continue
+        date=next(iter(dates))
+        record=original
+        if date>today:
+            # Live Rusta R12 payload uses fiscal YEAR 2027 as calendar year
+            # for Q1 ending 31 July 2026. Only this exact observed alias is
+            # accepted, after all five public filing anchors and currency match.
+            # The report was published 9 September 2026.
+            if (symbol!='RUSTA.ST' or date.date().isoformat()!='2027-07-31'
+                    or today<pd.Timestamp('2026-09-09',tz='UTC')):
+                continue
+            evidence=abb_r12_ebita(symbol,original,'2026-07-31')
+            if (not evidence or evidence.get('fcff') is None
+                    or bd_field(original,'net_Sales') is None
+                    or bd_field(original,'revenues') is None):
+                continue
+            record=dict(original)
+            record['_provider_report_end_date']=str(raw)
+            record['_period_verification_source']=evidence['sources'][0]
+            record['report_End_Date']='2026-07-31'
+            if 'reportEndDate' in record: record['reportEndDate']='2026-07-31'
+            date=pd.Timestamp('2026-07-31',tz='UTC')
+        valid.append((date,record))
+    # Prefer the original dated record only when duplicate financial
+    # payloads agree. Never select a conflicting snapshot by response order.
+    valid.sort(key=lambda pair:(pair[0],not bool(pair[1].get('_provider_report_end_date'))),reverse=True)
+    by_date={}
+    def payload(record):
+        metadata={'report_End_Date','reportEndDate','_provider_report_end_date','_period_verification_source'}
+        return {k:v for k,v in record.items() if k not in metadata}
+    for date,record in valid:
+        if date in by_date:
+            if payload(by_date[date])!=payload(record):
+                conflicting.add(date)
+        else:
+            by_date[date]=record
+    # Do not silently replace the newest ambiguous period with an older
+    # report for a current valuation, capitalization or R12 EPS.
+    if conflicting and (not by_date or max(conflicting)>=max(by_date)): return []
+    return [record for date,record in by_date.items() if date not in conflicting]
+
+def matched_primary_quarter_components(record, quarters, period):
+    """Fill only missing R12 components from four exact original-currency quarters.
+    Börsdata documents periods 1–4 as individual quarters, not YTD.
+    Reconcile sales, EBIT and operating cash flow independently before use.
+    Never add balance-sheet stocks or infer zeros from missing flow fields.
+    """
+    end=pd.to_datetime(period,errors='coerce',utc=True)
+    currency=str(record.get('currency') or '').upper()
+    if pd.isna(end) or not end.is_month_end or not currency: return {}
+    end=end.normalize()
+    # A conflicting alias is not a missing field. Do not fill it by
+    # overwriting the canonical key with a reconstructed quarterly total.
+    norm=lambda k: re.sub(r'[^a-z0-9]','',str(k).lower())
+    checked=('revenues','net_Sales','operating_Income','cash_Flow_From_Operating_Activities',
+             'ebita','amortization_Of_Intangibles','depreciation_And_Amortization',
+             'capital_Expenditure','change_In_Working_Capital')
+    def ambiguous(row):
+        return any(sum(norm(k)==norm(key) for k in row)>1 and bd_field(row,key) is None
+                   for key in checked)
+    if ambiguous(record): return {}
+    dates=[end-pd.offsets.MonthEnd(3*i) for i in range(4)]
+    # Validate all date aliases before selecting the desired four quarters.
+    # Otherwise an out-of-window first alias can hide a conflicting snapshot
+    # whose second alias actually points into the valuation window.
+    def date_aliases(row):
+        return [pd.to_datetime(row[k],errors='coerce',utc=True)
+                for k in ('report_End_Date','reportEndDate') if row.get(k) is not None]
+    primary_aliases=date_aliases(record)
+    if any(pd.isna(d) or d.normalize()!=end for d in primary_aliases): return {}
+    by_date={}
+    for q in quarters:
+        if not isinstance(q,dict): continue
+        aliases=date_aliases(q)
+        candidate_dates={d.normalize() for d in aliases if not pd.isna(d)}
+        if not candidate_dates.intersection(dates): continue
+        if len(candidate_dates)!=1 or any(pd.isna(d) for d in aliases): return {}
+        date=next(iter(candidate_dates))
+        if date in by_date or ambiguous(q): return {}
+        if str(q.get('currency') or '').upper()!=currency or str(q.get('period')) not in ('1','2','3','4'): return {}
+        by_date[date]=q
+    if set(by_date)!=set(dates): return {}
+    ordered=[by_date[d] for d in dates]
+    codes=[int(q['period']) for q in ordered]
+    if any(codes[i+1]!=(codes[i]-2)%4+1 for i in range(3)): return {}
+    def total(key):
+        values=[bd_field(q,key) for q in ordered]
+        return sum(values) if all(v is not None for v in values) else None
+    def agrees(a,b):
+        return a is not None and b is not None and abs(a-b)<=max(0.5,0.002*max(abs(a),abs(b)))
+    anchors=('revenues','net_Sales')
+    present=[key for key in anchors if bd_field(record,key) is not None]
+    if not present or not all(agrees(total(key),bd_field(record,key)) for key in present): return {}
+    if not all(agrees(total(key),bd_field(record,key)) for key in ('operating_Income','cash_Flow_From_Operating_Activities')): return {}
+    result={}
+    for key in ('ebita','amortization_Of_Intangibles','depreciation_And_Amortization','capital_Expenditure','change_In_Working_Capital'):
+        value=total(key)
+        if value is None: continue
+        values=[bd_field(q,key) for q in ordered]
+        if key=='depreciation_And_Amortization' and any(v<0 for v in values): continue
+        if key in ('amortization_Of_Intangibles','capital_Expenditure') and min(values)<0<max(values): continue
+        existing=bd_field(record,key)
+        if existing is not None:
+            if not agrees(existing,value): return {}
+        else:
+            result[key]=value
+    return result
+
+@st.cache_data(ttl=1800,show_spinner=False)
+def borsapi_quarter_components(symbol,api_key,record,period):
+    if not api_key: return {}
+    data,_=borsapi_instrument(symbol,api_key)
+    iid=data.get('instrument_id')
+    if not iid: return {}
+    try:
+        response=request_borsdata('https://apiservice.borsdata.se/v1/instruments/'+iid+'/reports/quarter',
+                                  params={'authKey':api_key,'maxcount':8,'original':1},timeout=20)
+        if not response.ok: return {}
+        quarters=response.json().get('reports')
+        return matched_primary_quarter_components(record,quarters,period) if isinstance(quarters,list) else {}
+    except (requests.RequestException,ValueError,AttributeError,TypeError):
+        return {}
 
 @st.cache_data(ttl=1800,show_spinner=False)
 def borsapi_r12_response(symbol,api_key):
@@ -1391,8 +2051,8 @@ def borsapi_r12_response(symbol,api_key):
         if not response.ok: return [],'Börsdata HTTP '+str(response.status_code)
         records=response.json().get('reports')
         if not isinstance(records,list): return [],'Oväntat svarsformat från Börsdata.'
-        valid=[r for r in records if isinstance(r,dict) and (r.get('report_End_Date') or r.get('reportEndDate'))]
-        return sorted(valid,key=lambda r:str(r.get('report_End_Date') or r.get('reportEndDate')),reverse=True),''
+        valid=verified_r12_periods(symbol,records)
+        return valid,'' if valid else 'Inga verifierbara historiska R12-perioder.'
     except (requests.RequestException,ValueError):
         return [],'Börsdata kunde inte nås eller tolkas.'
 
@@ -1424,23 +2084,407 @@ def verified_capitalization(symbol,info,quick,fin,history):
         'BOL.ST':(283962452,'2026-09-30','Boliden Q3: utestående aktier'),
         'WBGR-B.ST':(175988388,'2026-09-30','Wästbygg Q3: efter emission')
     }
-    if symbol in known:
+    # Never fill a missing latest share count with an older quarter: issuance,
+    # buybacks and splits may have changed the denominator between periods.
+    records,share_error=borsapi_r12_response(symbol,borsapi_key()) if borsapi_key() else ([],None)
+    latest=records[0] if records else {}
+    latest_date=str(latest.get('report_End_Date') or latest.get('reportEndDate') or '')[:10]
+    rejected=share_error=='Inga verifierbara historiska R12-perioder.'
+    if symbol in known and not rejected:
         n,d,label=known[symbol]
-        if 0<=(pd.Timestamp.now().normalize()-pd.Timestamp(d)).days<=180:
+        if (not latest_date or d>=latest_date) and 0<=(pd.Timestamp.now().normalize()-pd.Timestamp(d)).days<=180:
             shares,date,source=float(n),d,label
-    if shares is None and borsapi_key():
-        for record in borsapi_r12_records(symbol,borsapi_key()):
-            d=str(record.get('report_End_Date') or record.get('reportEndDate') or '')[:10]
-            try: age=(pd.Timestamp.now().normalize()-pd.Timestamp(d)).days
-            except (ValueError,TypeError): continue
-            n=bd_field(record,'number_Of_Shares')
-            if 0<=age<=180 and n is not None and 0<n<1000000:
-                shares,date,source=n*1e6,d,'Börsdata R12: rapporterat aktieantal'
-                break
+    if shares is None and latest and not rejected:
+        try: age=(pd.Timestamp.now().normalize()-pd.Timestamp(latest_date)).days
+        except (ValueError,TypeError): age=-1
+        n=bd_field(latest,'number_Of_Shares')
+        if 0<=age<=180 and n is not None and 0<n<1000000:
+            shares,date,source=n*1e6,latest_date,'Börsdata R12: rapporterat aktieantal'
+    if symbol in ('HMS.ST','LATO-B.ST'):
+        # HMS/Latour: Q3 closing-share evidence; published average shares
+        # can reconcile a provider denominator but must not replace closing shares.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        if symbol=='HMS.ST':
+            # Q3 pp. 9, 16: 50,318,868 issued less 124,852 treasury shares.
+            # https://attachment.news.eu.nasdaq.com/ae086da81cfdcfe1b81f49ad3c7cf66b3
+            issuer='HMS'
+            outstanding=50318868-124852
+            acceptable=(50.318868,50.194016,50.190,50.139)
+            source_label='HMS Q3: utestående stamaktier'
+            note='HMS: 124 852 egna aktier exkluderas; aktieantal per 2026-09-30, inte realtid.'
+        else:
+            # Q3 pp. 13, 16: 47,586,360 A + 592,253,640 B less 521,750 treasury B.
+            # https://mb.cision.com/Main/487/4418836/4351492.pdf
+            # A/B have identical economic rights (articles of association §6).
+            # https://www.latour.se/sv/bolagsstyrning/bolagsordning
+            issuer='Latour'
+            outstanding=47586360+592253640-521750
+            acceptable=(639.84,639.318250,592.253640,591.731890,640.451250)
+            source_label='Latour Q3: utestående A+B efter egna B'
+            note='Latour: A värderas till noterad B-kurs (proxy); 521 750 egna B exkluderas; aktieantal per 2026-09-30.'
+        count_reconciled=n is None or min(abs(n-v) for v in acceptable)<=0.005+1e-9
+        independent_count=False
+        if (symbol=='HMS.ST' and not count_reconciled and n is not None
+            and abs(n/50.318868-1)<=0.02 and latest_date=='2026-09-30'
+            and str(latest.get('currency') or '').upper()=='SEK' and not rejected
+            and 0<=(pd.Timestamp.now().normalize()-asof).days<=120
+            and str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'):
+            # Independent corroboration: Nasdaq Nordic Q3 trading statistics
+            # confirms 50,318,868 issued shares on 2026-09-30, as does HMS Q3
+            # p. 9; the issuer alone specifies 124,852 treasury shares.
+            # https://attachment.news.eu.nasdaq.com/a6523e62d930191fbef075310095cff38
+            # A bounded provider discrepancy is NOT reconciliation. Accept the
+            # independently corroborated closing count only with matched
+            # consolidated R12 anchors and exact live Avanza listing identity.
+            sales=bd_field(latest,'revenues')
+            net_sales=bd_field(latest,'net_Sales')
+            ebit=bd_field(latest,'operating_Income')
+            ocf=bd_field(latest,'cash_Flow_From_Operating_Activities')
+            if ((sales is not None or net_sales is not None)
+                and (sales is None or min(abs(sales-v) for v in (3937,3956))<=1.5)
+                and (net_sales is None or abs(net_sales-3937)<=1.5)
+                and ebit is not None and abs(ebit-964)<=1.5
+                and ocf is not None and abs(ocf-1148)<=1.5):
+                live,_=avanza_market_snapshot(symbol)
+                independent_count=(live.get('verified') is True
+                    and live.get('quote_status')=='fresh'
+                    and live.get('isin')=='SE0009997018'
+                    and live.get('ticker')=='HMS'
+                    and live.get('market')=='XSTO' and live.get('currency')=='SEK')
+            if independent_count:
+                source_label='HMS Q3 + Nasdaq Q3: utestående stamaktier'
+                notes.append('HMS: Börsdata R12-aktieantal avviker och används inte. Nasdaq Q3 bekräftar emitterat antal; egna aktier enligt bolagsrapport. R12-resultat och Avanza-notering avstämda. https://attachment.news.eu.nasdaq.com/a6523e62d930191fbef075310095cff38')
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',count_reconciled or independent_count),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':issuer+': aktieantal ej verifierat',
+                    'warnings':[issuer+' kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=float(outstanding),'2026-09-30',source_label
+        notes.append(note+' Framtida utspädning ingår inte.')
+    if symbol=='BURE.ST':
+        # Q3 2026 p. 5: 74,195,294 ordinary shares, no ordinary treasury
+        # shares; all 451,023 issued C shares held in treasury.
+        # https://storage.mfn.se/01017bc8-d193-4470-8ac2-f746167501a0/bureequity-2026q3-se.pdf
+        # The issuer's undated share page also confirms the ordinary count,
+        # but lists a different C count; do not treat it as a dated update.
+        # https://www.bure.se/investerare/aktien
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        checks=(
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('report-period',latest_date=='2026-09-30'),
+            ('provider-period-accepted',not rejected),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (74.195294,74.646317,74.501755))<=0.01),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Bure: aktieantal ej verifierat',
+                    'warnings':['Bure kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=74195294.0,'2026-09-30','Bure Q3: utestående stamaktier'
+        notes.append('Bure: egna C-aktier exkluderas; aktieantal per 2026-09-30, inte realtid. Potentiell LTIP-utspädning ingår inte.')
+    if symbol=='MIPS.ST':
+        # Q3 2026 p. 16: 26,497,986 registered and outstanding ordinary shares.
+        # https://storage.mfn.se/4a444208-7865-483a-9b6c-c09a0937d56c/mips-ab-q3-interim-report-january-september-2026.pdf
+        # The authenticated 2026-12-03 probe matches the published/derived
+        # weighted-average range, not the closing count. Q3 p. 7 reports
+        # basic/diluted averages in thousands; derive R12 using calendar days.
+        # A matching average is only a reconciliation check, never the
+        # denominator. Use the independent, later issuer share-count notice.
+        # Issuer notice 2026-11-30: 25,844 new ordinary shares from warrants.
+        # https://www.mfn.se/a/mips/change-in-number-of-shares-and-votes-in-mips-8
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-11-30')
+        r12_basic=(26.491*365-26.491*273+26.492*273)/365
+        r12_diluted=(26.497*365-26.503*273+26.492*273)/365
+        average_match=n is not None and min(abs(n-v) for v in (26.494,26.492,r12_basic,r12_diluted))<=0.002
+        checks=(
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=31),
+            ('report-period',latest_date=='2026-09-30'),
+            ('provider-period-accepted',not rejected),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (26.497986,26.523830))<=0.001 or n in (26.50,26.52) or average_match),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Mips: aktieantal ej verifierat',
+                    'warnings':['Mips kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=26523830.0,'2026-11-30','Mips Q3 och officiell optionsinlösen: stamaktier'
+        if average_match:
+            notes.append('Mips: Börsdata R12-antal förenligt med vägt genomsnitt; ej använt för börsvärdet.')
+        notes.append('Mips: aktieantal per 30 november efter optionsinlösen; potentiell framtida utspädning ingår inte. Skuld- och kassabrygga efter optionsinlösen ej avstämd.')
+    if symbol=='SLEEP.ST':
+        # Issuer 2026-11-30: 92,042,212 new shares for Audiowell; no treasury shares.
+        # https://investors.sleepcycle.com/pressreleases/change-in-the-total-number-of-shares-and-votes-in-sleep-cycle
+        # The Q3 denominator describes the pre-transaction entity only.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-11-30')
+        checks=(
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=31),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+            ('provider-period',not latest_date or latest_date<='2026-11-30'),
+            ('provider-currency',not latest or str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (20.277563,112.319775))<=0.01),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Sleep Cycle: aktieantal ej verifierat',
+                    'warnings':['Sleep Cycle kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=112319775.0,'2026-11-30','Sleep Cycle: officiell apportemission, inga egna aktier'
+        notes.append('Sleep Cycle: Audiowell-förvärv genom omvänt förvärv; historiska resultat avser inte nuvarande koncern.')
+    if symbol=='LUND-B.ST':
+        # AGM 2026: 96m A + 152m B, no treasury shares.
+        # https://www.lundbergforetagen.se/sv/press/kallelse-till-arsstamma-2026-i-l-e-lundbergforetagen-ab-publ-2434619
+        # Q3 pp. 2, 5: issuer market capitalization uses all shares;
+        # no treasury shares at September 30.
+        # https://www.lundbergforetagen.se/sites/default/files/pr/202611232872-1.pdf
+        # A is unlisted; apply the B quote to A as an explicitly marked proxy.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (248.0,152.0))<=0.01),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Lundbergs: aktieantal ej verifierat',
+                    'warnings':['Lundbergs kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=248000000.0,'2026-09-30','Lundbergs årsstämma 2026 och Q3: A+B, inga egna aktier'
+        notes.append('Lundbergs: onoterade A värderas till B-kurs (proxy enligt bolagets börsvärdesprincip); aktieantal per 2026-09-30, inte realtid.')
+    if symbol=='ELAN-B.ST':
+        # AGM notice 2026: 1,814,813 A + 33,542,938 B, no treasury shares.
+        # https://www.elanders.com/sv/press/kallelse-till-elanders-arsstamma-2026/
+        # Q3 p. 12 confirms closing outstanding count 35,358 thousand.
+        # https://storage.mfn.se/e4995e1a-2fbc-406c-856b-c2e673dbbc0b/2026-10-23-elanders-delarsrapport-q3-2026.pdf
+        # A is unlisted, equal dividend rights; B quote is an explicit proxy.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in (35.357751,33.542938))<=0.01),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Elanders: aktieantal ej verifierat',
+                    'warnings':['Elanders kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=35357751.0,'2026-09-30','Elanders årsstämma 2026 och Q3: utestående A+B'
+        notes.append('Elanders: onoterade A värderas till B-kurs (proxy); aktieantal per 2026-09-30, inte realtid.')
+    if symbol=='BACTI-B.ST':
+        # Q3 2026 p. 7: 4,000,000 unlisted A + 31,043,885 listed B,
+        # 715,000 C all repurchased by issuer for LTIP (not outstanding).
+        # https://ir.bactiguard.com/sv/wp-content/uploads/sites/2/bactiguard-bactiguard-delarsrapport-2026-q3-261022.pdf
+        # A/B have equal economic rights; use B quote as proxy for unlisted A.
+        # https://ir.bactiguard.com/corporate-governance/articles-of-association/
+        # Do not let a conflicting provider count or later report silently
+        # fall through to the generic capitalization branch.
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        asof=pd.Timestamp('2026-09-30')
+        acceptable=(35.043885,35.758885,31.043885)
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-reconciled',n is None or min(abs(n-v) for v in acceptable)<=0.01),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(pd.Timestamp.now().normalize()-asof).days<=120),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+        )
+        if not all(passed for _,passed in checks):
+            return {'market_cap':None,'shares':None,'source':'Bactiguard: aktieslag ej verifierade',
+                    'warnings':['Bactiguard kontroll: '+label for label,passed in checks if not passed],
+                    'verified':False}
+        shares,date,source=35043885.0,'2026-09-30','Bactiguard Q3: utestående A+B; egna C exkluderade'
+        notes.append('Bactiguard: onoterade A värderas till B-kurs (proxy); 715 000 egna C exkluderas, potentiell LTIP-utspädning ingår inte.')
+    if symbol in ('SAGA-B.ST','CORE-B.ST','ATCO-A.ST','ATCO-B.ST'):
+        # Distinct listed classes require separate prices on one close.
+        # D shares have limited dividends; never multiply the total share count by the B price.
+        if symbol in ('ATCO-A.ST','ATCO-B.ST'):
+            # Atlas Copco Q3 2026 p. 17; issuer share information confirms ISINs.
+            # https://www.atlascopcogroup.com/content/dam/brands/atlas-copco-group/cision/20261022-en-Q3_2026.pdf
+            # https://www.atlascopcogroup.com/en/investors/atlas-copco-ab-share/share-information
+            issuer='Atlas Copco'
+            asof=pd.Timestamp('2026-09-30')
+            max_age=120
+            classes={
+                'ATCO-A.ST':('SE0017486889',3357576384,38006291),
+                'ATCO-B.ST':('SE0017486897',1560876032,0),
+            }
+        elif symbol=='SAGA-B.ST':
+            # Sagax issuer announcement 2026-11-30:
+            # https://www.sagax.se/press/new-number-votes-2501413
+            issuer='Sagax'
+            asof=pd.Timestamp('2026-11-30')
+            max_age=31
+            classes={
+                'SAGA-A.ST':('SE0004635878',26075263,0),
+                'SAGA-B.ST':('SE0005127818',314372334,2000000),
+                'SAGA-D.ST':('SE0009161052',156261329,0),
+            }
+        else:
+            # Corem Q3 2026 p. 14: issued and treasury counts by class.
+            # https://www.corem.se/app/uploads/2026/10/interim-report-january-september-2026-corem-property-group-ab-publ.pdf
+            # The ordinary buyback programme remains active, so identify
+            # the dated report basis, not a live count.
+            issuer='Corem'
+            asof=pd.Timestamp('2026-09-30')
+            max_age=90
+            classes={
+                'CORE-A.ST':('SE0010714279',90210440,0),
+                'CORE-B.ST':('SE0010714287',1163750254,25000007),
+                'CORE-D.ST':('SE0015961594',7358622,43533),
+                'CORE-PREF.ST':('SE0010714311',12249674,43762),
+            }
+        result={'market_cap':None,'shares':None,'source':issuer+': aktieslag ej verifierade',
+                'warnings':[],'verified':False}
+        today=pd.Timestamp.now().normalize()
+        n=bd_field(latest,'number_Of_Shares')
+        common_classes=[cls for cls in classes if cls.endswith(('-A.ST','-B.ST'))]
+        # Provider count can represent all shares or the A/B aggregate,
+        # issued or outstanding. No acceptance of an unmatched count.
+        # Match the provider's Q3 share count against the Q3 issuer report,
+        # not a subsequent A-to-B conversion. The provider may expose only
+        # the selected B listing. Use that count solely for reconciliation;
+        # total market capitalization still uses every separately verified class.
+        report_classes=classes
+        groups=[list(classes),common_classes]
+        if issuer=='Sagax':
+            # Q3 2026 p. 19: https://www.sagax.se/sites/default/files/pr/20261022-ad9b1b33-471f-44bf-b81a-89aca025e14b-1.pdf
+            report_classes={
+                'SAGA-A.ST':('SE0004635878',26109263,0),
+                'SAGA-B.ST':('SE0005127818',314338334,2000000),
+                'SAGA-D.ST':('SE0009161052',156261329,0),
+            }
+            groups.append(['SAGA-B.ST'])
+        if issuer=='Atlas Copco':
+            groups.append([symbol])
+        acceptable=[sum(report_classes[k][1]-(report_classes[k][2] if net else 0) for k in group)/1e6
+                    for group in groups for net in (False,True)]
+        # Sagax Q3 p. 23 also discloses R12 weighted averages (millions):
+        # A+B 338.4, D 135.1. A provider R12 denominator can reflect these
+        # rather than the closing count. Compare only to published rounding;
+        # never use weighted averages for market cap or current share count.
+        rounded_r12_match=(issuer=='Sagax' and n is not None and
+                           (abs(n-338.4)<=0.05+1e-9 or abs(n-(338.4+135.1))<=0.10+1e-9))
+        # Atlas Copco Q3 p. 9 and Q4 2025 p. 10 publish basic/diluted averages.
+        # R12 uses 273 days of Jan-Sep and 92 days of Oct-Dec, not overlapping periods.
+        # Averages reconcile the denominator definition only; closing counts come from Q3 p. 17.
+        atlas_count_match=False
+        if issuer=='Atlas Copco':
+            r12_basic=(4877.5*273+4869.7*92)/365
+            r12_diluted=(4880.9*273+4873.3*92)/365
+            atlas_count_match=(n is not None and min(abs(n-v) for v in
+                (4879.9,4883.7,4877.5,4880.9,r12_basic,r12_diluted))<=0.06)
+        # Missing provider count is not evidence of conflict. Atlas has exact
+        # issuer closing counts; only allow this independent route if the
+        # matching consolidated R12 income anchors and both live listings agree.
+        atlas_anchors=(issuer=='Atlas Copco' and
+            bd_field(latest,'revenues') is not None and abs(bd_field(latest,'revenues')-176216)<=1.5 and
+            bd_field(latest,'operating_Income') is not None and abs(bd_field(latest,'operating_Income')-35930)<=1.5)
+        atlas_missing_count=atlas_anchors and n is None
+        checks=(
+            ('report-period',latest_date=='2026-09-30'),
+            ('report-currency',str(latest.get('currency') or '').upper()=='SEK'),
+            ('provider-count-present',n is not None or atlas_missing_count),
+            ('provider-count-reconciled',atlas_missing_count or (n is not None and (min(abs(n-v) for v in acceptable)<=0.01 or rounded_r12_match or atlas_count_match))),
+            ('atlas-report-anchors',issuer!='Atlas Copco' or atlas_anchors),
+            ('provider-period-accepted',not rejected),
+            ('issuer-count-date',0<=(today-asof).days<=max_age),
+            ('listing-currency',str(info.get('currency') or quick.get('currency') or '').upper()=='SEK'),
+        )
+        if not all(passed for _,passed in checks):
+            result['warnings'].extend(issuer+' kontroll: '+label for label,passed in checks if not passed)
+            return result
+        closes={}
+        dates=set()
+        for cls,(isin,issued,treasury) in classes.items():
+            ident,error=borsapi_instrument(cls,borsapi_key())
+            if (error or str(ident.get('isin') or '').upper()!=isin or
+                str(ident.get('stockPriceCurrency') or '').upper()!='SEK'):
+                result['warnings'].append(issuer+' kontroll: instrument-identity '+cls)
+                return result
+            frame,error=borsapi_history(cls,borsapi_key())
+            if error or frame.empty or 'Close' not in frame.columns:
+                result['warnings'].append(issuer+' kontroll: quote-missing '+cls)
+                return result
+            close_date=pd.Timestamp(frame.index[-1]).tz_localize(None).normalize()
+            close=numeric(frame.Close.iloc[-1])
+            if close is None or close<=0 or close_date<asof or not 0<=(today-close_date).days<=7:
+                result['warnings'].append(issuer+' kontroll: quote-stale-or-invalid '+cls)
+                return result
+            if issuer=='Atlas Copco':
+                live,live_error=avanza_market_snapshot(cls)
+                live_price=numeric(live.get('price'))
+                if (live_error or live.get('verified') is not True or live.get('isin')!=isin or
+                    re.sub(r'[^A-Z0-9]','',str(live.get('ticker') or '').upper())!=cls.removesuffix('.ST').replace('-','') or
+                    live.get('market')!='XSTO' or live.get('currency')!='SEK' or live.get('quote_status')!='fresh' or
+                    live_price is None or live_price<=0 or abs(live_price/close-1)>0.05):
+                    result['warnings'].append(issuer+' kontroll: Avanza-identitet eller kurs '+cls)
+                    return result
+            dates.add(close_date)
+            closes[cls]=close*(issued-treasury)
+        if len(dates)!=1:
+            result['warnings'].append(issuer+' kontroll: quote-date-mismatch')
+            return result
+        common=sum(closes[cls] for cls in common_classes)
+        separate=sum(value for cls,value in closes.items() if cls not in common_classes)
+        result.update(market_cap=common+separate,common_cap=common,preferred_cap=separate,
+                      shares=sum(classes[cls][1]-classes[cls][2] for cls in common_classes),
+                      source=issuer+' '+str(asof.date())+': aktieslag efter avdrag för egna aktier; Börsdata stängningskurser',
+                      verified=True)
+        if issuer=='Corem':
+            result['warnings'].append('Corem: aktieantal per 2026-09-30; fortsatt återköpsmandat, inte ett realtidsantal.')
+        if issuer=='Atlas Copco':
+            result['warnings'].append('Atlas Copco: A och B värderas separat; 38 006 291 egna A exkluderas. Aktieantal 2026-09-30, inte realtid; potentiell LTIP-utspädning ingår inte.')
+            if atlas_count_match or atlas_missing_count:
+                result['warnings'].append('Atlas Copco: R12-antal är vägt genomsnitt eller saknas; verifierat rapporterat slutantal används i stället.')
+        return result
+    # NP3 has a separate preferential equity claim. The issuer confirmed the
+    # class counts on 2026-06-30 and again in Q3 2026, page 24.
+    # https://www.np3fastigheter.se/en/media/press-releases/2026/change-in-the-number-of-shares-and-votes-in-np3-fastigheter/
+    # https://www.np3fastigheter.se/files/mfn/8cd073ba-e4ae-40a8-9c30-fbbea6535b7f/interim-report-january-september-2026.pdf
+    # Only use the filing in its matching report period and reconcile the
+    # provider count (which may represent all shares or the ordinary class).
+    if symbol=='NP3.ST':
+        shares=source=date=None
+        n=bd_field(latest,'number_Of_Shares')
+        if (not rejected and latest_date=='2026-09-30' and
+            str(latest.get('currency') or '').upper()=='SEK' and
+            0<=(pd.Timestamp.now().normalize()-pd.Timestamp(latest_date)).days<=120 and
+            n is not None and min(abs(n-61.634607),abs(n-131.634607))<=0.01):
+            shares,date,source=61634607.0,latest_date,'NP3 Q3: stamaktier (separat preferensaktie)'
+        np3_share_checks=(('period',latest_date=='2026-09-30'),('currency',str(latest.get('currency') or '').upper()=='SEK'),
+                          ('provider count present',n is not None),('provider count reconciled',n is not None and min(abs(n-61.634607),abs(n-131.634607))<=0.01),
+                          ('provider period accepted',not rejected))
     result={'market_cap':None,'shares':shares,'source':source or 'Aktuellt aktieantal ej verifierat',
             'warnings':[],'verified':False}
     if shares is None:
-        result['warnings'].append('Ingen kontrollerbar aktiestock: Yahoo-börsvärde underkänns.')
+        if symbol=='NP3.ST':
+            result['warnings'].extend('NP3 kontroll: '+label for label,passed in np3_share_checks if not passed)
+        result['warnings'].append('Ingen kontrollerbar aktuell aktiestock: äldre kvartal eller Yahoo-aktieantal används inte.')
         return result
     if price is None or price<=0 or not (info.get('currency') or quick.get('currency')):
         result['warnings'].append('Aktuell aktiekurs eller handelsvaluta saknas.')
@@ -1448,7 +2492,10 @@ def verified_capitalization(symbol,info,quick,fin,history):
     cap=price*shares
     result['common_cap']=cap
     result['preferred_cap']=0.0
-    instruments,_=borsapi_instruments(borsapi_key())
+    instruments,instrument_error=borsapi_instruments(borsapi_key())
+    if instrument_error:
+        result['warnings'].append('Instrumentregistret kunde inte kontrolleras för övriga aktieslag.')
+        return result
     base=symbol.removesuffix('.ST').split('-')[0]
     pref_symbols=set()
     for inst in instruments:
@@ -1457,19 +2504,43 @@ def verified_capitalization(symbol,info,quick,fin,history):
             if raw in (base+' PREF',base+'-PREF',base+'-P',base+' PREF A',base+'-D',base+' D'):
                 pref_symbols.add(raw.replace(' ','-')+'.ST')
     if symbol=='VOLO.ST': pref_symbols.add('VOLO-PREF.ST')
+    if symbol=='NP3.ST': pref_symbols.add('NP3-PREF.ST')
     for pref_symbol in sorted(pref_symbols):
         pref_shares=1603774 if symbol=='VOLO.ST' and pref_symbol=='VOLO-PREF.ST' and date=='2026-09-30' else None
+        if symbol=='NP3.ST' and pref_symbol=='NP3-PREF.ST' and date=='2026-09-30':
+            pref_shares=70000000
+            # Exchange-confirmed preference ISIN; do not infer currency from
+            # the ordinary share or accept a different instrument.
+            # https://view.news.eu.nasdaq.com/view?id=b8367f644cc3ba7e4935a4685724800ca&lang=en&src=cnsRedirect
+            pref_identity,_=borsapi_instrument(pref_symbol,borsapi_key())
+            if (str(pref_identity.get('isin') or '').upper()!='SE0010820514' or
+                str(pref_identity.get('stockPriceCurrency') or '').upper()!='SEK' or
+                str(info.get('currency') or quick.get('currency') or '').upper()!='SEK'):
+                result['warnings'].append('NP3: preferensaktiens ISIN eller handelsvaluta kunde inte verifieras.')
+                return result
         if pref_shares is None:
             result['warnings'].append('Separat aktieslag '+pref_symbol+' kräver verifierat aktieantal; totalt börsvärde spärrat.')
             return result
         pref_history,_=borsapi_history(pref_symbol,borsapi_key())
         if pref_history.empty:
             pref_history=pd.DataFrame()
-        if pref_history.empty or (pd.Timestamp.now().normalize()-pd.Timestamp(pref_history.index[-1]).tz_localize(None).normalize()).days>7:
+        if pref_history.empty or not 0<=(pd.Timestamp.now().normalize()-pd.Timestamp(pref_history.index[-1]).tz_localize(None).normalize()).days<=7:
             result['warnings'].append('Aktuell preferensaktiekurs saknas; totalt börsvärde spärrat.')
             return result
         pref_price=numeric(pref_history.Close.iloc[-1])
-        if pref_price is None or pref_price<=0: return result
+        if pref_price is None or pref_price<=0:
+            result['warnings'].append('Ogiltig preferensaktiekurs; totalt börsvärde spärrat.')
+            return result
+        if symbol=='NP3.ST':
+            if history.empty or pd.Timestamp(history.index[-1]).tz_localize(None).normalize()!=pd.Timestamp(pref_history.index[-1]).tz_localize(None).normalize():
+                result['warnings'].append('NP3: stängningskurser för stam- och preferensaktie måste avse samma handelsdag.')
+                return result
+            common_close=numeric(history.Close.iloc[-1])
+            if common_close is None or common_close<=0:
+                result['warnings'].append('Ogiltig stamaktiekurs; totalt börsvärde spärrat.')
+                return result
+            cap=common_close*shares
+            result['common_cap']=cap
         result['preferred_cap']+=pref_shares*pref_price
     cap+=result['preferred_cap']
     if yahoo_cap and abs(cap/yahoo_cap-1)>0.08:
@@ -1478,7 +2549,7 @@ def verified_capitalization(symbol,info,quick,fin,history):
         notes.append('Tidigare aktieantal avviker över 8 % och används inte.')
     if symbol=='VOLO.ST':
         notes.append('Stamaktier och preferensaktier värderas separat och summeras.')
-    if symbol.endswith(('-A.ST','-B.ST','-C.ST')) or symbol in ('VOLO.ST','SAMPO-SDB.ST'):
+    if symbol.endswith(('-A.ST','-B.ST','-C.ST')) or symbol in ('VOLO.ST','SAMPO-SEK.ST'):
         notes.append('Olika aktieslag kan ha olika kurser: värdet är en approximation.')
     result.update(market_cap=cap,source=source+' '+date,warnings=notes,verified=True)
     return result
@@ -1494,7 +2565,2513 @@ def borsapi_debt_ebitda_map(api_key):
         return result,'' if result else 'Tomt nyckeltalssvar'
     except Exception as exc: return {},type(exc).__name__
 
+def cynca_continuing_cash_reference(record, period):
+    """Reconcile the reported continuing scope; not an FCFF adapter."""
+    # Q3 2026 pp. 2, 10, 15, 19. IFRS 5 restated continuing operations;
+    # use the reported R12 column, not sums of pre-disposal quarters.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-2255)>1) or
+        (net_sales is not None and abs(net_sales-2255)>1) or
+        ebit is None or abs(ebit-(-33))>1 or
+        ocf is None or abs(ocf-125)>1):
+        return None
+    # The report explicitly restates its cash-flow statement for discontinued
+    # operations. The continuing CFO and gross cash capex exclude Flowa.
+    # The interest disclosure is not separately split by continuing/discontinued
+    # operations; do not infer FCFF from the consolidated interest amounts.
+    # Preserve reconciled scope evidence and the company's reported FCF only.
+    return {'continuing_scope_verified':True,'reported_fcf':11e6,
+            'sources':('https://storage.mfn.se/5f4ff27e-f614-4980-9ff3-d9e44cc59737/delarsrapport-q3-2026.pdf',),
+            'fcff_note':'Cynca R12: IFRS 5 omräknad kvarvarande verksamhet. Rapporterat fritt kassaflöde 11 Mkr efter leasingamortering är inte FCFF. Separat ränteavstämning för kvarvarande verksamhet krävs; EBITA inkluderar potentiella nedskrivningar och får inte tolkas som ren amortering.'}
+
+def garo_r12_cash_reference(record, period):
+    """Match the original Q3 consolidated cash-flow statement (SEK m)."""
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        # Q3 p.13 distinguishes net sales 1045.4, total operating income
+        # 1047.2, and separately capitalized production costs 1.0 (SEK m).
+        # Accept the two broader revenue definitions only with an independent
+        # matching net-sales field; EBIT and CFO must still reconcile exactly.
+        (sales is not None and abs(sales-1045.4)>0.3 and
+         (net_sales is None or abs(net_sales-1045.4)>0.3 or
+          min(abs(sales-v) for v in (1047.2,1048.2))>0.3)) or
+        (net_sales is not None and abs(net_sales-1045.4)>0.3) or
+        ebit is None or abs(ebit-(-147.5))>0.3 or
+        ocf is None or abs(ocf-32.0)>0.3):
+        return None
+    # Q3 p.16: interest, tax and other noncash adjustments are combined.
+    # Gross cash capex excludes the separately reported subsidiary investment.
+    return {'reported_fcf':(32.0-14.0-7.2)*1e6,
+            'source':'https://storage.mfn.se/18e9efd6-dd65-4d5d-8823-16daef8ac4c8/interim-report-january-september-2026.pdf',
+            'note':'GARO R12: rapporterat CFO 32,0 minus kontanta bruttoinvesteringar 21,2 = 10,8 Mkr före leasingamortering och förvärv. Inte FCFF: ränta, skatt och övriga icke-kassaposter redovisas tillsammans. Avvecklingen av GARO Entity kräver en ny prognosbas.'}
+
+def xano_r12_cash_reference(record, period):
+    """Match consolidated R12 CFO and other net investing cash flow; not gross capex or FCFF."""
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-3299)>1.5) or
+        (net_sales is not None and abs(net_sales-3299)>1.5) or
+        ebit is None or abs(ebit-206)>1.5 or
+        ocf is None or abs(ocf-201)>1.5):
+        return None
+    return {'reported_fcf':(201-94)*1e6,
+            'source':'https://mb.cision.com/Main/48/4416538/4346037.pdf',
+            'note':'XANO R12: rapporterat CFO 201 Mkr minus övrigt nettoinvesteringskassaflöde 94 Mkr = 107 Mkr, exklusive förvärv. Inte FCFF eller brutto-capex: betald/erhållen ränta, skatt och icke-kassaposter redovisas tillsammans. Veldkamp, leasing och konvertibler måste avstämmas före värdering.'}
+
+def nibe_r12_cash_reference(record, period):
+    """Match NIBE consolidated R12 operating cash flow, not unlevered FCFF."""
+    # Q3 2026 pp. 9-11, SEK m. Use unadjusted consolidated EBIT 4884,
+    # not adjusted operating profit 5062 on the front page.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-42731)>1.5 and
+         (net_sales is None or abs(net_sales-42731)>1.5 or abs(sales-43230)>1.5)) or
+        (net_sales is not None and abs(net_sales-42731)>1.5) or
+        ebit is None or abs(ebit-4884)>1.5 or
+        ocf is None or abs(ocf-(4888+3388-1850))>1.5):
+        return None
+    # FY2025 + Jan-Sep2026 - Jan-Sep2025, using issuer's operating cash
+    # flow definition; investments in existing operations are not proven gross capex.
+    return {'cash_reference':(2888+2444-424)*1e6,
+            'source':'https://storage.mfn.se/ea13897f-3d05-4973-8031-fbc65fa6ad1e/nibe-q3-report-2026-en.pdf',
+            'note':'NIBE R12: rapporterat operativt kassaflöde enligt bolagets definition 4 908 Mkr efter investeringar i befintlig verksamhet, före förvärv. Avrundad R12-summa av delperioder; CFO minus investeringar ger 4 909 Mkr. Inte FCFF: kassaränta, skatt, brutto-capex och leasing är inte separat avstämda. Rapporterat EBIT 4 884 Mkr, inte justerat EBIT 5 062 Mkr. Ingen EBITA härledd från totala avskrivningar.'}
+
+def yubico_r12_cash_reference(record, period):
+    """Match consolidated R12 operating and net investing cash flows, not FCFF."""
+    # Yubico Q3 2026 pp. 2 and 11. All values in original SEK millions.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-2279.5)>0.3) or
+        (net_sales is not None and abs(net_sales-2279.5)>0.3) or
+        ebit is None or abs(ebit-279.1)>0.3 or
+        ocf is None or abs(ocf-416.3)>0.3):
+        return None
+    # The condensed statement does not separate full LTM gross investment,
+    # cash interest and financial noncash adjustments.
+    return {'cash_reference':(416.3-76.4)*1e6,
+            'source':'https://storage.mfn.se/17675872-9122-4aa0-8f09-4abe838534a5/report-interim-report-q3-2026.pdf',
+            'note':'Yubico R12: rapporterat CFO 416,3 Mkr plus nettoinvesteringskassaflöde −76,4 Mkr = 339,9 Mkr före finansieringskassaflöden. Inte FCFF eller brutto-capex: fullständiga bruttoinvesteringar, kontanta räntor och finansiella icke-kassaposter måste särredovisas.'}
+
+def systemair_r12_cash_reference(record, period):
+    """Match consolidated R12 cash flow after all investing, never FCFF."""
+    # Q1 2026/27 pp. 11 and 14, original SEK m. Use latest interim
+    # comparative figures throughout, not the earlier year-end cash-flow table.
+    if str(period)[:10]!='2026-07-31' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-12690)>1.5 and
+         (net_sales is None or abs(net_sales-12690)>1.5 or abs(sales-(12690+235))>1.5)) or
+        (net_sales is not None and abs(net_sales-12690)>1.5) or
+        ebit is None or abs(ebit-1177)>1.5 or
+        ocf is None or abs(ocf-(1163+183-218))>1.5):
+        return None
+    # The condensed statement shows only net investment cash flows,
+    # including acquisitions; gross cash capex is not established.
+    return {'cash_reference':(1163+183-218-668-348+110)*1e6,
+            'source':'https://group.systemair.com/files/Main/22134/4388579/systemair_interim-report_q1.pdf',
+            'note':'Systemair R12 juli 2026: rapporterat CFO 1 128 Mkr minus totalt nettoinvesteringskassaflöde 906 Mkr = 222 Mkr inklusive förvärv, före finansieringskassaflöden. Avrundade delperioder enligt senaste delårsrapport. Inte FCFF eller brutto-capex; förvärv, leasing, kontanta bruttoinvesteringar och finansiella poster måste avstämmas separat. Inget EBITA härleds från total D&A.'}
+
+def fenix_r12_cash_reference(record, period):
+    """Match consolidated R12 cash after gross cash investment, not unlevered FCFF."""
+    # Fenix Outdoor Q3 2026 pp. 7 and 11, original EUR millions.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='EUR':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    # Total operating income includes other operating income; accept that
+    # definition only alongside independently matched net sales.
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-708.7)>0.3 and
+         (net_sales is None or abs(net_sales-708.7)>0.3 or abs(sales-719.8)>0.3)) or
+        (net_sales is not None and abs(net_sales-708.7)>0.3) or
+        ebit is None or abs(ebit-31.6)>0.3 or
+        ocf is None or abs(ocf-64.0)>0.3):
+        return None
+    # FY2025 + Jan-Sep2026 - Jan-Sep2025, rounded published amounts.
+    cash_capex=(12.8+12.8)+(8.5+7.1)-(10.2+9.1)
+    return {'cash_reference':(64.0-cash_capex)*1e6,
+            'source':'https://attachment.news.eu.nasdaq.com/a9f9754f4f0661fde29b7b04edf895166',
+            'note':'Fenix Outdoor R12 september 2026: operativt kassaflöde 64,0 MEUR minus kontanta bruttoinvesteringar i materiella och immateriella tillgångar 21,9 MEUR = 42,1 MEUR. Exklusive företagsförvärv och försäljningslikvider. Inte FCFF: kassaflödet inkluderar betald skatt och nettoränta, men inte amortering av leasingskulder. Normalisera leasing, koncernomfattning och rörelsekapital före DCF. Ingen EBITA härleds från kombinerade av- och nedskrivningar.'}
+
+def karnov_r12_cash_reference(record, period):
+    """Match historical consolidated cash flow, not continuing-scope FCFF."""
+    # Q3 2026 pp. 2, 5, 16: FY2025 + 9M2026 - 9M2025, SEK m.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-2549.0)>0.3) or
+        (net_sales is not None and abs(net_sales-2549.0)>0.3) or
+        ebit is None or abs(ebit-1161.1)>0.3 or
+        ocf is None or abs(ocf-414.2)>0.3):
+        return None
+    # Gross cash acquisitions of tangible and intangible assets only.
+    capex=169.6+154.5-116.2
+    return {'cash_reference':(414.2-capex)*1e6,
+            'source':'https://www.karnovgroup.com/en/wp-content/uploads/sites/2/2025/05/wkr0006-20.pdf',
+            'note':'Karnov R12 september 2026: rapporterat CFO 414,2 Mkr minus kontanta bruttoinvesteringar 207,9 Mkr = 206,3 Mkr före leasingamortering. Inkluderar betald skatt och nettoränta; inte FCFF. Historisk koncernomfattning inkluderar avyttrad EHS-verksamhet. Rapporterat EBIT påverkas av avyttringen, bolagets EBITA exkluderar endast PPA-amortering och justerat EBITA är ett annat mått. Avstäm kvarvarande verksamhet, förvärv, leasing och kapitalstruktur före riktkurs.'}
+
+def official_r12_fcff(symbol, record, period):
+    """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='MYCR.ST':
+        # Q3 2026 pp. 3, 12, 20 and FY2025 p. 3; consolidated SEK m.
+        # Cash capex = FY2025 + 9M2026 - 9M2025, separately for PPE and development.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-9297)>1.5) or
+            (net_sales is not None and abs(net_sales-9297)>1.5) or
+            ebit is None or abs(ebit-2587)>1.5 or
+            ocf is None or abs(ocf-2412)>1.5):
+            return None
+        tax=0.206  # Explicit Swedish model tax, not reported cash tax.
+        da=385
+        wc=-275
+        capex=(64+43-48)+(91+142-50)
+        return {'fcff':(2587*(1-tax)+da+wc-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/c676eee1-11d8-4cae-bdd6-52dc41e0bceb/interim-report-january-september-2026.pdf',
+                           'https://storage.mfn.se/41c3f8b1-a8ec-44f6-9e70-2c87b6e2c154/year-end-report-january-december-2025.pdf'),
+                'fcff_note':'Mycronic R12: historisk EBIT-baserad FCFF-indikation med modellskatt 20,6 %, total D&A, rörelsekapital och separat kontant utvecklings- och materiell investering. Före förvärv och leasingamortering; övriga icke-kassaposter ej återlagda. Normaliserad marginal, ESOP, villkorade köpeskillingar, förvärv och nyttjanderättsinvesteringar behöver avstämmas. Underliggande EBIT inkluderar fler justeringar än immateriell amortering och är inte EBITA.'}
+
+    if symbol=='SVIK.ST':
+        # Q3 2026 pp. 1, 11: consolidated SEK m. FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-923.7)>0.3) or
+            (net_sales is not None and abs(net_sales-923.7)>0.3) or
+            ebit is None or abs(ebit-47.2)>0.3 or
+            ocf is None or abs(ocf-7.3)>0.3):
+            return None
+        tax=0.206
+        noncash=10.7+26.6-2.1
+        wc=69.7-85.8-36.1
+        cash_ppe=27.4+21.3-17.6
+        return {'fcff':(47.2*(1-tax)+noncash+wc-cash_ppe)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/4019/4414238/4335453.pdf',),
+                'fcff_note':'Studsvik R12: negativ historisk FCFF-indikation med modellskatt 20,6 %, rapporterat EBIT, samlade icke-kassaposter, rörelsekapital och rapporterade kontanta materiella investeringar. Ingen separat kontant immateriell investering redovisas i kassaflödesanalysen. Exkluderar företagsförvärv, finansiella tillgångar, ränta och betald skatt. Inte normaliserad prognos: KNXT, avvecklingsfond och avsättningar, leasing och kundförskott måste avstämmas. Ingen EBITA härleds från icke-kassaposter.'}
+
+    if symbol=='SECT-B.ST':
+        # Official six-month 2026/27 report pp. 14 and 16, SEK thousands.
+        # R12 = FY2025/26 + H1 2026/27 - H1 2025/26 (October interim period-end).
+        if str(period)[:10]!='2026-10-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-4106.882),abs(sales-4226.940))>1.0) or
+            (net_sales is not None and abs(net_sales-4106.882)>1.0) or
+            ebit is None or abs(ebit-857.408)>1.0 or
+            ocf is None or abs(ocf-1078.570)>1.0):
+            return None
+        tax=0.206  # Explicit model tax, not reported cash tax.
+        noncash=177794+157915-115777
+        wc=(-4943-161043+521149)+(-20007+4143-325884)-(-2421-26656-133357)
+        gross_capex=103115+85488+48483+67131-53767-16518
+        return {'fcff':(857408*(1-tax)+noncash+wc-gross_capex)*1000,
+                'fcff_tax_rate':tax,
+                'sources':('https://investor.sectra.com/wp-content/uploads/sites/2/2026/11/sectras-six-month-report-2026-20271125.pdf',),
+                'fcff_note':'Sectra R12 oktober 2026: historisk FCFF-indikation med modellskatt 20,6 %, rapporterat EBIT, samlade ej kassaflödespåverkande poster, rörelsekapital och kontanta investeringar i materiella och immateriella tillgångar. Ränta och betald skatt ingår inte i bryggan. Före förvärv och leasingamortering. Kundförskott, incitamentsprogram, nyttjanderättsinvesteringar och minoritetsintressen måste normaliseras; ingen separat EBITA härleds.'}
+
+    if symbol=='GRNG.ST':
+        # Q3 2026 pp. 2 and 16, consolidated SEK m.
+        # R12 = FY2025 + Jan-Sep 2026 - Jan-Sep 2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-34625)>1.5) or
+            (net_sales is not None and abs(net_sales-34625)>1.5) or
+            ebit is None or abs(ebit-1943)>1.5 or
+            ocf is None or abs(ocf-(1342+91-1139))>2.0):
+            return None
+        tax=0.206
+        noncash=852+645-643
+        wc=-853-1893+552
+        gross_capex=773+415-549
+        return {'fcff':(1943*(1-tax)+noncash+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://prod.granges.com/globalassets/05.-investerare/04.-rapporter-och-presentationer/2026/05.-interim-report-q3-2026/granges-q3-2026-interim-report.pdf',),
+                'fcff_note':'Gränges R12: negativ historisk FCFF-indikation med modellskatt 20,6 %, rapporterat EBIT, totala av- och nedskrivningar, rörelsekapital och kontanta bruttoinvesteringar. Räntor redovisas under finansiering och återläggs inte. Inte bolagets alternativa operativa kassaflöde. Inte normaliserat FCFF; nya nyttjanderättsinvesteringar, minoritetsintressen och rörelsekapital måste avstämmas. Ingen EBITA härleds från total D&A.'}
+
+    if symbol=='HUSQ-B.ST':
+        # Q3 2026 p. 11, consolidated original SEK m.
+        # R12 = FY2025 + Jan-Sep 2026 - Jan-Sep 2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        expected_ocf=4202+5605-5761
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-44785)>1.5) or
+            (net_sales is not None and abs(net_sales-44785)>1.5) or
+            ebit is None or abs(ebit-2140)>1.5 or
+            ocf is None or abs(ocf-expected_ocf)>1.5):
+            return None
+        tax=0.206  # Explicit model tax, not reported effective cash tax.
+        noncash=3001+2836-2406
+        restructuring=-584-221+403
+        wc=-169+922-781
+        gross_capex=2258+1333-1627
+        return {'fcff':(2140*(1-tax)+noncash+restructuring+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.husqvarnagroup.com/sites/husqvarna/files/pr/202610207142-1.pdf',),
+                'fcff_note':('Husqvarna R12: historisk FCFF-indikation utifrån rapporterat EBIT, modellskatt 20,6 %, '
+                             'ej kassaflödespåverkande poster, betalda omstruktureringskostnader, rörelsekapital '
+                             'och kontanta bruttoinvesteringar. Finansnetto och betald skatt ersätts inte med ett '
+                             'antaget räntebelopp; modellen utgår från EBIT. Ej bolagets alternativa fria operativa '
+                             'kassaflöde. Före förvärv, leasingamortering och nya nyttjanderättsinvesteringar; '
+                             'ej normaliserad prognosbas. Skuld-, leasing- och aktiebrygga ej avstämd.')}
+
+    if symbol=='LIAB.ST':
+        # Lindab Q3 2026, consolidated original SEK m. R12 cash flow
+        # includes only cash acquisitions of tangible/intangible assets.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (12680,12797))>1.5) or
+            (net_sales is not None and abs(net_sales-12680)>1.5) or
+            ebit is None or abs(ebit-786)>1.5 or
+            ocf is None or abs(ocf-1076)>1.5):
+            return None
+        tax=0.206
+        return {'fcff':(1076+(204-9)*(1-tax)-141-179)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/1983/4414109/4335036.pdf',),
+                'fcff_note':'Lindab R12: rapporterat operativt kassaflöde, betald nettoränta efter modellskatt och kontanta bruttoinvesteringar i materiella och immateriella tillgångar. Historiskt före förvärv och leasingamortering; ej normaliserat prognosunderlag. Rapporterad förvärvsrelaterad amortering och nedskrivning får inte användas som ren EBITA-brygga.'}
+    if symbol=='ERIC-B.ST':
+        # Ericsson Q3 2026, pp. 21, 34-35, 38; consolidated SEK m.
+        # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025; use YTD rounded totals.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-230785)>2) or
+            (net_sales is not None and abs(net_sales-230785)>2) or
+            ebit is None or abs(ebit-27387)>2 or
+            ocf is None or abs(ocf-32312)>2):
+            return None
+        tax=0.206
+        net_interest_paid=(1438+407)-(1956+716)
+        gross_ppe=2104+849
+        product_development=1053+352
+        other_noninterest_investments=124+47
+        return {'fcff':(32312+net_interest_paid*(1-tax)-gross_ppe-product_development-other_noninterest_investments)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.sec.gov/Archives/edgar/data/717826/000162828026065962/a2026q3forfiling.htm',),
+                'fcff_note':'Ericsson R12: historiskt kassaflöde efter modellskatt på betald nettoränta (negativ eftersom ränteintäkter överstiger räntebetalningar), före förvärv och leasingamortering. Kontanta bruttoinvesteringar i materiella tillgångar, produktutveckling och rapporterade övriga investeringar exklusive räntebärande placeringar dras av. Ingen återläggning av försäljningslikvider. Rapporterad EBITA inkluderar nedskrivningar; ren amorteringsbrygga, pensionsskuld, leasing och normaliserat rörelsekapital måste verifieras före riktkurs.'}
+    if symbol=='BETS-B.ST':
+        # Betsson Q3 2026 pp. 1, 16, 18: consolidated original EUR m.
+        # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025; keep cumulative rounding.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='EUR':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-1226.0)>0.3) or
+            (net_sales is not None and abs(net_sales-1226.0)>0.3) or
+            ebit is None or abs(ebit-175.5)>0.3 or
+            ocf is None or abs(ocf-196.3)>0.3):
+            return None
+        tax=(53.1+31.2-42.4)/(235.5+115.3-189.9)
+        da=60.5+49.5-44.5
+        wc=-45.9+42.4-(-16.4)
+        capex=64.6+44.5-36.8
+        return {'fcff':(175.5*(1-tax)+da+wc-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.betssonab.com/sites/default/files/Results/betsson-ab-interim-report-january-september-2026.pdf',),
+                'fcff_note':'Betsson R12: historisk EBIT-baserad FCFF-indikation med rapporterad effektiv skatt, av- och nedskrivningar enligt resultaträkningen, rörelsekapitalets kassaflöde och kontanta investeringar i materiella och immateriella tillgångar. Övriga ej kassaflödespåverkande poster återläggs inte. Ej avstämd kassaräntebrygga; kundmedel, leasing, Rhino-förvärv och normaliserade utvecklingsinvesteringar måste verifieras före riktkurs.'}
+    if symbol=='NEWA-B.ST':
+        # New Wave Group Q3 2026 pp. 4, 13; consolidated SEK m.
+        # R12 cash components = FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (10745,10855))>1.5) or
+            (net_sales is not None and abs(net_sales-10745)>1.5) or
+            ebit is None or abs(ebit-1281)>1.5 or
+            ocf is None or abs(ocf-964)>1.5):
+            return None
+        tax=0.206
+        gross_ppe=614+408-317
+        gross_intangibles=30+23-22
+        net_interest=(117+115-80)-(9+7-3)
+        return {'fcff':(964+net_interest*(1-tax)-gross_ppe-gross_intangibles)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.nwg.se/globalassets/reports/kvartalsrapporter/sv/2026/q3_nwg_2026_sv_11_10_lq_kjrkthsrh.pdf',),
+                'fcff_note':'New Wave: historiskt R12-kassaflöde före förvärv och leasingamortering, återläggning av betald nettoränta efter modellskatt, avdrag för kontanta bruttoinvesteringar. Separat EBITA kan inte härledas ur total av- och nedskrivning. Leasinginvesteringar, rörelsekapital och förvärvet efter rapportperioden måste avstämmas före riktkurs.'}
+    if symbol=='AQ.ST':
+        # AQ Group Q3 2026 pp. 9, 12: consolidated SEK m.
+        # R12 cash components = FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (9823,9969))>1.5) or
+            (net_sales is not None and abs(net_sales-9823)>1.5) or
+            ebit is None or abs(ebit-955)>1.5 or
+            ocf is None or abs(ocf-753)>1.5):
+            return None
+        tax=193/948
+        da=350
+        wc=-106-318-26
+        capex=(8+4-5)+(233+197-183)
+        return {'fcff':(955*(1-tax)+da+wc-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/11536/4408713/4317820.pdf',),
+                'fcff_note':'AQ Group R12: historisk EBIT-baserad FCFF-indikation med rapporterad effektiv skatt, samlade av- och nedskrivningar, rörelsekapitalets kassaflöde och kontanta bruttoinvesteringar. Övriga icke-kassapåverkande poster ej återlagda. Ej avstämd kassaräntebrygga eller normaliserat FCFF; leasing, minoritetsintressen och förvärvens pro forma-effekter måste avstämmas före värdering. Ingen separat EBITA härledd.'}
+    if symbol=='MMGR-B.ST':
+        # Momentum Group Q3 2026 pp. 12, 14: R12 consolidated SEK m.
+        # EBIT-based historical FCFF indication. Gross purchases exclude sales
+        # of assets; neither acquisition payments nor lease principal are capex.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (3219,3225))>1.5) or
+            (net_sales is not None and abs(net_sales-3219)>1.5) or
+            ebit is None or abs(ebit-305)>1.5 or
+            ocf is None or abs(ocf-420)>1.5):
+            return None
+        tax=63/280
+        da=177
+        wc=40
+        gross_capex=17
+        return {'fcff':(305*(1-tax)+da+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/516bf8d9-bf37-4cf2-ad94-7c7ada6f2931/momentum-group-interim-report-q3-2026.pdf',),
+                'fcff_note':('Momentum Group R12: historisk FCFF-indikation utifrån EBIT efter rapporterad effektiv skatt, '
+                             'av- och nedskrivningar inklusive nyttjanderättstillgångar, rörelsekapitalets kassaflöde '
+                             'och kontanta bruttoinvesteringar. Övriga ej kassaflödespåverkande poster ej särredovisade; '
+                             'ej avstämd kassaräntebrygga eller normaliserat FCFF. Förvärv, leasinginvesteringar, '
+                             'optioner och minoritetsintressen kräver separat avstämning före värdering.')}
+
+    if symbol=='SAAB-B.ST':
+        # Saab Q3 2026 pp. 2, 18, 27. Consolidated original SEK m.
+        # R12 = FY2025 + Jan-Sep2026 - Jan-Sep2025. Note 11 explicitly
+        # excludes tax and other financial items but includes lease repayments.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-92867)>1.5) or
+            (net_sales is not None and abs(net_sales-92867)>1.5) or
+            ebit is None or abs(ebit-9920)>1.5 or
+            ocf is None or abs(ocf-21226)>1.5):
+            return None
+        tax=.206
+        pre_tax_operating_cash=12460+14276-3912
+        lease_principal=726+591-541
+        gross_capex=(1110+6112)+(664+5897)-(930+4021)
+        return {'fcff':(pre_tax_operating_cash+lease_principal-9920*tax-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.saab.com/globalassets/cision/documents/2026/20261023-saab-q3-results-2026positioned-to-capture-growing-demand-en-0-5449176.pdf',),
+                'fcff_note':('Saab R12: historisk FCFF-indikation utifrån not 11:s kassaflöde före skatt och finansiella poster, återlagd leasingamortering, modellskatt 20,6 % på rapporterat EBIT och kontanta bruttoinvesteringar inklusive utvecklingsutgifter. Exklusive nya leasinginvesteringar och förvärv; kundförskott, kontraktstillgångar, avyttring och intressebolag måste normaliseras. Ej prognos. Immateriell amortering och nedskrivning redovisas tillsammans; ingen separat EBITA härledd.')}
+
+    if symbol=='MIPS.ST':
+        # Mips Q3 2026 pp. 2, 10, 22: consolidated SEK m, rounded.
+        # Historical EBIT-based FCFF indication, not a cash-interest bridge.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-744)>1.5) or
+            (net_sales is not None and abs(net_sales-744)>1.5) or
+            ebit is None or abs(ebit-245)>1.5 or
+            ocf is None or abs(ocf-180)>1.5):
+            return None
+        tax=0.206
+        # FY2025 + 9M2026 - 9M2025; cash-flow signs already reflect delta NWC.
+        wc_cash=(3-10+13)+(-7-78+8)-(2+1+10)
+        capex=(6+10)+(5+10)-(4+9)
+        return {'fcff':(245*(1-tax)+25+wc_cash-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/4a444208-7865-483a-9b6c-c09a0937d56c/mips-ab-q3-interim-report-january-september-2026.pdf',),
+                'fcff_note':('Mips R12: historisk EBIT-baserad FCFF-indikation, modellskatt 20,6 %, '
+                             'rapporterade totala avskrivningar, förändring av rörelsekapital och kontanta bruttoinvesteringar. '
+                             'Exklusive förvärv; andra ej särredovisade icke-kassaposter är inte återlagda. '
+                             'Koroyd, tvistavsättning och framtida leasing måste normaliseras; inte prognosunderlag. '
+                             'Ingen EBITA härleds från kombinerade avskrivningar.')}
+
+    if symbol=='RVRC.ST':
+        # Q1 2026/27 pp. 2, 14, 16, 26-28, 32; FY2025/26 p. 13.
+        # R12 = FY2025/26 + Jul-Sep 2026 - Jul-Sep 2025.
+        # Use the published rounded R12 totals rather than summing rounded quarters.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-2176)>1.5) or
+            (net_sales is not None and abs(net_sales-2176)>1.5) or
+            ebit is None or abs(ebit-365)>1.5 or
+            ocf is None or abs(ocf-303)>1.5):
+            return None
+        # Rounded published cash interest and gross cash capex; excludes the
+        # ICANIWILL acquisition payment and financing flows, not an adjusted EBIT proxy.
+        tax=0.206
+        net_interest=(4-4)+(3-1)-(1-0)
+        capex=(3+2)+(1+0)-(0+0)
+        return {'fcff':(303+net_interest*(1-tax)-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/0964957a-9afe-4d3a-b9a9-72ef12b01a30/rvrc-interim-report-q1-2627-eng.pdf',
+                           'https://storage.mfn.se/a644728c-4ce3-4fad-90c6-c2cb4a6e8909/delarsrapport-q4-2025-26.pdf'),
+                'fcff_note':('RVRC R12: historisk FCFF-indikation från rapporterat operativt kassaflöde, '
+                             'nettoränta efter modellskatt och kontanta bruttoinvesteringar, avrundade Mkr. '
+                             'Exklusive förvärvsbetalning, före nya leasinginvesteringar. '
+                             'ICANIWILL ingår endast del av R12; normalisera koncernomfattning, rörelsekapital, '
+                             'förvärvsåtaganden och leasing före prognos. Ingen separat EBITA härleds från total D&A.')}
+
+    if symbol=='ENGCON-B.ST':
+        # Engcon Q3 2026 pp. 5, 11, 15 and 22; consolidated SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025. Net operating income/expense
+        # is not a second revenue line; reconcile reported net sales.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        expected_sales=1889+1567-1391
+        expected_ebit=321+272-248
+        expected_ocf=95+321-75
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-expected_sales)>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5 or
+            ocf is None or abs(ocf-expected_ocf)>1.5):
+            return None
+        # The cash-flow statement explicitly identifies net paid/received
+        # interest in operating cash flow. Restore after model tax; exclude
+        # financial asset purchases and financing transactions from capex.
+        tax=0.206
+        net_cash_interest=2+14-7
+        gross_cash_capex=(16+21)+(3+83)-(13+15)
+        return {'fcff':(expected_ocf+net_cash_interest*(1-tax)-gross_cash_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/174cd9bc-9f79-4bf2-b41d-8c35eb367c3f/engcon-interim-report-q3-2026.pdf',),
+                'fcff_note':('Engcon R12: historisk FCFF-indikation från operativt kassaflöde, '
+                             'netto betald/räntemottagen ränta efter modellskatt och kontanta bruttoinvesteringar. '
+                             'Före nya nyttjanderättsinvesteringar; normalisera rörelsekapital, skatt och '
+                             'kapacitetsinvesteringar innan DCF. Ingen EBITA härleds från kombinerad avskrivning.')}
+
+    if symbol=='HM-B.ST':
+        # H&M consolidated original SEK m: Q3 2026 pp. 14, 17 and FY2025 p. 22.
+        # The fiscal year ends in November; R12 = FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-08-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        expected_sales=228285+161624-169064
+        expected_ebit=18395+13462-12031
+        expected_ocf=31120+26524-22714
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-expected_sales)>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5 or
+            ocf is None or abs(ocf-expected_ocf)>1.5):
+            return None
+        tax=(4117+2921-2622)/(16202+11686-10375)
+        noncash=21140+14648-15860
+        wc=(-3082+3785-3334)+(1707-3581+3468)-(-396+785-1180)
+        gross_capex=(73+1366+9240)+(617+4883)-(997+6248)
+        return {'fcff':(expected_ebit*(1-tax)+noncash+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://hmgroup.com/wp-content/uploads/2026/09/H-M-Hennes-Mauritz-AB-Nine-month-report-2026.pdf',
+                           'https://hmgroup.com/wp-content/uploads/2026/01/H-M-Hennes-Mauritz-AB-Full-year-report-2025.pdf'),
+                'fcff_note':('H&M R12: historisk FCFF-indikation från IFRS EBIT efter effektiv skatt, '
+                             'rapporterade av- och nedskrivningar, rörelsekapital och bruttoinvesteringar. '
+                             'Före leasingamortering och nya nyttjanderättsinvesteringar; '
+                             'ej normaliserad DCF-bas. Immateriella avskrivningar särredovisas inte i delårsnoten; '
+                             'ingen EBITA härleds från den kombinerade avskrivningsposten.')}
+
+    if symbol=='DUNI.ST':
+        # Duni Q3 2026 pp. 16, 21, 28; audited FY2025 p. 142.
+        # Consolidated original SEK m; FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (7586,7586+47))>1.5) or
+            (net_sales is not None and abs(net_sales-7586)>1.5) or
+            ebit is None or abs(ebit-318)>1.5 or
+            ocf is None or abs(ocf-(437-73-260))>1.5):
+            return None
+        tax=71/209
+        noncash=265+190-206
+        wc=(437-470)-246+74
+        gross_capex=193+58+134-136
+        return {'fcff':(318*(1-tax)+noncash+wc-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.dunigroup.com/files/Main/295/4414464/interim-report-january-1--september-30-2026.pdf',
+                           'https://www.dunigroup.com/files/Main/295/4337662/duni-group-annual-and-sustainability-report-2025.pdf'),
+                'fcff_note':('Duni R12: historisk FCFF-indikation från IFRS EBIT efter effektiv skatt, '
+                             'rapporterade ej kassaflödespåverkande poster, förändring av rörelsekapital '
+                             'och bruttoinvesteringar. Före förvärv och leasingamortering; '
+                             'lageruppbyggnad, omstrukturering, minoritetsintressen och nya leasinginvesteringar '
+                             'behöver avstämmas för prognosen. Förvärvsrelaterad immateriell avskrivning '
+                             '73 Mkr särredovisas men övrig immateriell avskrivning ej verifierad; '
+                             'ingen EBITA härleds från den blandade avskrivningsposten.')}
+
+    if symbol=='SECU-B.ST':
+        # Securitas Q3 2026 pp. 11, 18-19; original consolidated MSEK.
+        # Anchor against IFRS cash from operations, NOT the APM called
+        # cash flow from operating activities (which already deducts capex).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        expected_sales=155113+112620-116691
+        other_income=76+61-57
+        expected_ebit=9073+8092-6227
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-expected_sales),abs(sales-expected_sales-other_income))>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5 or
+            ocf is None or abs(ocf-(9466+6521-5750))>1.5 or
+            debt is None or abs(debt-31511)>1.5):
+            return None
+        # APM FCF includes financial payments, cash tax and investments,
+        # including the company's lease investment convention. Restore
+        # net financial payments after model tax and retain IAC cash outflows.
+        # Financial payments are a proxy, not separately verified cash interest.
+        tax=0.206
+        fcf=6832+3887-3793
+        financial_payments=1782+1039-1535
+        iac_payments=1101+307-780
+        return {'fcff':(fcf+financial_payments*(1-tax)-iac_payments)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/1062/4414086/4334739.pdf',),
+                'fcff_note':('Securitas R12: historisk FCFF-indikation från bolagets fria kassaflöde, '
+                             'nettofinansiella betalningar som ränteproxy efter modellskatt 20,6 % '
+                             'och avdrag för faktiska utbetalningar av jämförelsestörande poster. '
+                             'IFRS kassaflöde och rapporterad nettoskuld avstämda; normalisera '
+                             'finansiella betalningar, kassaskatt, leasing och engångsposter i prognosen.')}
+
+    if symbol=='HOLM-B.ST':
+        # Holmen Q3 2026, pp. 9, 11 and 15; original consolidated SEK m.
+        # R12 = FY 2025 + 9M 2026 - 9M 2025. Explicitly reverse the
+        # biological-asset fair-value gain and deduct new lease investment,
+        # since the reported net debt includes the outstanding lease debt.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        expected_sales=22056+16049-16873
+        other_income=2003+1321-1316
+        expected_ebit=3270+2066-2531
+        expected_ocf=3851+2422-2590
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-expected_sales),abs(sales-expected_sales-other_income))>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5 or
+            ocf is None or abs(ocf-expected_ocf)>1.5 or
+            debt is None or abs(debt-5810)>1.5):
+            return None
+        tax=0.206
+        da=1464+1070-1102
+        biological=895+796-747
+        other_noncash=227-79-37
+        wc=(3851-3901)+(2422-1980)-(2590-2585)
+        net_capex=(2139+764-1556)-(24+14-22)
+        lease_investment=132+82-101
+        return {'fcff':(expected_ebit*(1-tax)+da-biological+other_noncash+wc-net_capex-lease_investment)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/308/4413424/4331006.pdf',),
+                'fcff_note':('Holmen R12: historisk FCFF-indikation med rapporterat EBIT och modellskatt 20,6 %, '
+                             'återförd icke kassaflödespåverkande värdeförändring av biologiska tillgångar, '
+                             'avskrivningar, övriga rapporterade ej kassaflödespåverkande poster (även finansiella), '
+                             'rörelsekapital, nettoinvesteringar och nya nyttjanderättsavtal. Nettoskuld inklusive '
+                             'leasing och pensioner avstämd. Skogstillgångarnas värde, återinvesteringar, '
+                             'cykliska kassaflöden och faktisk skatt måste normaliseras separat; ej rapporterat FCFF.')}
+
+    if symbol=='ARJO-B.ST':
+        # Arjo Q3 2026, pp. 1, 9, 12 and 16: consolidated SEK millions.
+        # R12 = FY 2025 + 9M 2026 - 9M 2025. Use reported R12 totals
+        # for rounded net sales/EBIT; total revenues may include other operating income.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-11119),abs(sales-(11119+12+14-10)))>1.5) or
+            (net_sales is not None and abs(net_sales-11119)>1.5) or
+            ebit is None or abs(ebit-783)>1.5 or
+            ocf is None or abs(ocf-1579)>1.5 or
+            debt is None or abs(debt-4240)>1.5):
+            return None
+        # Cash-flow statement adds back exceptional expenses and deducts
+        # actual exceptional payments separately. Retain their net effect.
+        tax=(132+132-98)/528
+        da=1136+813-817
+        other=-15+20+8
+        exceptional=(109+47-85)+(-105-57+80)
+        wc=1579-(1415+1176-1020)
+        net_capex=678+476-526
+        return {'fcff':(783*(1-tax)+da+other+exceptional+wc-net_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/12208/4413620/4331851.pdf',),
+                'fcff_note':('Arjo R12: rapporterat EBIT efter effektiv skatt, av- och nedskrivningar, '
+                             'övriga ej kassapåverkande poster, avstämda jämförelsestörande kostnader '
+                             'och betalningar, rörelsekapitalets kassaflödeseffekt och nettoinvesteringar. '
+                             'Nettoskuld inklusive leasing och pensionsnetto avstämd. Historiskt FCFF '
+                             'före leasingamortering; normalisera skatten, tullåterbetalning, framtida '
+                             'omstruktureringsutbetalningar och leasinginvesteringar.')}
+
+    if symbol=='SINCH.ST':
+        # Sinch Q3 2026 pp. 9, 11, 14, 19: consolidated original SEK m R12.
+        # The cash-flow statement explicitly includes paid and received interest
+        # in CFO. Unlever the reported FCF using net interest after model tax.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-27199),abs(sales-(27199+355)),abs(sales-(27199+355+472)))>1.5) or
+            (net_sales is not None and abs(net_sales-27199)>1.5) or
+            ebit is None or abs(ebit-1133)>1.5 or
+            ocf is None or abs(ocf-3320)>1.5 or
+            debt is None or abs(debt-6813)>1.5):
+            return None
+        tax=0.206
+        return {'fcff':(3320-622+(332-77)*(1-tax))*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.group.sinch.com/files/Main/22250/4420391/sinch-third-quarter-2026-result.pdf',),
+                'fcff_note':('Sinch R12: rapporterat operativt kassaflöde minus nettoinvesteringar, '
+                             'plus betalda nettoräntor efter modellskatt 20,6 %. '
+                             'Nettoskulden inkluderar IFRS 16. Historiskt FCFF före leasingamortering; '
+                             'normalisera kassaskatt, rörelsekapital och framtida leasinginvesteringar. '
+                             'Operational EBITA är justerat; separat immateriell avskrivning utan '
+                             'nedskrivningar har inte verifierats.')}
+
+    if symbol=='THULE.ST':
+        # Thule Q3 2026 pp. 2, 8, 16 and Q4 2025 pp. 2, 6, 15.
+        # Original consolidated SEK m; Q4 2025 + 9M 2026, no acquisition cash flow.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-(1835+8596))>1.5) or
+            (net_sales is not None and abs(net_sales-(1835+8596))>1.5) or
+            ebit is None or abs(ebit-(83+1701))>1.5 or
+            ocf is None or abs(ocf-(54+1641))>1.5):
+            return None
+        tax=(19+370)/(41+1593)
+        da=91+271
+        # Use the difference between reported operating cash flow and the
+        # subtotal before changes in working capital to avoid rounding drift.
+        wc=(54-73)+(1641-1652)
+        net_capex=109+290
+        return {'fcff':((83+1701)*(1-tax)+da+wc-net_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':(
+                    'https://www.thulegroup.com/sites/thulegroup/files/pr/20261022-70f54ab6-960f-45c1-82ad-2ccb1e6ead80-1.pdf',
+                    'https://www.thulegroup.com/sites/thulegroup/files/pr/20260210-cca8796e-b1f6-46eb-8eb5-314f1f9cdc06-1.pdf',
+                ),
+                'fcff_note':('Thule R12: historisk FCFF-indikation baserad på rapporterat EBIT efter effektiv skatt, '
+                             'av- och nedskrivningar, rörelsekapitalets kassaflödeseffekt och nettoinvesteringar '
+                             'i materiella och immateriella tillgångar; exklusive förvärv och leasingamortering. '
+                             'Övriga ej kassaflödespåverkande poster är inte särredovisade här. '
+                             'Tullåterbetalningen om 52 MSEK, lagerautomatiseringen i Polen och framtida '
+                             'leasinginvesteringar behöver normaliseras. Separat EBITA har inte verifierats.')}
+
+    if symbol=='AAK.ST':
+        # AAK Q3 2026, pp. 2, 12 and 15. Consolidated original SEK millions.
+        # R12 = FY 2025 + 9M 2026 - 9M 2025; gross capex excludes disposals.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-45976),abs(sales-(46353+34713-34748)))>1.5) or
+            (net_sales is not None and abs(net_sales-45976)>1.5) or
+            ebit is None or abs(ebit-4777)>1.5 or
+            ocf is None or abs(ocf-(862+3972-574))>1.5):
+            return None
+        tax=(1068+818-818)/(4504+3426-3306)
+        da=882+638-671
+        noncash=-383-34+303
+        wc=-2999+489+2227
+        capex=1303+1092-961
+        return {'fcff':(4777*(1-tax)+da+noncash+wc-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/46b85c4c-a56a-40c3-9b38-d9b4ee246267/aak-interim-report-q3-2026.pdf',),
+                'fcff_note':('AAK R12: rapporterat EBIT efter effektiv skatt, av- och nedskrivningar, '
+                             'övriga ej kassaflödespåverkande poster, rörelsekapitalets kassaflöde och '
+                             'bruttoinvesteringar i materiella och immateriella tillgångar. Historiskt FCFF '
+                             'före leasingamortering; återinvesteringar och rörelsekapital behöver normaliseras. '
+                             'Separat EBITA kan inte härledas från sammanlagda av- och nedskrivningar.')}
+
+    if symbol=='LOOMIS.ST':
+        # Loomis Q3 2026, pp. 10 and 12. Consolidated IFRS figures, SEK m.
+        # R12 cash flow = FY 2025 + 9M 2026 - 9M 2025, not the non-IFRS
+        # cash-flow measure on p. 13 (which excludes leases and certain costs).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-31253)>1.5) or
+            (net_sales is not None and abs(net_sales-31253)>1.5) or
+            ebit is None or abs(ebit-3651)>1.5 or
+            ocf is None or abs(ocf-(4609+3430-2796))>1.5):
+            return None
+        tax=987/3009
+        da=3186+2434-2379
+        other_noncash=973+402-504
+        wc=(-291-303+171)+(270-772+280)
+        capex=1406+1033-1014
+        return {'fcff':(3651*(1-tax)+da+other_noncash+wc-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/51/4417527/4346980.pdf',),
+                'fcff_note':('Loomis R12: IFRS EBIT efter rapporterad effektiv skatt, '
+                             'av- och nedskrivningar, övriga ej kassaflödespåverkande poster, '
+                             'rörelsekapital och bruttoinvesteringar. Historiskt FCFF före '
+                             'förvärv och leasingamortering; förvärvet av Hermes efter '
+                             'balansdagen, leasingskulder och återinvesteringar kräver separat prognos.')}
+
+    if symbol!='TRUE-B.ST' or str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    # Truecaller Q3 2026, pp. 23 and 26. R12 = FY 2025 + 9M 2026 - 9M 2025.
+    # Amounts below are in SEK thousands; match the primary provider in millions.
+    sales=(1912195+1218854-1461257)/1000
+    other=(3544+3125-1221+36134+22259-26959)/1000
+    ebit=(522969+232892-436458)/1000
+    ocf=(521397+266940-397842)/1000
+    revenue=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    primary_ebit=bd_field(record,'operating_Income')
+    primary_ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if (revenue is None and net_sales is None) or (revenue is not None and min(abs(revenue-sales),abs(revenue-sales-other))>0.6) or (net_sales is not None and abs(net_sales-sales)>0.6):
+        return None
+    if primary_ebit is None or abs(primary_ebit-ebit)>0.6 or primary_ocf is None or abs(primary_ocf-ocf)>0.6:
+        return None
+    da=64379+49589-47914
+    capex=(3410+1520-3084)+(36134+20587-26959)
+    wc=(-21125-7180)+(-43905+10978)-(-36813+38562)
+    tax=0.206
+    return {'fcff':(ebit*1000*(1-tax)+da-capex+wc)*1000,
+            'fcff_tax_rate':tax,
+            'sources':('https://mb.cision.com/Main/20429/4419192/4352683.pdf',),
+            'fcff_note':('Truecaller R12: rapporterat EBIT, modellantagande om 20,6 % skatt, '
+                         'rapporterade av- och nedskrivningar, investeringar i materiella och immateriella tillgångar '
+                         'samt förändring av rörelsekapital. Historiskt FCFF före förvärv och leasingamortering; '
+                         'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
+
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='NELLY.ST':
+        # Nelly Q3 2026 and year-end 2025, original consolidated SEK m.
+        # R12 = Q4 2025 + Jan-Sep 2026; only intangible amortisation.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-1273.1)>0.3) or
+            (net_sales is not None and abs(net_sales-1273.1)>0.3) or
+            ebit is None or abs(ebit-130.5)>0.3):
+            return None
+        return {'value':(130.5+3.2+10.6)*1e6,'ebita_tolerance':0.3e6,
+                'verified_net_sales':1273.1e6,
+                'sources':('https://storage.mfn.se/e4f68dd5-715c-4de6-b785-ee5baf7dfa95/nelly-group-q3-2026-eng-final.pdf',
+                           'https://www.nellygroup.com/files/documents/nelly-group-q4-2025-eng-final.pdf'),
+                'ebita_note':'Nelly R12: rapporterat EBIT 130,5 + immateriell amortering 13,8 = EBITA 144,3 Mkr. Materiell och nyttjanderättsavskrivning återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering. Betald nettoränta, skatteanstånd och leasing måste avstämmas separat före värdering.'}
+    if symbol=='HUSQ-B.ST':
+        # Husqvarna Q3 2026 p. 15, original consolidated SEK m.
+        # R12 operating income and intangible amortisation are disclosed
+        # separately from tangible depreciation and impairments.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-44785)>1.5) or
+            (net_sales is not None and abs(net_sales-44785)>1.5) or
+            ebit is None or abs(ebit-2140)>1.5):
+            return None
+        return {'value':(2140+1077)*1e6,'ebita_tolerance':1.5e6,
+                'verified_net_sales':44785e6,
+                'sources':('https://www.husqvarnagroup.com/sites/husqvarna/files/pr/202610207142-1.pdf',),
+                'ebita_note':'Husqvarna R12: rapporterat EBIT 2 140 + immateriell amortering 1 077 = EBITA 3 217 Mkr. Materiell avskrivning 1 887 och nedskrivning 77 Mkr återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering. Aktieantal och A/B-kurser samt komplett skuld- och leasingbrygga måste avstämmas före riktkurs.'}
+    if symbol=='SOF-B.ST':
+        # Softronic Q3 2026 pp. 5, 8, 10, 13; consolidated original SEK m.
+        # R12 = FY2025 + Jan-Sep 2026 - Jan-Sep 2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (978.3,980.6))>0.6) or
+            (net_sales is not None and abs(net_sales-978.3)>0.6) or
+            ebit is None or abs(ebit-92.1)>0.6):
+            return None
+        # Footnote 3: acquisition-related amortisation only. The separate
+        # 2.9m customer-relationship impairment is not amortisation.
+        amort=3.8+3.8-2.0
+        result={'value':(92.1+amort)*1e6,'ebita_tolerance':0.6e6,
+                'verified_net_sales':978.3e6,
+                'sources':('https://mb.cision.com/Main/1083/4414009/4334475.pdf',),
+                'ebita_note':'Softronic R12: rapporterat EBIT 92,1 + separat förvärvsrelaterad amortering 5,6 = EBITA 97,7 Mkr. Nedskrivning av kundrelationer 2,9 Mkr samt materiell och leasingrelaterad avskrivning återläggs inte i EBITA. Övrig immateriell amortering uppskattas inte.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-93.9)<=0.6:
+            tax=0.206
+            da=21.1+18.9-14.9
+            wc=4.2-1.1-0.8
+            gross_capex=(8.7+9.4-8.7)+(16.4+6.4-15.7)
+            result.update(fcff=(92.1*(1-tax)+da+wc-gross_capex)*1e6,
+                          fcff_independent_of_ebita=True, fcff_tax_rate=tax,
+                          fcff_note='Softronic R12: historisk EBIT-baserad FCFF-indikation med modellskatt, rapporterade avskrivningar, rörelsekapitalets kassaflöde och kontanta bruttoinvesteringar. Separat nedskrivning och andra icke-kassaposter har inte återlagts. Ej avstämd kassaräntebrygga; leasing, villkorad köpeskilling och normaliserade investeringar måste verifieras före riktkurs.')
+        return result
+    if symbol=='BETS-B.ST':
+        # Betsson Q3 2026 pp. 1, 18, 24: consolidated original EUR m.
+        # R12 = Q4 2025 + Q1-Q3 2026. Amortisation is separately
+        # disclosed; do not add tangible or right-of-use depreciation.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='EUR':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-1226.0)>0.3) or
+            (net_sales is not None and abs(net_sales-1226.0)>0.3) or
+            ebit is None or abs(ebit-175.5)>0.3):
+            return None
+        amort=sum((14.3,13.4,13.4,13.1))
+        return {'value':(175.5+amort)*1e6,'ebita_tolerance':0.3e6,
+                'verified_net_sales':1226.0e6,
+                'sources':('https://www.betssonab.com/sites/default/files/Results/betsson-ab-interim-report-january-september-2026.pdf',),
+                'ebita_note':'Betsson R12: rapporterat EBIT 175,5 + separat immateriell amortering 54,2 = EBITA 229,7 MEUR. Amortering av aktiverad utveckling ingår (41,7 MEUR); materiell och leasingrelaterad avskrivning återläggs inte. Ingen uppskattning av förvärvsrelaterad amortering; separat historisk FCFF-indikation kontrolleras oberoende. Kundmedel, minoritetsintressen, förvärv och bruttoinvesteringar måste avstämmas före värdering.'}
+    if symbol=='CLAS-B.ST' and str(period)[:10]=='2026-10-31':
+        # Q2 2026/27 pp. 9, 11, 20: consolidated R12, SEK m.
+        # Use reported EBITA (rounding of component sum), not total D&A.
+        if str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-13496.2)>0.6 and
+             (net_sales is None or abs(net_sales-13496.2)>0.6 or abs(sales-13495.5)>0.6)) or
+            (net_sales is not None and abs(net_sales-13496.2)>0.6) or
+            ebit is None or abs(ebit-1748.2)>0.6):
+            return None
+        result={'value':1770.7e6,'ebita_tolerance':0.6e6,
+                'verified_net_sales':13496.2e6,
+                'sources':('https://about.clasohlson.com/files/documents/clas-ohlson-delarsrapport-q2-202627.pdf',),
+                'ebita_note':'Clas Ohlson R12 oktober 2026: rapporterad EBITA 1 770,7 Mkr, EBIT 1 748,2 och förvärvsrelaterad immateriell amortering 22,6 Mkr (avrundade). Ingen övrig immateriell amortering uppskattad.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-2312.6)<=0.6:
+            tax=.206
+            result.update(fcff=(2312.6+(80.0-40.5)*(1-tax)-49.9-410.2)*1e6,
+                          fcff_independent_of_ebita=True,fcff_tax_rate=tax,
+                          fcff_note='Clas Ohlson R12 oktober 2026: historisk FCFF-indikation utifrån CFO, betald nettoränta efter modellskatt 20,6 % och kontanta bruttoinvesteringar. Före förvärv, leasingamortering och nya nyttjanderättsinvesteringar. Bolagets rapporterade FCF 1 170,8 Mkr har annan definition; förvärvsoptioner och leasing måste avstämmas före riktkurs.')
+        return result
+    if symbol=='CLAS-B.ST':
+        # Clas Ohlson Q1 2026/27 pp. 8, 10, 14, 17, 19. SEK m, R12 July.
+        # Reported acquisition-related EBITA; the issuer's rounded components
+        # sum to 1662.6 but its independently reported total is 1662.5.
+        if str(period)[:10]!='2026-07-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (12977.9,12978.0))>0.6) or
+            (net_sales is not None and abs(net_sales-12977.9)>0.6) or
+            ebit is None or abs(ebit-1642.4)>0.6):
+            return None
+        result={'value':1662.5e6,'ebita_tolerance':0.6e6,
+                'verified_net_sales':12977.9e6,
+                'sources':('https://storage.mfn.se/02bda707-80df-42bf-ad91-09a4715e7cbe/clas-ohlson-delarsrapport-q1-202627.pdf',),
+                'ebita_note':'Clas Ohlson R12: rapporterad EBITA 1 662,5 Mkr före förvärvsrelaterade immateriella avskrivningar. EBIT 1 642,4 och separat amortering 20,2 Mkr är avrundade. Övrig immateriell amortering är inte uppskattad.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-2313.4)<=0.6:
+            tax=.206
+            result.update(fcff=(2313.4+(78.9-35.8)*(1-tax)-54.6-261.5)*1e6,
+                          fcff_independent_of_ebita=True, fcff_tax_rate=tax,
+                          fcff_note='Clas Ohlson R12: historisk FCFF-indikation utifrån operativt kassaflöde, betald nettoränta efter modellskatt 20,6 % och kontanta bruttoinvesteringar. Exkl. förvärv, leasingamortering och nya nyttjanderättsinvesteringar. Bolagets eget fria kassaflöde har annan definition; förvärvsoptioner och leasing måste avstämmas före värdering.')
+        return result
+    if symbol=='EKTA-B.ST':
+        # Elekta Q2 2026/27 pp. 15, 27: consolidated original SEK m.
+        # Fiscal R12 ends October 31; separately disclosed amortization
+        # excludes impairment and tangible depreciation.
+        if str(period)[:10]!='2026-10-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-16898)>1.5) or
+            (net_sales is not None and abs(net_sales-16898)>1.5) or
+            ebit is None or abs(ebit-631)>1.5):
+            return None
+        result={'value':(631+732+135)*1e6,'ebita_tolerance':1.5e6,
+                'verified_net_sales':16898e6,
+                'sources':('https://storage.mfn.se/7a5fb21a-a9c3-4e8c-be9c-bda6299a418c/elekta-q2-report-2026-2027-eng.pdf',),
+                'ebita_note':'Elekta R12: rapporterat EBIT 631 + separat amortering av utvecklingsutgifter 732 + övriga immateriella tillgångar 135 = EBITA 1 498 Mkr. Nedskrivningar 1 096 Mkr och materiella avskrivningar återläggs inte i EBITA. Ej justerad EBIT eller EBITC.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-2239)<=1.5:
+            tax=.206
+            result.update(fcff=(2239+184*(1-tax)-821-120)*1e6,
+                          fcff_independent_of_ebita=True, fcff_tax_rate=tax,
+                          fcff_note='Elekta R12: historisk FCFF-indikation utifrån operativt kassaflöde, betald nettoränta efter modellskatt 20,6 % och kontanta investeringar i immateriella och materiella tillgångar. Exkl. förvärv och nya leasinginvesteringar; ej normaliserat prognosunderlag. Nedskrivningar, kundförskott, leasing och minoritetsintressen kräver separat avstämning.')
+        return result
+    if symbol=='ELAN-B.ST':
+        # Elanders Q3 2026 pp. 3, 12, 24: consolidated SEK m.
+        # R12 reported EBITA includes comparability items.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (11790,11883))>1.5) or
+            (net_sales is not None and abs(net_sales-11790)>1.5) or
+            ebit is None or abs(ebit-658)>1.5):
+            return None
+        return {'value':741e6,'provider_ebita_variants':(830e6,),
+                'ebita_tolerance':1.5e6,'verified_net_sales':11790e6,
+                'sources':('https://storage.mfn.se/e4995e1a-2fbc-406c-856b-c2e673dbbc0b/2026-10-23-elanders-delarsrapport-q3-2026.pdf',),
+                'ebita_note':'Elanders R12: rapporterat EBIT 658 + avskrivningar på tillgångar identifierade vid förvärv 83 = EBITA 741 Mkr. Justerad EBITA 830 Mkr exkluderar engångsposter. Nettoinvesteringar och rapporterat fritt kassaflöde är inte verifierat FCFF; leasing, minoritetsintressen och förvärvsbrygga återstår.'}
+    if symbol=='BHG.ST':
+        # BHG Q3 2026 pp. 2, 19, 22, 32, 39. Consolidated original SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025. Retain all comparability items.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (11209.7,11249.0))>0.6) or
+            (net_sales is not None and abs(net_sales-11209.7)>0.6) or
+            ebit is None or abs(ebit-399.6)>0.6):
+            return None
+        result={'value':489.7e6,'provider_ebita_variants':(459e6,),
+                'ebita_tolerance':0.6e6,'verified_net_sales':11209.7e6,
+                'sources':('https://storage.mfn.se/226d0cc8-9089-4a81-a140-fa2c5bc667da/bhg-interim-report-q3-january-september-2026.pdf',),
+                'ebita_note':'BHG R12: rapporterat EBIT 399,6 + förvärvsrelaterad immateriell amortering 90,1 = EBITA 489,7 Mkr. Justerat EBIT 459,0 Mkr exkluderar även jämförelsestörande poster. Övrig immateriell amortering är inte särredovisad.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-750.7)<=0.6:
+            # Cash interest paid is financing; interest received is investing.
+            # The issuer's cash conversion definition confirms other fixed asset
+            # investments as gross capex (disposals are on a separate line).
+            cash_tax=12.7+36.1-34.8
+            capex=141.0+87.7-95.8
+            result.update(fcff=(750.7+cash_tax-399.6*.206-capex)*1e6,
+                          fcff_tax_rate=.206,
+                          fcff_note='BHG R12: historiskt FCFF före förvärv och leasingamortering, med återlagd kassaskatt och modellskatt 20,6 %, bruttoinvesteringar enligt bolagets capex-definition. Ränta ligger redan utanför löpande kassaflöde. Minoritetsintressen, förvärvsåtaganden, leasing och normalisering måste avstämmas före värdering.')
+        return result
+    if symbol=='DUNI.ST':
+        # Q3 2026 pp. 16, 28: consolidated SEK millions, R12 through September.
+        # Acquisition-related intangible amortization only; do not infer other amortization.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (7586,7633))>1.5) or
+            (net_sales is not None and abs(net_sales-7586)>1.5) or
+            ebit is None or abs(ebit-318)>1.5):
+            return None
+        return {'value':391e6,'ebita_tolerance':1.5e6,'verified_net_sales':7586e6,
+                'sources':('https://www.dunigroup.com/files/Main/295/4414464/interim-report-january-1--september-30-2026.pdf',),
+                'ebita_note':'Duni R12: beräknad EBITA på förvärvsbasis, IFRS EBIT 318 + förvärvsrelaterad immateriell amortering 73 = 391 Mkr. Övrig immateriell avskrivning är inte särredovisad. Operativt resultat 459 Mkr exkluderar även omstrukturering och derivatvärdeförändring. Minoritetsintressen och leasing måste avstämmas före värdering.'}
+    if symbol=='SALIX.ST':
+        # Salix Group Q3 2026 pp. 3, 15, 19. Consolidated SEK m.
+        # Reported EBITA excludes acquisition-related amortization.
+        # The issuer's operating cash flow KPI is not IFRS operating cash flow.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-4575)>1.5) or
+            (net_sales is not None and abs(net_sales-4575)>1.5) or
+            ebit is None or abs(ebit-398)>1.5):
+            return None
+        return {'value':466e6,'ebita_tolerance':1.5e6,'verified_net_sales':4575e6,
+                'sources':('https://storage.mfn.se/bf5c82ef-946e-4763-8a58-15ccb134e315/salix-group-q3-rapport-2026.pdf',),
+                'ebita_note':'Salix Group R12: rapporterad EBIT 398 + avskrivningar hänförliga till förvärvade övervärden 68 = EBITA 466 Mkr. Förvärvens pro forma-resultat, jämförelsestörande poster och fristående kapitalstruktur måste avstämmas. Nettoinvesteringar är inte bruttoinvesteringar.'}
+    if symbol=='MMGR-B.ST':
+        # Momentum Group Q3 2026 and Q4 2025, consolidated SEK m.
+        # R12 = Q4 2025 + Jan-Sep 2026. No comparability items in these periods.
+        # Reported EBITA excludes acquisition-related intangible amortization.
+        # Q3 2026 p. 12: net sales 3219 + other operating income 6 = 3225.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (3219,3225))>1.5) or
+            (net_sales is not None and abs(net_sales-3219)>1.5) or
+            ebit is None or abs(ebit-305)>1.5):
+            return None
+        return {'value':366e6,'ebita_tolerance':1.5e6,'verified_net_sales':3219e6,
+                'sources':('https://storage.mfn.se/516bf8d9-bf37-4cf2-ad94-7c7ada6f2931/momentum-group-interim-report-q3-2026.pdf',
+                           'https://www.momentum.group/en/report/q4-2025/'),
+                'ebita_note':'Momentum Group R12: rapporterad EBIT 305 + förvärvsrelaterad immateriell amortering 61 = EBITA 366 Mkr. Inga jämförelsestörande poster i de ingående perioderna. Förvärvsoptioner, minoritetsintressen och leasing kräver separat avstämning före värdering.'}
+    if symbol=='NOLA-B.ST':
+        # Nolato Q3 2026 pp. 2, 11, 19: consolidated SEK m.
+        # Issuer EBITA reverses acquisition-related intangible amortization only.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-9583)>1.5) or
+            (net_sales is not None and abs(net_sales-9583)>1.5) or
+            ebit is None or abs(ebit-954)>1.5):
+            return None
+        # The condensed cash flow statement reports net investment, not gross capex.
+        # Do not silently substitute that amount for gross capex or cash interest.
+        return {'value':997e6,'provider_ebita_variants':(1005e6,),
+                'ebita_tolerance':1.5e6,'verified_net_sales':9583e6,
+                'sources':('https://www.nolato.com/files/mfn/8d2fc370-61f9-46a1-8885-0d1e697f374f/nolato-q3-2026-interim-report.pdf',),
+                'ebita_note':'Nolato R12: rapporterad EBIT 954 + förvärvsrelaterad immateriell amortering 43 = EBITA 997 Mkr. Justerad EBITA 1 005 Mkr inkluderar återlagda engångsposter. Bruttoinvesteringar och kassaflödesbrygga ej särredovisade.'}
+    if symbol=='ASKER.ST':
+        # Asker Q3 2026, pp. 1, 11, 15, 22-23. Consolidated original SEK m.
+        # Reported EBITA includes all intangible amortisation, not IAC adjustments.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (18639,18718))>1.5) or
+            (net_sales is not None and abs(net_sales-18639)>1.5) or
+            ebit is None or abs(ebit-1252)>1.5):
+            return None
+        result={'value':1756e6,'provider_ebita_variants':(1855e6,),
+                'ebita_tolerance':1.5e6,'verified_net_sales':18639e6,
+                'sources':('https://www.asker.com/files/Main/23418/4419750/asker_interim_report_q3_2026.pdf',),
+                'ebita_note':'Asker R12: rapporterat EBIT 1 252 + förvärvsrelaterad immateriell amortering 379 + operativ immateriell amortering 125 = EBITA 1 756 Mkr. Justerad EBITA 1 855 Mkr exkluderar ytterligare poster.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-1439)<=1.5:
+            # FY25 + 9M26 - 9M25; reverse paid tax and net cash interest,
+            # apply model tax to EBIT, subtract gross cash intangible/tangible capex.
+            # Keep contingent payments already included in operating cash flow.
+            cash_tax=337+221-261
+            net_interest=(201+181-148)-(10+9-7)
+            capex=(223+102-183)+(367+222-183)
+            result.update(fcff=(1439+cash_tax+net_interest-1252*.206-capex)*1e6,
+                          fcff_tax_rate=.206,
+                          fcff_note='Asker: historisk R12 FCFF-indikation efter kontanta bruttoinvesteringar, återlagd kassaskatt och nettoränta samt modellskatt 20,6 %. Villkorade köpeskillingar i löpande kassaflöde kvarstår; förvärv i investeringsverksamheten och nya nyttjanderättsinvesteringar ingår inte. Ej normaliserad prognos.')
+        return result
+    if symbol=='SOBI.ST':
+        # Q3 2026 issuer report, pp. 3-4, 16-17. FY25 + 9M26 - 9M25.
+        # All amounts in original SEK millions, not trading-currency conversions.
+        if str(period)[:10]!='2026-09-30':
+            return None
+        if str(record.get('currency','')).upper()!='SEK':
+            return None
+        revenue=bd_field(record,'revenues')
+        sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if (revenue is None and sales is None) or any(abs(v-31971)>1.5 for v in (revenue,sales) if v is not None) or ebit is None or abs(ebit-9078)>1.5:
+            return None
+        result={'value':12067e6,'provider_ebita_variants':(12519e6,12801e6),
+                'ebita_tolerance':1.5e6,
+                'ebita_note':'R12 IFRS EBIT 9078 + separat immateriell amortering 2989 MSEK; nedskrivning 452 kvar i EBITA. Bolagets APM EBITA 12519 och justerad EBITA 12801 exkluderar ytterligare poster.',
+                'sources':['https://www.sobi.com/sites/sobi/files/pr/202610269994-1.pdf']}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-7889)<=1.5:
+            # EBIT*(1-tax)+D&A incl. impairment+cash working-capital changes
+            # minus intangible, prepaid intangible, tangible and production investments.
+            result.update(fcff=(9078*(1-.206)+3603-2357-1495)*1e6,
+                          fcff_tax_rate=.206,
+                          fcff_note='Historisk R12-indikation: IFRS EBIT, modellskatt 20,6 %, av- och nedskrivningar, kassaflödesförändring rörelsekapital och investeringar inkl. produkträttigheter/förskott. Exkluderar rörelseförvärv och nya leasinginvesteringar; inte normaliserad prognos.')
+        return result
+    if symbol=='TROAX.ST':
+        # Troax Q3 2026 pp. 8, 16-17. Original consolidated EUR millions.
+        # R12 reported EBIT plus only separately disclosed acquisition amortisation.
+        # The adjusted EBITA also excludes acquisition and relocation costs.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='EUR':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-314.1)>0.15) or
+            (net_sales is not None and abs(net_sales-314.1)>0.15) or
+            ebit is None or abs(ebit-25.1)>0.15):
+            return None
+        result={'value':28.4e6,
+                'provider_ebita_variants':(39.7e6,),
+                'ebita_tolerance':0.15e6,
+                'sources':('https://storage.mfn.se/6c93df0c-5ad1-4c71-9195-6c0bee09116e/troax-group-interim-report-q3-2026.pdf',),
+                'ebita_note':'Troax R12: rapporterat EBIT 25,1 MEUR plus särredovisade förvärvsavskrivningar 3,3 MEUR (3,6 + 2,4 - 2,7). Justerad EBITA 39,7 MEUR exkluderar även andra poster. Avrundade rapportbelopp.'}
+        debt=bd_field(record,'net_Debt')
+        if debt is not None and abs(debt-183.5)<=0.15:
+            result.update(net_debt=183.5e6,
+                          debt_note='Troax: nettoskuld inklusive leasing och tilläggsköpeskilling 183,5 MEUR. Exklusive leasing 154,0 MEUR är ett annat mått.')
+        # Condensed cash flow combines tax, cash interest and other adjustments;
+        # investments include acquisitions. Do not invent a normalized FCFF.
+        return result
+    if symbol=='ATT.ST':
+        # Attendo Q3 2026 pp. 6, 18, 20; original consolidated SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025. Keep IFRS 16 and IAC in
+        # reported EBIT; add only separately disclosed acquisition amortisation.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (19119,19151))>1.5) or
+            (net_sales is not None and abs(net_sales-19119)>1.5) or
+            ebit is None or abs(ebit-2082)>1.5):
+            return None
+        result={'value':(2082+101+79-75)*1e6,
+                'provider_ebita_variants':(2186e6,2140e6),
+                'sources':('https://storage.mfn.se/6b17c0f2-8e02-49ee-b130-5f369e561fb1/attendo-q3-2026-report.pdf',),
+                'ebita_note':'Attendo R12: rapporterat IFRS EBIT 2 082 Mkr plus särredovisade förvärvsrelaterade immateriella av- och nedskrivningar 105 Mkr. Bolagets EBITA exklusive jämförelsestörande poster 2 140 Mkr och leasingjusterade EBITA är andra mått; avrundning i rapporten.'}
+        debt=bd_field(record,'net_Debt')
+        if debt is not None and abs(debt-15696)<=1.5:
+            result.update(net_debt=15696e6,
+                          debt_note='Attendo: rapporterad nettoskuld inklusive IFRS 16 15 696 Mkr per 30 september; leasingjusterad nettoskuld 2 222 Mkr är inte jämförbar.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-3081)<=1.5:
+            # IFRS OCF includes paid taxes, net cash interest and lease interest.
+            # Reverse those items, apply model tax to EBIT and subtract gross cash capex.
+            # New noncash right-of-use investment is NOT captured here.
+            tax=0.206
+            cash_tax=150+194-154
+            interest=138+92-104
+            lease_interest=680+491-513
+            capex=201+134-144
+            result.update(fcff=(3081+cash_tax+interest+lease_interest-2082*tax-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Attendo R12: historisk IFRS FCFF-indikation före nya nyttjanderättsinvesteringar, med återlagd kassaskatt och betald nettoränta inklusive leasingränta, modellskatt 20,6 % och kontanta bruttoinvesteringar. Bolagets leasingjusterade FCFF 1 370 Mkr är ett separat mått. Normalisering av nya leasingåtaganden, förvärv och aktieåterköp krävs före DCF.')
+        return result
+    if symbol=='HPOL-B.ST':
+        # HEXPOL Q3 2026 pp. 1, 12-14, 20-22; original consolidated SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-19602)>1.5) or
+            (net_sales is not None and abs(net_sales-19602)>1.5) or
+            ebit is None or abs(ebit-2588)>1.5):
+            return None
+        result={'value':2755e6,
+                'sources':('https://investors.hexpol.com/sites/hexpol-ir-v2/files/pr/20261023-9aeb6688-5d3a-4346-8224-00e6f78bef93-1.pdf?ts=1792746376',),
+                'ebita_note':'HEXPOL R12: rapporterad EBITA 2 755 Mkr = EBIT 2 588 + immateriella av- och nedskrivningar 167. Justerad EBITA 2 871 Mkr är ett separat mått.'}
+        # Issuer displays debt as negative net cash; normalize to EV convention.
+        debt=bd_field(record,'net_Debt')
+        if debt is not None and abs(debt-3263)<=1.5:
+            result.update(net_debt=3263e6,
+                          debt_note='Rapporterad nettoskuld 3 263 Mkr per 30 september efter avdrag för finansiella fordringar och likvida medel; före full avstämning av förvärvs- och pensionsåtaganden.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-2595)<=1.5:
+            # Issuer's pre-tax operating cash flow is EBIT + D&A + working
+            # capital - investments (no disposals or other noncash).
+            tax=0.206
+            result.update(fcff=(2588*(1-tax)+610-16-563)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='HEXPOL R12: historisk FCFF från rapporterad EBIT, modellskatt 20,6 %, av- och nedskrivningar, rörelsekapital och investeringar. Exklusive förvärv; normalisera omstrukturering, leasing och framtida investeringar före DCF.')
+        return result
+    if symbol=='ACAD.ST':
+        # AcadeMedia Q1 2026/27 pp. 2, 18, 20, 31; consolidated SEK m.
+        # Keep IFRS 16 in both operating earnings and debt. The issuer's
+        # adjusted EBITA (1,550) is ex-property-leases and ex-IAC, not this measure.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-20939)>1.5) or
+            (net_sales is not None and abs(net_sales-20939)>1.5) or
+            ebit is None or abs(ebit-1998)>1.5):
+            return None
+        # Page 31 separately reconciles intangible amortization/impairment:
+        # FY 29 + current quarter 8 - comparative quarter 7.
+        result={'value':(1998+29+8-7)*1e6,
+                'sources':('https://storage.mfn.se/ca3b354b-7971-498b-bbca-58a7135dade8/academedia-delarsrapport-2026-27-q1.pdf',),
+                'ebita_note':'AcadeMedia R12: IFRS EBIT 1 998 Mkr plus särredovisade immateriella av- och nedskrivningar 30 Mkr. Justerad EBITA 1 550 Mkr exklusive IFRS 16 och jämförelsestörande poster är ett annat mått.'}
+        debt=bd_field(record,'net_Debt')
+        if debt is not None and abs(debt-14605)<=1.5:
+            result.update(net_debt=14605e6,
+                          debt_note='Rapporterad nettoskuld 14 605 Mkr inklusive IFRS 16 per 30 september; nettoskuld exklusive fastighetsleasing 2 102 Mkr är inte jämförbar.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-4379)<=1.5:
+            # Interest is classified as financing, not operating. Reverse
+            # actual cash tax, apply model tax to EBIT and deduct gross
+            # cash PPE, property and intangible investment; no acquisitions.
+            tax=0.206
+            cash_tax=321+107-85
+            capex=(103+120+154+13)+(16+67+78+1)-(5+35+50+6)
+            result.update(fcff=(4379+cash_tax-1998*tax-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='AcadeMedia R12: historisk FCFF-indikation från IFRS operativt kassaflöde före ränta, återlagd kassaskatt, modellskatt 20,6 % på EBIT och kontanta bruttoinvesteringar. Före nya nyttjanderättsinvesteringar och förvärv. Normalisera leasing, rörelsekapital och investeringar innan DCF.')
+        return result
+    if symbol=='SCST.ST':
+        # Scandi Standard Q3 2026 pp. 4, 11, 13, 17, 20; SEK m.
+        # Reported EBITA excludes associate income and includes impairment
+        # addbacks as defined by the company. Do not substitute adjusted EBIT.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        # The consolidated income statement separately reports net sales 14,855,
+        # other operating revenue 82 and inventory movement 279 (SEK m).
+        # Some standardized revenue fields include all three. Accept the gross
+        # operating-income presentation only with independently matched net sales.
+        revenue_anchors=(14855,14937,15216) if net_sales is not None and abs(net_sales-14855)<=1.5 else (14855,14937)
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Reconcile the independent IFRS lines without inferring the definition
+        # of an unmapped standardized revenues field. Never use that field
+        # for this filing-specific exception or clear the acquisition gate.
+        revenue_unreconciled=sales is not None and min(abs(sales-v) for v in revenue_anchors)>1.5
+        four_anchors=all(v is not None and abs(v-expected)<=1.5 for v,expected in
+                         ((net_sales,14855),(ebit,707),(ocf,897),(debt,2063)))
+        if ((sales is None and net_sales is None) or
+            (revenue_unreconciled and not four_anchors) or
+            (net_sales is not None and abs(net_sales-14855)>1.5) or
+            ebit is None or abs(ebit-707)>1.5):
+            return None
+        result={'value':737e6,
+                'sources':('https://mb.cision.com/Main/7156/4412002/4326213.pdf',),
+                'ebita_note':'Scandi Standard R12: rapporterad koncern-EBITA 737 Mkr, före av-/nedskrivningar av immateriella tillgångar och resultat från intressebolag enligt bolagets definition; ej justerad EBIT.'}
+        if revenue_unreconciled:
+            result.update(verified_net_sales=14855e6,unreconciled_provider_revenues=True)
+            result['ebita_note']+=' Nettoomsättning, EBIT, operativt kassaflöde och nettoskuld avstämda; Börsdatas bredare omsättningsfält är inte avstämt och används inte.'
+        debt=bd_field(record,'net_Debt')
+        if debt is not None and abs(debt-2063)<=1.5:
+            result.update(net_debt=2063e6,debt_note='Historisk räntebärande nettoskuld per 30 september inklusive leasing; före Glenhaven-förvärvet.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-897)<=1.5:
+            tax=0.206
+            # Reverse paid finance and taxes, apply model tax to EBIT
+            # excluding associate income; subtract cash PPE/intangible capex.
+            # No new noncash lease additions or acquisition outflows included.
+            result.update(fcff=(897+135+76-64-617-(707-3)*tax)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Scandi Standard R12: historisk FCFF-indikation från rapporterat kassaflöde före betalda finansposter och skatt, modellskatt 20,6 % på EBIT exklusive intressebolag, kontanta materiella och immateriella investeringar. Före nya leasinginvesteringar och förvärvsbetalningar; normalisering och pro forma Glenhaven krävs.')
+        return result
+    if symbol=='SDIP-B.ST':
+        # Sdiptech Q3 2026 pp. 1, 10, 12, 19. Consolidated continuing
+        # operations, reported SEK m. Distinguish core and adjusted EBITA.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5182,5312))>1.5) or
+            (net_sales is not None and abs(net_sales-5182)>1.5) or
+            ebit is None or abs(ebit-900)>1.5):
+            return None
+        result={'value':1058e6,
+                'provider_ebita_variants':(1053e6,1057e6),
+                'sources':('https://storage.mfn.se/a9a080ef-5e18-49c1-a73f-a4c63c087543/sdiptech-interim-report-q3.pdf',),
+                'ebita_note':'Sdiptech R12: rapporterad koncern-EBITA 1 058 Mkr; EBIT 900 Mkr. Justerad EBITA 1 053 Mkr och kärnverksamhetens EBITA är separata mått. Bolagets EBITA inkluderar återläggning av immateriella av- och nedskrivningar enligt bryggan på s. 19.'}
+        debt=bd_field(record,'net_Debt')
+        # Net financial debt 3,089 includes leases and derivatives.
+        # Add contingent consideration 721 only once; minority book
+        # equity 8 is not necessarily its market value.
+        if debt is not None and min(abs(debt-v) for v in (3014,3089,3735,3810))<=1.5:
+            result.update(net_debt=3810e6,minority_book_value=8e6,
+                          debt_note='Sdiptech: rapporterad total räntebärande nettoskuld 3 810 Mkr inklusive leasing, derivat och villkorade köpeskillingar. Minoritetsintresse 8 Mkr bokfört; marknadsvärde och övriga åtaganden behöver verifieras.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-773)<=1.5:
+            tax=0.206
+            da=186+157
+            wc=-7-168+172
+            capex=70+101
+            result.update(fcff=(900*(1-tax)+da+wc-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Sdiptech R12: historisk FCFF-indikation från rapporterat EBIT, modellskatt 20,6 %, av- och nedskrivningar, rörelsekapital och bruttoinvesteringar. Före förvärv och leasingamortering; avyttringseffekter, villkorade köpeskillingar, framtida förvärv och investeringar måste normaliseras före prognos.')
+        return result
+    if symbol=='HEM.ST':
+        # Hemnet Q3 2026 pp. 5, 11–12; FY2025 p. 5. Consolidated SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025; amortisation of intangibles only.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        expected_ebit=464.0
+        # Report distinguishes net sales, total income and capitalised own work.
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (1268.5,1270.3,1286.7,1288.5))>0.25) or
+            (net_sales is not None and abs(net_sales-1268.5)>0.25) or
+            ebit is None or abs(ebit-expected_ebit)>0.25):
+            return None
+        result={'value':(expected_ebit+78.7+60.3-58.4)*1e6,
+                'sources':('https://storage.mfn.se/b0091e57-4fad-4e48-beda-f4708d53fcf0/hemnet-quarterly-report-q3-2026-swe.pdf',
+                           'https://www.hemnetgroup.se/files/mfn/2019794a-5d6c-4f5c-b9e2-a9a5b2db58f0/hemnet-quarterly-report-q4-2025-swe.pdf'),
+                'ebita_note':'Hemnet R12: EBIT 464,0 Mkr plus immateriella avskrivningar 80,6 Mkr; beräknad EBITA 544,6 Mkr.'}
+        debt=bd_field(record,'net_Debt')
+        # Reconcile either lease-inclusive or separately disclosed bank net debt.
+        if debt is not None and min(abs(debt-v) for v in (717.5,704.3))<=0.25:
+            result.update(net_debt=717.5e6,debt_note='Hemnet: rapporterad nettoskuld inklusive leasingskulder per 2026-09-30.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-415.3)<=0.25:
+            tax=0.206
+            noncash=94.9+72.0-70.6
+            wc=3.6+51.1-31.8
+            capex=(23.5+19.4-17.9)+(2.2+0.6-1.9)
+            result.update(fcff=(expected_ebit*(1-tax)+noncash+wc-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Hemnet R12: historiskt beräknad FCFF-indikation med modellskatt 20,6 %, rapporterade icke kassaflödespåverkande poster, rörelsekapital och bruttoinvesteringar. Nya nyttjanderättsinvesteringar, återköp och strategiomläggning måste avstämmas före prognos.')
+        return result
+    if symbol=='ELUX-B.ST':
+        # Electrolux Q3 2026 pp. 18–20, 28: consolidated SEK m.
+        # R12 = FY2025 + 9M2026 - 9M2025, not adjusted EBIT.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        expected_sales=131282+95031-96170
+        expected_ebit=3657-665-2140
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-expected_sales)>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5):
+            return None
+        result={'value':(4950+373-3090)*1e6,
+                'provider_ebita_variants':((83-674+964+1859)*1e6,),
+                'sources':('https://mb.cision.com/Main/1853/4414138/4335007.pdf',),
+                'ebita_note':'Electrolux R12: rapporterad EBITA 2 233 Mkr (2 232 vid summering av avrundade kvartal); inklusive jämförelsestörande poster. EBIT 852 Mkr.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-(1177+123+3419))<=1.5:
+            # Historical indication, not normalized forecast: total noncash
+            # adjustments and all operating asset/liability movements per p. 18.
+            tax=0.206
+            da=5687+4176-4270
+            other_noncash=-835+1662+359
+            wc=-3873-2750+7349
+            capex=3358+1871-2361
+            result.update(fcff=(expected_ebit*(1-tax)+da+other_noncash+wc-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Electrolux R12: historisk FCFF-indikation med modellskatt 20,6 %, avskrivningar, övriga ej kassaflödespåverkande poster, förändring av rörelsetillgångar och skulder samt bruttoinvesteringar. Omstrukturering, tullåterbetalningar, leasing och samriskbolag måste normaliseras före värdering.')
+        return result
+    if symbol=='KNOW.ST':
+        # Knowit Q3 2026, pp. 14–16, 23, 28; consolidated SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5594.5,5594.7))>0.6) or
+            (net_sales is not None and abs(net_sales-5594.5)>0.6) or
+            ebit is None or abs(ebit-(-264.1))>0.6):
+            return None
+        result={'value':296.9e6,
+                'provider_ebita_variants':(343.1e6,),
+                'sources':('https://www.knowit.eu/globalassets/investor-relations/reports/english/2026/knowit-q3_26-eng.pdf',),
+                'ebita_note':'Knowit R12: rapporterad EBITA 296,9 Mkr, före immateriella avskrivningar 162,0 och nedskrivning 399,0; ej justerad EBITA 343,1 Mkr. Nedskrivningen återläggs enligt bolagets uttryckliga EBITA-definition.'}
+        debt=bd_field(record,'net_Debt')
+        # Note 6 separates future consideration from the interest-bearing
+        # debt and hedge balances. Negative book NCI is not negative market NCI.
+        if debt is not None and min(abs(debt-v) for v in (519.2,517.5,557.0,555.3))<=0.6:
+            result.update(net_debt=557.0e6,minority_book_value=-5.0e6,
+                          debt_note='Knowit: finansiell nettoskuld 519,2 plus framtida köpeskillingar 37,8 Mkr enligt not 6. Negativt bokfört minoritetsintresse -5,0 Mkr är inte negativt marknadsvärde; EV-brygga spärrad tills minoritet och övriga skuldåtaganden verifierats.')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ocf is not None and abs(ocf-(321.5+116.5-39.9))<=0.6:
+            # Remove separately disclosed noncash impairment before model tax.
+            # Gross capex and signed WC from cash flow, FY2025 + 9M26 - 9M25.
+            tax=0.206
+            da=163.8+162.0
+            wc=-48.8-92.3+153.7
+            capex=7.6+16.2-3.2+8.6+9.3-5.8
+            result.update(fcff=((-264.1+399.0)*(1-tax)+da+wc-capex)*1e6,
+                          fcff_tax_rate=tax,
+                          fcff_note='Knowit R12: historisk FCFF-indikation från IFRS EBIT exklusive separat immateriell nedskrivning, modellskatt 20,6 %, rapporterade av- och nedskrivningar av materiella tillgångar och immateriella avskrivningar, rörelsekapital och bruttoinvesteringar. Före förvärv och leasingamortering; återkommande investeringar, jämförelsestörande poster och skattesats behöver normaliseras.')
+        return result
+    if symbol=='ANOD-B.ST':
+        # Addnode Q3 2026 pp. 11, 14, 16–17, 25; consolidated R12, SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5983,5983+215))>1.5) or
+            (net_sales is not None and abs(net_sales-5983)>1.5) or
+            ebit is None or abs(ebit-617)>1.5):
+            return None
+        result={'value':970e6,
+                'sources':('https://storage.mfn.se/b5c98517-b4dc-4874-9eb5-35c0708a4623/addnode-group-interim-report-january-1-september-30-2026-en.pdf',),
+                'ebita_note':'Addnode R12: rapporterat EBIT 617 plus av- och nedskrivningar av immateriella tillgångar 353 Mkr, inklusive omstruktureringskostnader.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # 604 total acquisition obligations, of which 35 already in net debt.
+        # Pension obligations are not separately quantified in this interim balance sheet.
+        debt_variants=tuple(2642-lease-included+extra for lease in (0,218)
+                            for included in (0,35) for extra in (0,555,569))
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=1.5:
+            result.update(net_debt=(2642+604-35)*1e6,minority_book_value=0.0,
+                          debt_note='Addnode: rapporterad nettoskuld 2 642 Mkr inklusive leasing, plus förvärvsskulder 604 minus redan inkluderade 35 Mkr. Pensionsskuld ej separat kvantifierad; EV-brygga ej komplett.')
+        if ocf is not None and abs(ocf-758)<=1.5:
+            tax=(137-11)/505
+            result.update(fcff=(617*(1-tax)+473-89-234)*1e6,fcff_tax_rate=tax,
+                          fcff_note='Addnode R12: indikativt FCFF från EBIT efter effektiv skatt, rapporterade ej kassaflödespåverkande poster, rörelsekapital och nettoinvesteringar i materiella och immateriella tillgångar. Före förvärv och leasingamortering; nettoinvesteringar och framtida förvärv behöver normaliseras.')
+        return result
+    if symbol=='BEIA-B.ST':
+        # Beijer Alma Q3 2026 pp. 1, 9–11, 20. Consolidated R12, SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-8131)>1.5) or
+            (net_sales is not None and abs(net_sales-8131)>1.5) or
+            ebit is None or abs(ebit-1249)>1.5):
+            return None
+        result={'value':(1249+92)*1e6,
+                'provider_ebita_variants':(1304e6,),
+                'sources':('https://beijeralma.se/wp-content/uploads/2026/10/beijeralma_q3_2026_report_eng.pdf',),
+                'ebita_note':'Beijer Alma R12: EBIT 1 249 plus immateriella avskrivningar 92 Mkr; justerad EBITA 1 304 Mkr visas inte som ojusterad EBITA.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if debt is not None and min(abs(debt-v) for v in (2302,2641))<=1.5:
+            result.update(net_debt=2641e6,minority_book_value=135e6,
+                          debt_note='Beijer Alma: finansiell nettoskuld inklusive leasing, 2 641 Mkr. Tilläggsköpeskillingar 88 Mkr och skulder för förvärv av minoritetsandelar måste stämmas av utan dubbelräkning; ej komplett EV-brygga.')
+        if ocf is not None and abs(ocf-1174)<=1.5:
+            # EBIT less comparability items and share of associates' profits;
+            # effective R12 tax, disclosed D&A, gross capex and WC movements.
+            # Historical indicator, not normalized lease/acquisition reinvestment.
+            tax=272/1113
+            result.update(fcff=((1249-37-8)*(1-tax)+398-285-1)*1e6,fcff_tax_rate=tax,
+                          fcff_note='Beijer Alma R12: indikativt FCFF från EBIT exklusive jämförelsestörande poster och resultatandelar, effektiv skatt, avskrivningar, bruttoinvesteringar och rörelsekapital. Försäkringsersättning, förvärv och nya leasinginvesteringar behöver normaliseras före prognos.')
+        return result
+    if symbol=='BERG-B.ST':
+        # Bergman & Beving H1 2026/27, pp. 4, 6–7, 10–12, 21–22.
+        # Consolidated rolling 12 months ending 30 September; SEK millions.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5071,5133))>1.5) or
+            (net_sales is not None and abs(net_sales-5071)>1.5) or
+            ebit is None or abs(ebit-460)>1.5):
+            return None
+        result={'value':592e6,
+                'provider_ebita_variants':(561e6,),
+                'sources':('https://storage.mfn.se/da8c0af7-bad3-498a-9e44-23344845198a/bergman-beving-interim-report-1-april-2026-30-september-2026.pdf',),
+                'ebita_note':'Bergman & Beving: rapporterat EBIT 460 plus förvärvsrelaterade av- och nedskrivningar 132 Mkr; ej justerad EBITA 561 Mkr.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Reconcile reported financial net liabilities, including pensions and leases.
+        # The interim filing does not establish ALL outstanding contingent/put
+        # liabilities or their overlap with NCI. Do not claim a complete EV bridge.
+        if debt is not None and min(abs(debt-v) for v in (1610,1968,2054,2412))<=1.5:
+            result.update(net_debt=2412e6,minority_book_value=109e6,
+                          debt_note='Bergman & Beving: rapporterad finansiell nettoskuld inklusive leasing och pensioner. Totala förvärvs- och optionsåtaganden samt överlapp med minoritetsintresse ej avstämda; ej komplett EV-brygga.')
+            if ocf is not None and abs(ocf-519)<=1.5:
+                # Model-tax FCFF indicator from adjusted EBIT (removes 31 MSEK
+                # net divestment/restructuring comparability items), total D&A,
+                # gross capex and working capital. No assumed cash interest.
+                tax=0.22
+                result.update(fcff=(429*(1-tax)+343-6-71)*1e6,fcff_tax_rate=tax,
+                              fcff_note='Bergman & Beving R12: indikativt FCFF från justerat EBIT, bolagets ungefärliga viktade skattesats 22 %, rapporterade av- och nedskrivningar, rörelsekapital och bruttoinvesteringar. Före förvärv och nya leasinginvesteringar; ej rapporterat FCFF. Kassaflödets engångsposter och framtida återinvesteringar behöver normaliseras.')
+        return result
+    if symbol=='OEM-B.ST':
+        # OEM International Q3 2026, pp. 8–10, 14–16, 18–20, 25–26.
+        # Consolidated R12 SEK m. Explicit APM reconciliation gives 940;
+        # the segment and ROCE tables give 941 because of reporting rounding.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (5941,5946))>1.5) or
+            (net_sales is not None and abs(net_sales-5941)>1.5) or
+            ebit is None or abs(ebit-879)>1.5):
+            return None
+        result={'value':940e6,
+                'sources':('https://attachment.news.eu.nasdaq.com/aaa6150fa2ab4982cd92130ef3d1e4616',),
+                'provider_ebita_variants':(941e6,),
+                'ebita_note':'OEM: EBIT 879 plus förvärvsrelaterade av- och nedskrivningar 61 Mkr enligt APM-avstämningen; segmenttabellen visar 941 Mkr efter avrundning.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Reported interest-bearing debt 180 (balance-sheet rounded components 181),
+        # including 131 of leases; 359 cash and 44 unpaid acquisition consideration.
+        # NCI is a separate book-value proxy, not interest-bearing net debt.
+        debt_variants=tuple(gross-359-lease+acq for gross in (180,181)
+                            for lease in (0,131) for acq in (0,44))
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=1.5:
+            result.update(net_debt=(180-359+44)*1e6,minority_book_value=143e6,
+                          debt_note='OEM: räntebärande nettokassa inklusive leasing och obetalda köpeskillingar; minoritetsintresse 143 Mkr hanteras separat till bokfört värde som modellantagande.')
+            if ocf is not None and abs(ocf-646)<=1.5:
+                tax=185/901
+                result.update(fcff=(879*(1-tax)+156-9-341-243)*1e6,
+                              fcff_tax_rate=tax,
+                              fcff_note=('OEM R12: EBIT efter effektiv skatt plus rapporterade av- och nedskrivningar, '
+                                         'minus bruttoinvesteringar i immateriella och materiella tillgångar samt rapporterad '
+                                         'rörelsekapitalbindning. Historiskt FCFF före förvärv och leasingamortering; '
+                                         'fastighetsinvesteringar, framtida leasing och förvärv behöver normaliseras i prognosen.'))
+        return result
+    if symbol=='VIT-B.ST':
+        # Vitec Q3 2026 pp. 14, 17, 19, 21, 26. Consolidated SEK thousands.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        # Revenue variants explicitly include other operating revenue and/or own work.
+        variants=(3642.199,3827.318,3642.199+456.020,3827.318+456.020)
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in variants)>0.6) or
+            (net_sales is not None and abs(net_sales-3642.199)>0.6) or
+            ebit is None or abs(ebit-790.037)>0.6):
+            return None
+        result={'value':(790037+250812)*1000,
+                'sources':('https://www.vitecsoftware.com/media/iycnf05m/vitec-software-group-2026-q3-eng.pdf',),
+                'provider_ebita_variants':(1054857*1000,),
+                'ebita_note':('Vitec: EBIT plus förvärvsrelaterade avskrivningar, utan återläggning av '
+                              'förvärvskostnader 14,009 MSEK i bolagets EBITA; ej Cash EBIT.')}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Net interest-bearing debt, lease liabilities, pension and acquisition commitments.
+        base=3005.680
+        lease=117.339+64.284
+        pension=9.901
+        acquisition=643.8
+        # Provider debt may exclude convertible debentures; reconcile only disclosed components.
+        convertibles=29.931+18.710
+        debt_variants=tuple(base-c+l+p+a for c in (0,convertibles) for l in (0,lease)
+                            for p in (0,pension) for a in (0,acquisition))
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=0.6:
+            result['net_debt']=(base+lease+pension+acquisition)*1e6
+            result['debt_note']='Vitec: nettoskuld inklusive leasing, pensioner och förvärvsrelaterade åtaganden.'
+            # Report page 21: IFRS OCF includes cash interest received and paid.
+            # Match only explicit reclassifications of those cash flows, never a
+            # different period or an unlabelled arbitrary amount. FCFF always
+            # starts from the official IFRS OCF, not the vendor variant.
+            ocf_variants=tuple(1170.604+paid-received for paid in (0,126.754)
+                               for received in (0,6.948))
+            # The receive-only reclassification (1163.656) is only 0.248 MSEK
+            # from the unrelated pre-working-capital subtotal (1163.408).
+            # Do not accept that ambiguous variant at the ordinary 0.6 MSEK tolerance.
+            # Exact/one-decimal reporting is sufficient; coarse rounding is not.
+            ocf_matches=(ocf is not None and any(
+                abs(ocf-v)<=(0.1 if abs(v-1163.656)<0.001 else 0.6)
+                for v in ocf_variants))
+            # Some feeds classify cash taxes outside the operating total. Only
+            # recognize a tax-exclusive variant with corroborating independent
+            # working-capital AND gross tangible/intangible investment anchors.
+            # A cash-flow subtotal alone cannot validate the statement.
+            wc=bd_field(record,'change_In_Working_Capital')
+            capex=bd_field(record,'capital_Expenditure')
+            tax_exclusive_variants=tuple(v+174.590 for v in ocf_variants)
+            tax_exclusive_match=(ocf is not None and
+                any(abs(ocf-v)<=0.1 for v in tax_exclusive_variants) and
+                wc is not None and abs(wc-7.196)<=0.1 and
+                capex is not None and abs(abs(capex)-478.007)<=0.1)
+            if ocf_matches or tax_exclusive_match:
+                # OCF includes cash interest and income tax; restore net interest after tax.
+                tax_rate=151657/622531
+                result.update(fcff=(1170604+(126754-6948)*(1-tax_rate)-458678-19329)*1000,
+                              fcff_tax_rate=tax_rate,
+                              fcff_note=('Vitec R12: officiellt IFRS-kassaflöde (avstämt mot leverantörens eventuella ränteklassificering) plus betald minus '
+                                         'erhållen ränta efter effektiv skatt, minus bruttoinvesteringar '
+                                         'inklusive aktiverad utveckling. Före leasingamortering och nya '
+                                         'leasinginvesteringar; exklusive företagsförvärv. Historisk FCFF-'
+                                         'indikator, ej rapporterat FCFF; prognosen behöver normalisera '
+                                         'kassaskatt, förvärv, leasing och engångsposter.'))
+        return result
+    if symbol=='HMS.ST':
+        # HMS Networks Q3 2026, pp. 8, 13, 15, 16, 20; consolidated LTM SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (3937,3937+19))>1.5) or
+            (net_sales is not None and abs(net_sales-3937)>1.5) or
+            ebit is None or abs(ebit-964)>1.5):
+            return None
+        result={'value':1074e6,
+                'sources':('https://attachment.news.eu.nasdaq.com/ae086da81cfdcfe1b81f49ad3c7cf66b3',),
+                'ebita_note':'HMS: rapporterad EBITA R12, EBIT 964 plus förvärvsrelaterad avskrivning 110 MSEK; ej tidigare justerad EBIT.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # External loans 1742, option debt 119, acquisition debt 5,
+        # lease liabilities 239, cash 74. Reconcile only disclosed variants.
+        debt_variants=tuple(1742-74+option+acquisition+lease
+                            for option in (0,119) for acquisition in (0,5) for lease in (0,239))
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=1.5:
+            result['net_debt']=2031e6
+            result['debt_note']='HMS: nettoskuld inklusive leasing, optionsskuld och förvärvsrelaterad skuld.'
+            if ocf is not None and abs(ocf-1148)<=1.5:
+                # Operating-income method, not an assertion of reported FCFF.
+                # Remove disclosed disposal gain and exceptional 104 tax charge.
+                tax_rate=(271-104)/825
+                da_impairment=110+36+66+58+3
+                wc=92
+                capex=142+80
+                result.update(fcff=((964-6)*(1-tax_rate)+da_impairment+wc-capex)*1e6,
+                              fcff_tax_rate=tax_rate,
+                              fcff_note=('HMS R12: modellberäknat FCFF från rapporterat EBIT exklusive '
+                                         'avyttringsvinst 6 MSEK, effektiv skatt exklusive engångsskatt 104 MSEK, '
+                                         'specificerade avskrivningar/nedskrivningar, rapporterat rörelsekapital '
+                                         'och bruttoinvesteringar inklusive aktiverad utveckling. '
+                                         'Sammandraget specificerar inte samtliga övriga ej kassaflödespåverkande '
+                                         'poster; historisk modellindikator före leasingamortering, ej rapporterat FCFF. '
+                                         'Förvärvsrelaterade tillgångsinvesteringar och framtida leasing behöver normaliseras.'))
+        return result
+    if symbol=='TREL-B.ST':
+        # Trelleborg Q3 2026 pp. 9, 18, 22 and 26; consolidated R12, SEK m.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (35379,35379+412))>1) or
+            (net_sales is not None and abs(net_sales-35379)>1) or
+            ebit is None or abs(ebit-5747)>1):
+            return None
+        result={'value':(5747+571)*1e6,
+                'sources':('https://storage.mfn.se/b0280d3b-cde2-452b-8eac-2c1d095b9c54/trelleborg-kv3-2026.pdf',),
+                'ebita_note':'Trelleborg: rapporterat EBIT inklusive jämförelsestörande poster plus avskrivningar på förvärvsrelaterade övervärden; ej justerad EBITA.'}
+        debt=bd_field(record,'net_Debt')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        # Explicit reported net debt and exclusions of lease and pension liabilities.
+        if debt is not None and min(abs(debt-v) for v in (9418,9418-1802,9418-320,7296))<=1:
+            result['net_debt']=9418*1e6
+            result['debt_note']='Trelleborg: rapporterad nettoskuld inklusive leasing- och pensionsskulder.'
+            if ocf is not None and abs(ocf-5380)<=1:
+                tax_rate=1326/5316
+                noncash=995+392+654+16+5-100
+                wc=-643-588+544
+                capex=1280+89
+                result.update(fcff=(5747*(1-tax_rate)+noncash+wc-capex)*1e6,
+                              fcff_tax_rate=tax_rate,
+                              fcff_note=('Trelleborg R12: EBIT efter effektiv skatt, IFRS-avskrivningar, nedskrivningar och övriga '
+                                         'ej kassaflödespåverkande poster samt rörelsekapital, minus bruttoinvesteringar i materiella '
+                                         'och immateriella tillgångar. Exkluderar förvärv, räntor och leasingamortering; framtida '
+                                         'leasinginvesteringar och engångsposter måste beaktas i prognosen.'))
+        return result
+    if symbol=='LIME.ST':
+        # Lime Q3 2026 pp. 11, 16, 22, 24 and FY25 pp. 12, 16.
+        # Original consolidated TSEK, Q4 2025 + 9M 2026 (not adjusted EBITA).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        expected_sales=(599338+193479)/1000
+        other=(473+6738)/1000
+        own_work=(41237+14272)/1000
+        expected_ebit=(127451+39869)/1000
+        # Accept only explicitly reconcilable operating revenue definitions.
+        revenue_variants=(expected_sales,expected_sales+other,
+                          expected_sales+own_work,expected_sales+other+own_work)
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in revenue_variants)>0.6) or
+            (net_sales is not None and abs(net_sales-expected_sales)>0.6) or
+            ebit is None or abs(ebit-expected_ebit)>0.6):
+            return None
+        result={'value':(51043+52135+49913+48995)*1000,
+                'sources':('https://investors-media.lime-technologies.com/wp-content/uploads/2026/10/Lime-Q3-2026-EN.pdf',
+                           'https://investors-media.lime-technologies.com/wp-content/uploads/2026/02/Lime_Q4_2025_EN.pdf'),
+                'ebita_note':'Lime: fyra rapporterade kvartals EBITA före avskrivningar på förvärvade immateriella tillgångar, ej justerad EBITA.'}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Reported debt includes acquisition liabilities, leases and financial assets.
+        # Also recognize precisely reconstructed cash-only / exclusion variants.
+        debt_variants=(134.969,137.276,102.307,104.614)
+        if debt is not None and min(abs(debt-v) for v in debt_variants)<=0.6:
+            result['net_debt']=134969*1000
+            result['debt_note']='Lime: rapporterad nettoskuld inklusive leasing och förvärvsrelaterad skuld, minus finansiella tillgångar.'
+            if ocf is not None and abs(ocf-(140480+57287)/1000)<=0.6:
+                tax_rate=(25624+5456)/(116393+37488)
+                noncash=65590+19973
+                wc=-12662+5242
+                capex=44758+857+14506+56
+                result.update(fcff=(expected_ebit*1000*(1-tax_rate)+noncash+wc-capex)*1000,
+                              fcff_tax_rate=tax_rate,
+                              fcff_note=('Lime R12: EBIT efter effektiv skatt, rapporterade ej kassaflödespåverkande '
+                                         'justeringar och rörelsekapital, minus investeringar i materiella och '
+                                         'immateriella tillgångar inklusive aktiverad utveckling. '
+                                         'Historisk FCFF före leasingamortering; framtida leasinginvesteringar '
+                                         'och engångsposter måste normaliseras före prognos.'))
+        return result
+    if symbol=='SINCH.ST':
+        # Sinch Q3 2026 pp. 11, 19: consolidated R12, SEK m.
+        # Operational EBITA (2,987) includes 207 of EBITDA adjustments.
+        # Retain those costs and add only the explicitly reconciled
+        # acquisition-related amortization/impairment amount (1,647).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        # IFRS statement separately lists other income and own work capitalized.
+        revenue_variants=(27199,27199+355,27199+355+472)
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in revenue_variants)>1.5) or
+            (net_sales is not None and abs(net_sales-27199)>1.5) or
+            ebit is None or abs(ebit-1133)>1.5):
+            return None
+        return {'value':(1133+1647)*1e6,
+                'sources':('https://www.group.sinch.com/files/Main/22250/4420391/sinch-third-quarter-2026-result.pdf',),
+                'ebita_note':('Sinch R12: rapporterat EBIT plus separat redovisad förvärvsrelaterad '
+                              'avskrivning/nedskrivning enligt not 3; övriga jämförelsestörande poster '
+                              'kvarstår. Ej bolagets justerade Operational EBITA.')}
+    if symbol=='DOM.ST':
+        # Dometic Q3 2026 pp. 1, 10, 12, 17 and 19. Consolidated SEK m.
+        # The expressly reported EBITA retains comparability items but,
+        # by the company's definition, excludes acquisition impairment.
+        # Do not use adjusted EBITA (2,035) or confuse goodwill with amortization.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-20382)>1.5) or
+            (net_sales is not None and abs(net_sales-20382)>1.5) or
+            ebit is None or abs(ebit-(-2874))>1.5):
+            return None
+        result={'value':1859e6,
+                'sources':('https://www.dometicgroup.com/media/sich0dvz/q3-2026.pdf',),
+                'ebita_note':('Dometic: bolagets rapporterade EBITA R12 inkluderar jämförelsestörande poster, '
+                              'men exkluderar enligt bolagets definition nedskrivning av förvärvsrelaterade '
+                              'immateriella tillgångar (4 229 MSEK goodwill 2026). '
+                              'EBIT är -2 874 MSEK. Beakta definitionen och nedskrivningen vid multipeljämförelse.')}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Reconcile the disclosed headline debt or an exactly reconstructible
+        # balance-sheet variant, then use gross nominal debt incl. leases/pensions.
+        debt_variants=(9428,9381,9428+1759,9381+1759,
+                       9428+387,9381+387,9428+1759+387,9381+1759+387)
+        if debt is not None and min(abs(debt-d) for d in debt_variants)<=1.5:
+            result['net_debt']=(9428+1759+387)*1e6
+            result['debt_note']='Dometic: rapporterad nettoskuld 9 428 MSEK + leasing 1 759 + pensioner 387 MSEK.'
+            if ocf is not None and abs(ocf-(2839+1656-2550))<=1.5:
+                # Interest is classified in financing, not operating cash flow.
+                # Remove a model tax shield; do not add interest back twice.
+                tax=0.206
+                capex=362+273-292
+                net_interest=(933-206)+(734-127)-(744-149)
+                result.update(
+                    fcff=((2839+1656-2550)-capex-net_interest*tax)*1e6,
+                    fcff_tax_rate=tax,
+                    fcff_note=('Dometic R12: rapporterat IFRS-kassaflöde från rörelsen minus bruttoinvesteringar '
+                               'och antagen ränteskattesköld 20,6 %. Räntor ligger i finansieringsdelen; '
+                               'goodwillnedskrivningen är redan återförd i kassaflödet. Historisk FCFF-indikation '
+                               'före leasingamortering; framtida nyttjanderättsinvesteringar, skatt och omstrukturering '
+                               'måste normaliseras i prognosen.'))
+        return result
+    if symbol=='RUSTA.ST':
+        # Rusta Q1 2026/27 pp. 2, 14, 27: consolidated LTM Aug 2025-Jul 2026.
+        # Report explicitly reconciles EBITA to EBIT with zero acquisition amortization.
+        # This is independently reported EBITA, not an EBIT substitute.
+        # The filing separately reports other operating income (252 MSEK)
+        # and expense (-226 MSEK); accept net sales or either explicitly
+        # reconcilable gross/net operating revenue presentation only.
+        if str(period)[:10]!='2026-07-31' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-12913),abs(sales-(12913+252)),abs(sales-(12913+252-226)))>1.5) or
+            (net_sales is not None and abs(net_sales-12913)>1.5) or
+            ebit is None or abs(ebit-1002)>1.5):
+            return None
+        result={'value':1002e6,'sources':('https://storage.mfn.se/a90c5848-eeba-4465-b87c-cfa7440058e3/rusta-interim-report-q1-2026-2027.pdf',)}
+        # Consolidated IFRS cash flow p. 17, income statement p. 14.
+        # Reconcile inclusive net debt (not the ex-IFRS 16 net cash figure).
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if (ocf is not None and abs(ocf-1949)<=1.5 and
+            debt is not None and abs(debt-4819)<=1.5):
+            tax_rate=177/767
+            # EBIT after effective tax, reported noncash adjustments and
+            # working-capital cash effect, less gross PPE/intangible capex.
+            # Do not subtract paid interest/tax again or count lease principal.
+            result.update(
+                fcff=(1002*(1-tax_rate)+1036+19+9+270-121-379)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Rusta R12 aug 2025–jul 2026: rapporterat EBIT efter effektiv skatt, '
+                           'avskrivningar och övriga ej kassaflödespåverkande poster, '
+                           'rörelsekapitalets kassaflödeseffekt och bruttoinvesteringar. '
+                           'Historiskt FCFF före leasingamortering om 822 MSEK; '
+                           'framtida nyttjanderättsinvesteringar och butiksutbyggnad måste normaliseras. '
+                           'Nettoskuld inklusive IFRS 16 är avstämd.'))
+        return result
+    if symbol=='SECU-B.ST':
+        # Securitas Q3 2026 p. 18, original consolidated MSEK.
+        # FY25 + 9M26 - 9M25. Add ONLY separately disclosed acquisition
+        # amortization to reported EBIT, keeping acquisition costs and IAC.
+        # The company's operating income before amortization excludes both;
+        # it is not the unadjusted EBITA used by this model.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        expected_sales=155113+112620-116691
+        other_income=76+61-57
+        expected_ebit=9073+8092-6227
+        amortization=563+410-427
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-expected_sales),abs(sales-expected_sales-other_income))>1.5) or
+            (net_sales is not None and abs(net_sales-expected_sales)>1.5) or
+            ebit is None or abs(ebit-expected_ebit)>1.5):
+            return None
+        return {'value':(expected_ebit+amortization)*1e6,
+                'sources':('https://www-prod-lv.securitasgroup.com/globalassets/com/files/interim-reports/2026/q3/q32026_eng_final.pdf',)}
+    if symbol=='BEIJ-B.ST':
+        # Beijer Ref Q3 2026 pp. 5, 12, 14-15: reported consolidated R12.
+        # EBITA includes comparability items; do not substitute adjusted EBITA.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if (ebit is None or abs(ebit-3825)>1.5 or
+            (sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-39238),abs(sales-39440))>1.5) or
+            (net_sales is not None and abs(net_sales-39238)>1.5)):
+            return None
+        result={'value':4063e6,'sources':('https://mb.cision.com/Main/1860/4413478/4331217.pdf',)}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Match IFRS operating cash flow (not APM) and pension/lease-inclusive debt.
+        if (ocf is not None and abs(ocf-4331)<=1.5 and
+            debt is not None and abs(debt-11703)<=1.5):
+            tax_rate=836/3357
+            # IFRS non-cash adjustments and WC, with separately reported capex.
+            # Exclude acquisition cash flows and lease principal.
+            result.update(
+                fcff=(3825*(1-tax_rate)+1133+621-455)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Beijer Ref R12: rapporterat EBIT efter effektiv rapporterad skatt, '
+                           'plus IFRS-justeringar för ej kassaflödespåverkande poster och rörelsekapital, '
+                           'minus rapporterade investeringar i anläggningstillgångar. Historiskt FCFF före '
+                           'förvärv och leasingamortering; framtida leasinginvesteringar och '
+                           'minoritetsintressen måste beaktas. Nettoskuld inklusive pension och leasing är avstämd.'))
+        return result
+    if symbol=='AFRY.ST':
+        # AFRY Q3 2026, pp. 12 and 25: consolidated R12 (Oct 2025-Sep 2026).
+        # Use reported, not adjusted EBITA. Net sales and total revenue
+        # differ by 19 MSEK of other income; require the reported EBIT.
+        if str(period)[:10]!='2026-09-30' or record.get('currency')!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if (sales is None or ebit is None or abs(ebit-1448)>1.5 or
+            min(abs(sales-25276),abs(sales-25295))>1.5 or
+            (net_sales is not None and abs(net_sales-25276)>1.5)):
+            return None
+        result={'value':1613e6,'sources':('https://afry.com/sites/default/files/2026-10/wkr0006_9.pdf',)}
+        # Consolidated cash-flow statement p. 14: FY 2025 + 9M 2026 - 9M 2025.
+        # The report explicitly discloses net purchases/disposals of tangible and
+        # intangible assets; use this NET amount, never label it gross capex.
+        # Net debt including pensions and IFRS 16 is explicitly reported on p. 25.
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        net_debt=bd_field(record,'net_Debt')
+        if (ocf is not None and abs(ocf-(2220+820-887))<=1.5 and
+            net_debt is not None and abs(net_debt-6285)<=1.5):
+            tax_rate=323/1182
+            da=836+607-628
+            noncash=129-15-45
+            wc=(378-60+51)+(152-197+188)
+            net_capex=88+55-63
+            result.update(fcff=(1448*(1-tax_rate)+da+noncash+wc-net_capex)*1e6,
+                          fcff_tax_rate=tax_rate,
+                          fcff_note=('AFRY R12: rapporterat EBIT efter effektiv skatt, avskrivningar, '
+                                     'övriga ej kassaflödespåverkande poster och rörelsekapital, '
+                                     'minus rapporterade nettoinvesteringar inklusive avyttringar. '
+                                     'Historiskt FCFF före förvärv och leasingamortering; '
+                                     'avyttringar, framtida nyttjanderättsinvesteringar och '
+                                     'engångsposter behöver normaliseras före prognos. '
+                                     'Nettoskuld inklusive pension och IFRS 16 är avstämd.'))
+        return result
+    # Curated company filings, keyed by exact reporting period and listing.
+    # R12 consolidated net sales, EBIT and separately reported EBITA, all MSEK.
+    # Source pages are 1 (Bravida, Instalco), 11 and 14 (Addtech),
+    # and 1, 15, 16, 18 and 28 (Bokusgruppen).
+    filings={
+        'BOKUS.ST':(2210.3,106.7,152.6,'https://storage.mfn.se/81dda649-d26e-4ccd-9dfe-bcc080ed3b11/bokusgruppen-ab-publ-delarsrapport-januari-september-2026.pdf'),
+        'BRAV.ST':(29614,1996,1996,'https://www.bravida.se/4aa4cd/contentassets/9f029b25d6b5454f975af1a2bbb580f6/en-bravidainterimreportjulyseptember2026.pdf'),
+        'ADDT-B.ST':(23493,3288,3888,'https://attachment.news.eu.nasdaq.com/aefe28c8ca9dfc813d7f28af3fed5608b'),
+        'INSTAL.ST':(14604,859,1001,'https://attachment.news.eu.nasdaq.com/a5d3d52407b7880f8e086d9e3715ee809'),
+    }
+    if symbol in filings:
+        if str(period)[:10]!='2026-09-30' or record.get('currency')!='SEK':
+            return None
+        expected_sales, expected_ebit, reported_ebita, url=filings[symbol]
+        sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        # Allow only rounding differences between the two published datasets.
+        if symbol=='INSTAL.ST':
+            # Report pp. 1, 10 and 15: net sales 14,604; total operating revenue
+            # 14,705. The published individual quarters sum to EBIT 858
+            # while the R12 column shows 859, due to independent rounding.
+            net_sales=bd_field(record,'net_Sales')
+            if (sales is None or ebit is None or abs(ebit-859)>1.5 or
+                min(abs(sales-14604),abs(sales-14705))>1.5 or
+                (net_sales is not None and abs(net_sales-14604)>1.5)):
+                return None
+        elif sales is None or ebit is None or abs(sales-expected_sales)>0.6 or abs(ebit-expected_ebit)>0.6:
+            return None
+        result={'value':reported_ebita*1e6,'sources':(url,)}
+        # Bravida Q3 2026, pp. 1, 13, 16: adjusted operating cash flow
+        # is explicitly before income taxes, net financial items and after
+        # machinery/equipment investments. Use statutory operating tax as
+        # an assumption, excluding the reported 158 MSEK divestment gain.
+        # The provider net debt must include the same lease obligations.
+        if symbol=='BRAV.ST':
+            ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+            net_debt=bd_field(record,'net_Debt')
+            if (ocf is not None and abs(ocf-2411)<=1 and
+                net_debt is not None and abs(net_debt-2564)<=1):
+                tax_rate=0.206
+                result.update(
+                    fcff=(2724-(1996-158)*tax_rate)*1e6,
+                    fcff_tax_rate=tax_rate,
+                    fcff_note=('Bravida R12: rapporterat ränte- och skattejusterat operativt kassaflöde '
+                               'efter maskin- och inventarieinvesteringar, minus antagen rörelseskatt 20,6 % '
+                               'på EBIT exklusive realisationsvinst. Historiskt FCFF före förvärv '
+                               'och leasingamortering; framtida nyttjanderättsinvesteringar måste normaliseras.'))
+        # Instalco Q3 2026, pp. 10, 13, 15 and 17: original SEK R12.
+        # Use net investments in PPE and intangible assets, not the aggregate
+        # investing cash flow, and match lease-inclusive net debt.
+        if symbol=='INSTAL.ST':
+            ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+            net_debt=bd_field(record,'net_Debt')
+            if (ocf is not None and abs(ocf-723)<=1.5 and
+                net_debt is not None and abs(net_debt-4724)<=1.5):
+                tax_rate=0.206
+                result.update(
+                    fcff=(859*(1-tax_rate)+572-151-226)*1e6,
+                    fcff_tax_rate=tax_rate,
+                    fcff_note=('Instalco R12: rapporterat EBIT efter antagen rörelseskatt 20,6 %, '
+                               'plus avskrivningar, minus nettoinvesteringar i materiella och immateriella '
+                               'tillgångar samt rörelsekapitalets kassaflöde. Historiskt FCFF före förvärv; '
+                               'leasinginvesteringar, minoritetsintressen och Fabris delårskonsolidering '
+                               'måste beaktas i prognosen.'))
+        # Addtech Q2 2026/27, pp. 16-17: R12 reported EBITDA, EBIT,
+        # pre-tax/after-tax profit, net non-current-asset investments and WC.
+        # Acquisition flows are excluded from this historical organic FCFF bridge.
+        if symbol=='ADDT-B.ST':
+            ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+            if ocf is not None and abs(ocf-2982)<=1:
+                tax_rate=(3064-2357)/3064
+                result.update(
+                    fcff=(3288*(1-tax_rate)+(4374-3288)-192-310)*1e6,
+                    fcff_tax_rate=tax_rate,
+                    fcff_note=('Addtech R12: EBIT efter rapporterad effektiv skatt, plus EBITDA minus EBIT, '
+                               'minus nettoinvesteringar i anläggningstillgångar och rörelsekapitalets kassaflöde. '
+                               'Historiskt FCFF före förvärv; framtida förvärv, leasing och minoritetsintressen '
+                               'måste beaktas separat i en normaliserad prognos.'))
+        # Bokusgruppen Q3 2026, pp. 15, 16 and 18, R12 original SEK.
+        # Net debt includes finance and operating lease liabilities. Do not
+        # pair lease-inclusive earnings with a lease-excluded provider debt.
+        if symbol=='BOKUS.ST':
+            ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+            net_debt=bd_field(record,'net_Debt')
+            lease_inclusive_debt=188.4+143.2+132.5-11.1
+            if (ocf is not None and abs(ocf-268.6)<=0.6 and
+                net_debt is not None and abs(net_debt-lease_inclusive_debt)<=0.6):
+                tax_rate=18.5/105.3
+                result.update(
+                    fcff=(106.7*(1-tax_rate)+201.9-26.1-13.2-4.7)*1e6,
+                    fcff_tax_rate=tax_rate,
+                    fcff_note=('Bokusgruppen R12: EBIT efter effektiv rapporterad skatt, plus av- och nedskrivningar, '
+                               'minus materiella och immateriella investeringar samt rörelsekapitalets kassaflödeseffekt. '
+                               'Historiskt kassaflöde före förvärv och leasingamortering; framtida leasinginvesteringar '
+                               'måste normaliseras separat. Nettoskuld inklusive leasing är avstämd.'))
+        return result
+    if symbol=='ASSA-B.ST':
+        # ASSA ABLOY Q3 2026 pp. 11-13: consolidated SEK R12.
+        # The adjusted EBITA excludes a positive 12 MSEK comparability item.
+        # Use reported EBIT plus acquisition-related amortization instead.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'net_Sales')
+        if sales is None: sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        if sales is None or ebit is None or abs(sales-154088)>1.5 or abs(ebit-25702)>1.5:
+            return None
+        result={'value':(25702+1740)*1e6,'sources':(
+            'https://www.assaabloy.com/group/sv/documents/investors/interim-reports/2026/Q3%20Kvartalsrapport%202026.pdf',
+        )}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Reconcile IFRS operating cash flow, not the alternative KPI:
+        # Q4 2025 = 7815+770+481-195-1461; 9M 2026 = 17631.
+        if (ocf is not None and abs(ocf-(17631+7815+770+481-195-1461))<=2 and
+            debt is not None and abs(debt-64212)<=1.5):
+            tax_rate=5747/22717
+            # Historical organic FCFF before acquisition flows and lease
+            # principal; capex is net investments as disclosed in the filing.
+            result.update(
+                fcff=(25702*(1-tax_rate)+6287-3129+814)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('ASSA ABLOY R12: rapporterat EBIT efter effektiv rapporterad skatt, '
+                           'plus av- och nedskrivningar, minus nettoinvesteringar och inklusive '
+                           'rörelsekapitalets kassaflödeseffekt. Historiskt FCFF före förvärv '
+                           'och leasingamortering; framtida leasinginvesteringar måste normaliseras.'))
+        return result
+    if symbol=='SAND.ST':
+        # Sandvik Q3 2026 pp. 1, 13, 15, 21 and Q4 2025 pp. 1, 15.
+        # R12 = 9M 2026 + Q4 2025. Reverse the published IAC adjustments;
+        # the company's EBITA also excludes acquisition-related D&A/impairment.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'net_Sales')
+        if sales is None: sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        reported_ebit=20491+5885
+        if sales is None or ebit is None or abs(sales-(105164+32461))>1.5 or abs(ebit-reported_ebit)>1.5:
+            return None
+        result={'value':(22920-1041+6373-57)*1e6,'sources':(
+            'https://mb.cision.com/Main/208/4413645/4331953.pdf',
+            'https://gamma.home.sandvik/siteassets/investors/reports--presentations/interim-reports/2025/interim-report-q4-2025.pdf',
+        )}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if (ocf is not None and abs(ocf-(14499+7405))<=1.5 and
+            debt is not None and abs(debt-36949)<=1.5):
+            tax_rate=(4810+1366)/(19695+5566)
+            da=6032+1885
+            # Rental equipment capex is classified in operating cash flow;
+            # count it once in gross capex, alongside PPE and intangibles.
+            capex=824+209+2119+819+631+206
+            wc=-8130+450
+            result.update(
+                fcff=(reported_ebit*(1-tax_rate)+da-capex+wc)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Sandvik R12: EBIT efter effektiv rapporterad skatt, plus av- och nedskrivningar, '
+                           'minus bruttoinvesteringar i materiella och immateriella tillgångar samt '
+                           'uthyrningsutrustning, med rörelsekapitalets kassaflödeseffekt. Historiskt '
+                           'före förvärv och leasingamortering; normalisera framtida leasinginvesteringar '
+                           'och övriga icke-kassaflödesposter. Nettoskuld inklusive pensioner och leasing är avstämd.'))
+        return result
+    if symbol=='LIFCO-B.ST':
+        # Lifco Q3 2026 consolidated IFRS and APM reconciliation.
+        # R12 = FY 2025 + 9M 2026 - 9M 2025. Use EBITA after acquisition
+        # expenses (6,764), not the adjusted headline amount (6,790).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'net_Sales')
+        if sales is None: sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        if sales is None or ebit is None or abs(sales-29822)>1.5 or abs(ebit-5597)>1.5:
+            return None
+        result={'value':(6273+5054-4563)*1e6,'sources':(
+            'https://mfn.se/a/lifco/interim-report-january-september-2026',
+        )}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Require debt including leases AND acquisition options.
+        if (ocf is not None and abs(ocf-(5124+3514-3138))<=1.5 and
+            debt is not None and abs(debt-12321)<=1.5):
+            tax_rate=0.206
+            da=1858+1486-1357
+            wc=(-29-146+263)+(-210-315-148)-(-360-450+305)
+            capex=(432+40)+(255+26)-(309+24)
+            result.update(
+                fcff=(5597*(1-tax_rate)+da+wc-capex)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Lifco R12: EBIT efter antagen rörelseskatt 20,6 %, plus avskrivningar, '
+                           'minus nettoinvesteringar och med rörelsekapitalets kassaflödeseffekt. '
+                           'Historiskt före förvärv och leasingamortering; framtida leasinginvesteringar '
+                           'och minoritetsintressen måste beaktas. Nettoskuld inklusive förvärvsoptioner '
+                           'och leasing är avstämd.'))
+        return result
+    if symbol=='VOLO.ST':
+        # Volati Q3 2026, pp. 2, 15, 16, 27. R12 continuing operations
+        # exclude Salix (distributed June 2026); the IFRS cash-flow
+        # statement includes discontinued operations and cannot be used as FCFF.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'net_Sales')
+        if sales is None: sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        total_sales=bd_field(record,'revenues')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        inclusive_debt=1464+19+281+115-210
+        group_anchors=(ocf is not None and abs(ocf-566)<=1.5 and
+                       debt is not None and abs(debt-inclusive_debt)<=1.5)
+        income_matches=(sales is not None and ebit is not None and
+                        abs(sales-4594)<=1.5 and abs(ebit-155)<=1.5 and
+                        (total_sales is None or abs(total_sales-4594)<=1.5))
+        # After Salix's distribution, use the official IFRS 5 operating
+        # bundle independently if all income anchors conflict but same-date
+        # group cash and debt agree. Never blend the two scopes.
+        restated=(group_anchors and sales is not None and total_sales is not None and ebit is not None
+                  and abs(sales-4594)>1.5 and abs(total_sales-4594)>1.5 and abs(ebit-155)>1.5)
+        if not income_matches and not restated:
+            return None
+        result={'value':245e6,'sources':(
+            'https://storage.mfn.se/6ab6cdeb-5198-4c76-8f43-b6e00bdb21fc/volati-q3-report-2026.pdf',
+        )}
+        if restated:
+            result.update(restated_sales=4594e6,restated_ebit=155e6,net_debt=inclusive_debt*1e6,
+                          debt_note='Volati Q3 2026: IFRS 5 omräknad kvarvarande verksamhet; nettoskuld inklusive samtliga leasingskulder.')
+        if group_anchors:
+            tax_rate=0.206
+            # Use only continuing-operations APM components on p. 27.
+            # Group IFRS operating cash flow is solely a reconciliation check.
+            result.update(
+                fcff=(155*(1-tax_rate)+(461-155)-12+85-97)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Volati R12 kvarvarande verksamhet: rapporterat EBIT efter antagen rörelseskatt 20,6 %, '
+                           'plus avskrivningar enligt EBITDA minus EBIT, justerat för övriga icke-kassaflödesposter, '
+                           'rörelsekapital och nettoinvesteringar. Salix ingår inte. Historiskt FCFF före förvärv '
+                           'och leasingamortering; framtida leasinginvesteringar och preferenskapital måste verifieras.'))
+        return result
+    if symbol=='LAGR-B.ST':
+        # Lagercrantz Q2 2026/27, pp. 12, 15, 17: exact R12 original SEK.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'net_Sales')
+        if sales is None: sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        if sales is None or ebit is None or abs(sales-11576)>1.5 or abs(ebit-1838)>1.5:
+            return None
+        result={'value':2080e6,'sources':(
+            'https://storage.mfn.se/032d3804-2ff2-41fb-9744-2bfd11515488/interim-report-q2-2026-27.pdf',
+        )}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Reconcile IFRS 16/pension-inclusive debt, not operating net debt.
+        if (ocf is not None and abs(ocf-1498)<=1.5 and
+            debt is not None and abs(debt-5190)<=1.5):
+            tax_rate=(1667-1332)/1667
+            result.update(
+                fcff=(1838*(1-tax_rate)+(2452-1838)-226-159-299+152)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Lagercrantz R12: EBIT efter effektiv skatt, plus rapporterade avskrivningar, '
+                           'minus nettoinvesteringar utanför företagsförvärv och med rörelsekapitalets '
+                           'kassaflödeseffekt. Historisk FCFF före förvärv; framtida leasinginvesteringar, '
+                           'förvärvsfinansiering och optioner avseende minoritetsandelar behöver normaliseras.'))
+        return result
+    if symbol=='ALIF-B.ST':
+        # AddLife's official Q3 2026 report provides unadjusted consolidated
+        # EBITA and the complete R12 cash-flow reconciliation in original SEK.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'net_Sales')
+        if sales is None: sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        if sales is None or ebit is None or abs(sales-10698)>1.5 or abs(ebit-1079)>1.5:
+            return None
+        root='https://reports.add.life/en/interim-report-q3-2026/financial-information/'
+        result={'value':1501e6,'sources':(
+            root+'other-information/alternative-performance-measures/',
+            root+'group-summary/consolidated-cash-flow-statement/',
+            'https://reports.add.life/en/interim-report-q3-2026/summary/',
+        )}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        net_debt=bd_field(record,'net_Debt')
+        # Net interest-bearing debt includes leases, pensions, contingent
+        # consideration and provisions. Reject different provider definitions.
+        if (ocf is not None and abs(ocf-1393)<=1.5 and
+            net_debt is not None and abs(net_debt-4746)<=1.5):
+            tax_rate=(894-646)/894
+            # EBIT + noncash adjustments + working-capital cash effect, minus
+            # net investments in non-current assets and assumed operating tax.
+            # Acquisition payments and lease principal are not included.
+            result.update(
+                fcff=(1079*(1-tax_rate)+740-9-279)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('AddLife R12: EBIT efter rapporterad effektiv skatt, plus kassaflödesjusteringar '
+                           'för poster utan kassaflöde, inklusive rörelsekapitalets kassaflödeseffekt, '
+                           'minus nettoinvesteringar i anläggningstillgångar. Historiskt FCFF före förvärv '
+                           'och leasingamortering; normalisera förvärv, avyttringsvinster, omvärderade '
+                           'tilläggsköpeskillingar och framtida leasinginvesteringar före prognos.'))
+        return result
+    if symbol=='EPI-A.ST':
+        # Epiroc Q3 2026 and Q4 2025, pp. 3, 7 and 19. All MSEK.
+        # R12 = Jan-Sep 2026 + Oct-Dec 2025; use reported, not adjusted EBIT.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        if (sales is None or abs(sales-(47828+16090))>1.5 or
+            ebit is None or abs(ebit-(9573+3204))>1.5):
+            return None
+        result={'value':(10374+3479)*1e6,'sources':(
+            'https://www.epirocgroup.com/content/dam/epiroc/corporate/documents/quarterly-results-presentations-/2026-q3/english/Epiroc%20Interim%20Report%20Q3%202026.pdf',
+            'https://www.epirocgroup.com/content/dam/epiroc/corporate/documents/quarterly-results-presentations-/2025-q4/Epiroc%20Interim%20Report%20Q4_2025.pdf',
+        )}
+        # IFRS cash from operating activities, not the company's APM.
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if (ocf is not None and abs(ocf-(5020+3081))<=1.5 and
+            debt is not None and abs(debt-11222)<=1.5):
+            tax_rate=((9134-6951)+(3089-2347))/(9134+3089)
+            # Reconcile noncash items, pension cash and working capital.
+            # Gross investments include rental fleet, PPE and intangibles.
+            capex=818+208+808+352+447+215
+            result.update(
+                fcff=((9573+3204)*(1-tax_rate)+2391+776-410-157-32-33-2559+135-capex)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Epiroc R12: rapporterat EBIT efter effektiv skatt, plus av- och nedskrivningar '
+                           'och övriga kassaflödesjusteringar, inklusive pensionsutbetalningar och rörelsekapital, '
+                           'minus bruttoinvesteringar i uthyrningsutrustning, materiella och immateriella tillgångar. '
+                           'Historiskt FCFF före förvärv, tillgångsavyttringar och leasingamortering. '
+                           'Framtida nyttjanderättsinvesteringar behöver normaliseras.'))
+        return result
+    if symbol=='ALFA.ST':
+        # Alfa Laval Q3 2026 pp. 4, 17, 20, 24 and 28; consolidated R12 MSEK.
+        # EBITA bridge adds back acquisition step-up amortization only.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if (sales is None or abs(sales-71778)>1.5 or
+            (net_sales is not None and abs(net_sales-71778)>1.5) or
+            ebit is None or abs(ebit-11837)>1.5):
+            return None
+        result={'value':(11837+723)*1e6,'sources':(
+            'https://www.alfalaval.com/contentassets/5c29a03d3d1e437798d3f66b5d3c19cf/wkr0006.pdf',
+        )}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        if (ocf is not None and abs(ocf-10419)<=1.5 and
+            debt is not None and abs(debt-13813)<=1.5):
+            tax_rate=2985/11195
+            # Interest is classified as financing; apply modeled tax to EBIT.
+            # Gross capex excludes acquisition payments and disposal proceeds.
+            result.update(
+                fcff=(11837*(1-tax_rate)+2833+395-131-1117-3165)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Alfa Laval R12: rapporterat EBIT efter effektiv skatt, plus avskrivningar '
+                           'och övriga icke-kassaflödespåverkande poster, inklusive rörelsekapitalets '
+                           'kassaflödeseffekt, minus bruttoinvesteringar i anläggningstillgångar. '
+                           'Räntor klassificeras som finansiering. Före förvärv, avyttringar och '
+                           'leasingamortering; framtida nyttjanderättsinvesteringar behöver normaliseras. '
+                           'EBITA avser rapporterat EBIT före avskrivning på förvärvsrelaterade övervärden.'))
+        return result
+    if symbol=='ROKO-B.ST':
+        # Röko Q3 2026 pp. 1, 10, 12, 25-26. R12 = FY 2025 + 9M 2026 - 9M 2025.
+        # Use all reported intangible amortisation, not Adj. EBITA (which excludes acquisition costs).
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'net_Sales')
+        if sales is None: sales=bd_field(record,'revenues')
+        ebit=bd_field(record,'operating_Income')
+        if sales is None or ebit is None or abs(sales-(6452+6078-4776))>1.5 or abs(ebit-(1051+1033-758))>1.5:
+            return None
+        result={'value':(1051+1033-758+242+214-180)*1e6,'sources':(
+            'https://storage.mfn.se/145548d3-0c30-4290-ab30-4aede238dc47/261023-roko-delarsrapport-q32026-final.pdf',
+        )}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Recognise only the four precisely identifiable debt definitions.
+        # The enterprise-to-equity bridge must include both IFRS 16 liabilities
+        # and put/call option / contingent consideration debt (not double count).
+        if debt is not None and min(abs(debt-x) for x in (2044,2811,4842,5609))<=1.5:
+            result['net_debt']=5609e6
+            result['debt_note']='Röko Q3 2026: 2 044 MSEK räntebärande nettoskuld + 767 MSEK leasingskulder + 2 798 MSEK optionsskulder och tilläggsköpeskillingar.'
+        if ocf is not None and abs(ocf-(1073+973-717))<=1.5 and 'net_debt' in result:
+            pretax=1010+918-732
+            tax_rate=(pretax-(755+661-553))/pretax
+            noncash=422+371-311
+            wc=-24-71+110
+            capex=(15+7-13)+(52+65-40)
+            result.update(
+                fcff=((1051+1033-758)*(1-tax_rate)+noncash+wc-capex)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Röko R12: rapporterat EBIT efter effektiv skatt, plus ej kassaflödespåverkande poster '
+                           'och rörelsekapitalets kassaflödeseffekt, minus bruttoinvesteringar i materiella och '
+                           'immateriella tillgångar. Historiskt FCFF före förvärv, avyttringar och '
+                           'leasingamortering; normalisera framtida förvärv, leasinginvesteringar och '
+                           'utbetalningar för minoritetsandelar före prognos.'))
+        return result
+    if symbol=='INDT.ST':
+        # Indutrade Q3 2026 pp. 1, 6, 17 and 27; consolidated R12 MSEK.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if (sales is None or abs(sales-34148)>1.5 or
+            (net_sales is not None and abs(net_sales-34148)>1.5) or
+            ebit is None or abs(ebit-4098)>1.5):
+            return None
+        result={'value':4844e6,'sources':(
+            'https://storage.mfn.se/27f063cf-1b04-4cf1-9e43-f6ad8c5dab89/interim-report-q3-2026.pdf',
+        )}
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        debt=bd_field(record,'net_Debt')
+        # Reconcile operating cash flow and full interest-bearing debt,
+        # including leases, acquisition consideration and pension liabilities.
+        if (ocf is not None and abs(ocf-4331)<=1.5 and
+            debt is not None and abs(debt-9574)<=1.5):
+            tax_rate=(3664-2813)/3664
+            result.update(
+                fcff=(4098*(1-tax_rate)+1827-156-477)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Indutrade R12: rapporterat EBIT efter effektiv skatt, plus rapporterade '
+                           'icke-kassaflödespåverkande poster och rörelsekapitalets kassaflödeseffekt, '
+                           'minus nettoinvesteringar i materiella och immateriella tillgångar. '
+                           'Exklusive förvärv, finansiella betalningar och leasingamortering; '
+                           'framtida nyttjanderättsinvesteringar behöver normaliseras.'))
+        return result
+    if symbol in ('ATCO-A.ST','ATCO-B.ST'):
+        # Atlas Copco Q3 2026 and Q4 2025, consolidated MSEK.
+        # R12 = Jan-Sep 2026 + Oct-Dec 2025, not two overlapping YTD periods.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        ebit=27460+8470
+        sales=133434+42782
+        ebita=29451+9152
+        reported_sales=bd_field(record,'revenues')
+        reported_ebit=bd_field(record,'operating_Income')
+        if (reported_sales is None or abs(reported_sales-sales)>1.5 or
+            reported_ebit is None or abs(reported_ebit-ebit)>1.5):
+            return None
+        result={'value':ebita*1e6,'sources':(
+            'https://www.atlascopcogroup.com/content/dam/brands/atlas-copco-group/cision/20261022-en-Q3_2026.pdf',
+            'https://www.atlascopcogroup.com/content/dam/brands/atlas-copco-group/cision/20260127-en-Q4_2025.pdf.coredownload.pdf',
+        )}
+        # Q3 p. 13 and Q4 p. 14: rental equipment investment is in
+        # operating cash flow; include it in capex once, alongside PPE and
+        # intangible investments. Exclude disposal proceeds and acquisitions.
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        net_debt=bd_field(record,'net_Debt')
+        if (ocf is not None and abs(ocf-(23754+8393))<=1.5 and
+            net_debt is not None and abs(net_debt-14244)<=1.5):
+            tax_rate=((27047-21058)+(8338-6627))/(27047+8338)
+            da=7616+2673
+            capex=1380+513+2491+1105+1389+529
+            wc=-2984+649
+            result.update(
+                fcff=(ebit*(1-tax_rate)+da-capex+wc)*1e6,
+                fcff_tax_rate=tax_rate,
+                fcff_note=('Atlas Copco R12: rapporterat EBIT efter effektiv skatt, plus av- och nedskrivningar, '
+                           'minus bruttoinvesteringar i uthyrningsutrustning, materiella och immateriella tillgångar, '
+                           'samt rörelsekapitalets kassaflödeseffekt. Historiskt FCFF före förvärv, '
+                           'avyttringar och framtida nyttjanderättsinvesteringar. EBITA följer bolagets definition '
+                           'exklusive förvärvsrelaterade immateriella av- och nedskrivningar.'))
+        return result
     if symbol!='ABB.ST' or str(period)[:10]!='2026-09-30' or record.get('currency')!='USD':
         return None
     # The 2025 and 2026 reports reconcile continuing operations on the same basis.
@@ -1600,13 +5177,39 @@ def report_ebita_extract(website, company, period, currency):
     except Exception: pass
     return None
 
-def borsapi_r12_eps(symbol,api_key,quote_currency):
+def borsapi_r12_eps(symbol,api_key,quote_currency,report_currency,as_of=None):
+    """Use only the latest verified R12 period; stale EPS is not current R12."""
     records=borsapi_r12_records(symbol,api_key)
-    if not records: return None
+    if not records or not report_currency or not quote_currency: return None
     record=records[0]
+    currency=str(record.get('currency') or '').upper()
+    if currency!=report_currency: return None
+    period=pd.to_datetime(record.get('report_End_Date') or record.get('reportEndDate'),errors='coerce',utc=True)
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if pd.isna(period) or pd.isna(today) or not 0<=(today.normalize()-period.normalize()).days<=180:
+        return None
     eps=bd_field(record,'earnings_Per_Share')
-    rate=fx_rate(str(record.get('currency') or '').upper(),quote_currency)
+    rate=fx_rate(currency,quote_currency)
     return eps*rate if eps is not None and rate and rate>0 else None
+
+def matched_latest_annual_eps(fin,report_currency,quote_currency,as_of=None):
+    """Only the newest primary annual statement; never backfill a loss or missing EPS from older years."""
+    if fin is None or fin.empty or not report_currency or not quote_currency: return None
+    dates=pd.to_datetime(list(fin.columns),errors='coerce',utc=True)
+    if dates.isna().any(): return None
+    latest=max(dates)
+    if sum(d==latest for d in dates)!=1: return None
+    today=pd.Timestamp(as_of or pd.Timestamp.now(tz='UTC')).date()
+    age=(today-latest.date()).days
+    if not 0<=age<=550: return None
+    column=fin.columns[list(dates).index(latest)]
+    rate=fx_rate(report_currency,quote_currency)
+    if rate is None or rate<=0: return None
+    for label in ('Diluted EPS','Basic EPS'):
+        if label in fin.index:
+            eps=numeric(fin.at[label,column])
+            if eps is not None: return eps*rate,str(latest.date())
+    return None
 
 # Branschspecifika MODELLANTAGANDEN – användarens egna scenariovärden, inte marknadskonsensus.
 VALUATION_PROFILES={
@@ -1622,12 +5225,12 @@ VALUATION_PROFILES={
 }
 PROFILE_TICKERS={
     'Tillverkningsindustri':{'ATCO-A.ST','ATCO-B.ST','AQ.ST'},
-    'Industrikonglomerat':{'VOLO.ST','STOR-B.ST','ROKO.ST'},
+    'Industrikonglomerat':{'VOLO.ST','STOR-B.ST','ROKO-B.ST'},
     'Förvärvsbolag':{'SALIX.ST','INDT.ST','ADDT-B.ST','LIFCO-B.ST','LAGR-B.ST','BERG-B.ST','BEIA-B.ST','OEM-B.ST','MMGR-B.ST','ADDV-B.ST','ALIF-B.ST','MCAP.ST'},
     'IT-konsulter':{'AFRY.ST','SWEC-B.ST','KNOW.ST','SOF-B.ST'},
     'Bygg och installation':{'BRAV.ST','SKA-B.ST','NCC-B.ST','PEAB-B.ST','INSTAL.ST','WBGR-B.ST','LIND-B.ST','LIAB.ST','CYNCA.ST'},
     'Logistik och transport':{'VOLV-B.ST','VOLV-A.ST','LOOMIS.ST','ELAN-B.ST','CTT.ST'},
-    'Teknik och mjukvara':{'VIT-B.ST','ANOD-B.ST','HMS.ST','SINCH.ST','TRUE-B.ST','YUBICO.ST','PDX.ST','SF.ST','STORY-B.ST','LIME.ST','FNOX.ST','SLEEP.ST','TDVOX.ST','ERIC-B.ST','TEL2-B.ST','TELIA.ST','HEXA-B.ST','SECT-B.ST','EMBRAC-B.ST'},
+    'Teknik och mjukvara':{'VIT-B.ST','ANOD-B.ST','HMS.ST','SINCH.ST','TRUE-B.ST','YUBICO.ST','PDX.ST','SF.ST','STORY-B.ST','LIME.ST','FNOX.ST','SLEEP.ST','DYVOX.ST','ERIC-B.ST','TEL2-B.ST','TELIA.ST','HEXA-B.ST','SECT-B.ST','EMBRAC-B.ST'},
     'Hälsovård och medicinteknik':{'AZN.ST','GETI-B.ST','SOBI.ST','EKTA-B.ST','BIOA-B.ST','CAMX.ST','BONEX.ST','VITR.ST','MCOV-B.ST','ASKER.ST','ARJO-B.ST','ACE.ST','BACTI-B.ST','HNSA.ST','SEZI.ST','SUS.ST','SYNACT.ST','COALA.ST'},
     'Konsumentvaror och detaljhandel':{'HM-B.ST','ESSITY-B.ST','AXFO.ST','ELUX-B.ST','HUSQ-B.ST','THULE.ST','DOM.ST','SHOT.ST','SKIS-B.ST','BETS-B.ST','BILI-A.ST','NEWA-B.ST','BOKUS.ST','BMAX.ST','RUSTA.ST','RVRC.ST','BHG.ST','BOOZT.ST','CLA-B.ST','DUNI.ST','FOI-B.ST','NELLY.ST','SCST.ST','MSON-B.ST','EVO.ST','CLAS-B.ST','ACAD.ST','VSURE.ST','KAR.ST'}
 }
@@ -1697,7 +5300,7 @@ PROFILE_BY_SYMBOL.update({
     'STG.CO':'Konsumentvaror och detaljhandel',
     'SSAB-B.ST':'Stålindustri',
     'SECU-B.ST':'Säkerhetstjänster',
-    'MAHA-A.ST':'Energi – prospektering och produktion',
+    'KEOC.ST':'Finansiella tjänster',
     'SES.ST':'Energi – prospektering och produktion',
 })
 
@@ -1740,7 +5343,7 @@ ADDITIONAL_GROUP_FALLBACK={
     'FOI-B.ST':'Konsument och övrigt','NELLY.ST':'Konsument och övrigt',
     'SCST.ST':'Konsument och övrigt','MSON-B.ST':'Konsument och övrigt',
     'STG.CO':'Konsument och övrigt','KAR.ST':'Teknik och telekom',
-    'MAHA-A.ST':'Material och skog','SES.ST':'Material och skog',
+    'KEOC.ST':'Bank och finans','SES.ST':'Material och skog',
     'SVIK.ST':'Industri','CTT.ST':'Industri','ELAN-B.ST':'Industri',
     'ENGCON-B.ST':'Industri','GARO.ST':'Industri','INSTAL.ST':'Industri',
     'INWI.ST':'Industri','MILDEF.ST':'Industri','NOLA-B.ST':'Industri',
@@ -1757,21 +5360,152 @@ ADDITIONAL_GROUP_FALLBACK={
     'KNOW.ST':'Teknik och telekom','LIME.ST':'Teknik och telekom',
     'SOF-B.ST':'Teknik och telekom','SLEEP.ST':'Teknik och telekom',
     'STORY-B.ST':'Teknik och telekom','SF.ST':'Teknik och telekom',
-    'TDVOX.ST':'Teknik och telekom','BERG-B.ST':'Industri',
+    'DYVOX.ST':'Teknik och telekom','BERG-B.ST':'Industri',
     'MMGR-B.ST':'Industri','OEM-B.ST':'Industri','SDIP-B.ST':'Industri'
 }
 KNOWN_GROUP_BY_TICKER.update(ADDITIONAL_GROUP_FALLBACK)
+def primary_model_tax_fcff(ebit, depreciation, capex, working_capital):
+    """Historical FCFF from matched primary flows, using the existing 20.6% model tax.
+    Cash-flow D&A is a nonnegative add-back. A negative value is not a
+    valid depreciation component; do not silently take its magnitude.
+    Capex may be stored as an outflow or a positive expenditure magnitude.
+    Working capital is the signed cash-flow effect, not a balance-sheet stock.
+    """
+    values=[numeric(v) if not isinstance(v,bool) else None
+            for v in (ebit,depreciation,capex,working_capital)]
+    if any(v is None or not math.isfinite(v) for v in values): return None
+    operating,da,investment,wc=values
+    if da<0: return None
+    result=operating*(1-0.206)+da-abs(investment)+wc
+    return result if math.isfinite(result) else None
+
+def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minority=None):
+    """Market EV/EBITA in report currency; include matched NCI where explicitly required."""
+    cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
+    nci=numeric(minority)
+    if minority is not None and nci is None: return None  # Invalid supplied NCI is not zero.
+    if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','MYCR.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
+    if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
+    if symbol=='NELLY.ST': return None  # Tax payment deferrals and lease-adjusted enterprise value not reconciled.
+    if symbol=='SECT-B.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
+    if symbol=='GRNG.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
+    if symbol=='GARO.ST': return None  # Entity wind-down, impairment and normalized cash-flow basis unresolved.
+    if symbol=='KAR.ST': return None  # EHS disposal and continuing-business EV bridge unresolved.
+    if symbol=='SVIK.ST': return None  # KNXT, decommissioning fund/provisions and lease bridge unresolved.
+    if symbol=='OEM-B.ST' and nci is None: return None
+    if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
+    if nci is not None and nci<0: return None
+    enterprise=cap/rate+net+(nci if nci is not None else 0)
+    # A nonpositive or nonfinite enterprise value is not a comparable positive multiple.
+    if not math.isfinite(enterprise) or enterprise<=0: return None
+    multiple=enterprise/earnings
+    return multiple if math.isfinite(multiple) and multiple>0 else None
+
+def overview_verified_market_ev_ebita(info, symbol, market_cap, report_fx, debt, ebita, minority=None):
+    """Every overview path must use the same capitalization and EV bridge gate as the audit."""
+    if not info.get('_cap_verified'): return None
+    return verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minority)
+
+def overview_operating_basis(valuation):
+    """Keep partial operating metrics and their dates even when a P/E reserve replaces model inputs."""
+    inputs=valuation.get('inputs') or {}
+    if 'Normaliserad stamaktievinst' in inputs and valuation.get('operating_inputs'):
+        return valuation['operating_inputs'],valuation.get('operating_period')
+    return inputs,valuation.get('period')
+
+def overview_ebita_block_reason(symbol, valuation):
+    """The overview must not resurrect operating metrics rejected by the current model."""
+    if symbol=='CYNCA.ST':
+        return 'IFRS 5: separat immateriell amortering för kvarvarande verksamhet ej verifierad.'
+    if symbol=='KAR.ST':
+        return 'Avyttrad EHS-verksamhet och separat immateriell amortering för kvarvarande verksamhet ej avstämda.'
+    if valuation.get('r12_ebita_conflict') is True or any(
+            marker in str(issue) for issue in valuation.get('missing',[])
+            for marker in ('EBITA i Börsdata och avstämd bolagsrapport motsäger varandra',
+                           'Börsdatas EBITA avviker från EBIT plus separat immateriell amortering',
+                           'motsägande EBITA-underlag utan avstämd definition')):
+        return 'Motstridiga R12-källor.'
+    if valuation.get('annual_ebita_conflict'):
+        return 'Motstridiga årsrapportsuppgifter om EBITA.'
+    if valuation.get('r12_integrity_block'):
+        return 'Aktuell R12-period, valuta eller resultatankare ej verifierade.'
+    return None
+
+def overview_current_report(report_currency, expected_currency, period, today=None):
+    """Fixed R12 report amounts must have matching currency and a current historical date."""
+    if not report_currency or report_currency!=expected_currency or not period:
+        return False
+    date=pd.to_datetime(period,errors='coerce',utc=True)
+    now=pd.to_datetime(today if today is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    return bool(not pd.isna(date) and not pd.isna(now) and 0<=(now.normalize()-date.normalize()).days<=180)
+
+def overview_r12_leverage(record, report_currency, today=None):
+    """Same-record reported net debt / positive EBITDA; not the EV debt bridge."""
+    if not isinstance(record,dict): return None
+    currency=str(record.get('currency') or '').upper()
+    dates=[pd.to_datetime(record[k],errors='coerce',utc=True)
+           for k in ('report_End_Date','reportEndDate') if record.get(k) is not None]
+    if not dates or any(pd.isna(d) for d in dates) or len({d.normalize() for d in dates})!=1:
+        return None
+    if not overview_current_report(report_currency,currency,dates[0],today): return None
+    debt,earnings=bd_field(record,'net_Debt'),bd_field(record,'ebitda')
+    if debt is None or earnings is None or earnings<=0: return None
+    result=debt/earnings
+    return (result,dates[0].date().isoformat()) if math.isfinite(result) else None
+
+def overview_matched_r12_ebita(valuation, report_currency, period, today=None):
+    """Only show R12 EBITA already reconciled by the shared valuation engine."""
+    evidence=valuation.get('r12_ebita_evidence') or {}
+    if not report_currency or not period or evidence.get('currency')!=report_currency or evidence.get('period')!=period:
+        return {}
+    if valuation.get('r12_integrity_block') or valuation.get('r12_ebita_conflict') is True or not evidence.get('source') or numeric(evidence.get('value')) is None:
+        return {}
+    date=pd.to_datetime(period,errors='coerce',utc=True)
+    now=pd.to_datetime(today if today is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if pd.isna(date) or pd.isna(now) or not 0<=(now.normalize()-date.normalize()).days<=180:
+        return {}
+    return evidence
+
+def finite_dcf_enterprise(fcff, rate, growth, terminal_growth=0.02):
+    """Five-year FCFF DCF; all rates are decimal, not percentage points."""
+    values=list(map(numeric,(fcff,rate,growth,terminal_growth)))
+    if any(v is None for v in values): return None
+    cash,w,g,tg=values
+    if cash<=0 or w<=0 or w<=tg or g<=-1 or tg<=-1: return None
+    try:
+        flows=[cash*(1+g)**t for t in range(1,6)]
+        value=sum(v/(1+w)**t for t,v in enumerate(flows,1))+flows[-1]*(1+tg)/(w-tg)/(1+w)**5
+    except (OverflowError,ZeroDivisionError):
+        return None
+    return value if math.isfinite(value) and value>0 else None
+
+def reverse_dcf_market_ev(info,fx,adjusted_debt):
+    # The EV-to-common-equity bridge already includes preferred capital.
+    # Do not multiply the selected listing's quote by all common shares:
+    # different common classes may have different verified closing prices.
+    if info.get('_capital_structure_verified') is not True: return None
+    common=numeric(info.get('_common_cap'))
+    rate=numeric(fx)
+    debt=numeric(adjusted_debt)
+    if common is None or common<=0 or rate is None or rate<=0 or debt is None: return None
+    enterprise=common/rate+debt
+    return enterprise if enterprise>0 and math.isfinite(enterprise) else None
+
 def comparable_ev_ebita(ebita_amount,net_debt_amount,share_count,multiple,fx):
     values=[numeric(v) for v in (ebita_amount,net_debt_amount,share_count,multiple,fx)]
     if any(v is None for v in values): return None
     earnings,debt,shares,mult,conversion=values
     if earnings<=0 or shares<=0 or mult<=0 or conversion<=0: return None
     equity=(earnings*mult-debt)*conversion
-    return equity/shares if equity>0 else None
+    if not math.isfinite(equity) or equity<=0: return None
+    target=equity/shares
+    return target if math.isfinite(target) and target>0 else None
 
 def valuation_category(symbol, info=None):
     """Konservativ kategorisering: särskilda affärsmodeller kräver andra metoder."""
-    if symbol in ('MAHA-A.ST','SES.ST'): return 'Energi – prospektering och produktion'
+    if symbol=='KEOC.ST': return 'Bank / finansiella tjänster'
+    if symbol=='SES.ST': return 'Energi – prospektering och produktion'
     if symbol=='HEM.ST': return 'Rörelsedrivande bolag'
     if symbol=='EQT.ST': return 'Kapitalförvaltare'
     if symbol in INVESTMENT_TICKERS: return 'Investmentbolag / kapitalförvaltning'
@@ -1859,89 +5593,85 @@ def render_biotech_scenario(ticker,category,valuation):
             st.caption('Manuellt scenario, inte en automatisk fundamental riktkurs. Nettolikvid ska inte dubbelräknas i nettokassan.')
         except (ValueError,TypeError,OverflowError) as exc: st.error(str(exc))
 
-def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
-    # ROIC primary for matching annual statements; never mix currencies or periods.
-    primary_source=info.get('_report_source','Börsdata/Avanza')
-    key=roic_key() if use_roic else ''
-    if key:
-        try:
-            data,_=roic_company_data(symbol,key)
-            income=data.get('income',[])
-            balances=data.get('balance',[])
-            def field(record,keys):
-                return val(record,*keys)
-            imap={'Total Revenue':('is_sales_revenue_turnover','revenue','total_revenue'),
-                  'Operating Income':('is_operating_income','operating_income','ebit'),
-                  'EBITA':('is_ebita','ebita'),
-                  'Amortization Of Intangibles':('is_amortization_of_intangibles','amortization_of_intangibles'),
-                  'Net Income Common Stockholders':('net_income_common_stockholders','is_net_income_common_stockholders'),
-                  'Interest Expense':('is_interest_expense','interest_expense')}
-            bmap={'Total Debt':('bs_total_debt','total_debt','totalDebt'),
-                  'Cash And Cash Equivalents':('bs_cash_and_cash_equivalents','cash_and_cash_equivalents'),
-                  'Net Debt':('bs_net_debt','net_debt'),
-                  'Common Stock Equity':('bs_common_stock_equity','common_stock_equity')}
-            if income and balances:
-                ccy=income[0].get('currency')
-                paired=[]
-                for inc in income:
-                    for bal in balances:
-                        if ccy and inc.get('currency')==ccy and bal.get('currency')==ccy and inc.get('period_end_date')==bal.get('period_end_date'):
-                            paired.append((inc,bal))
-                if paired:
-                    fi={pd.Timestamp(i['period_end_date']):{k:field(i,v) for k,v in imap.items()} for i,b in paired}
-                    ba={pd.Timestamp(b['period_end_date']):{k:field(b,v) for k,v in bmap.items()} for i,b in paired}
-                    rf=pd.DataFrame(fi).dropna(how='all')
-                    rb=pd.DataFrame(ba).dropna(how='all')
-                    if not rf.empty and not rb.empty:
-                        latest_period=max(rf.columns)
-                        usable=any(k in rf.index and numeric(rf.at[k,latest_period]) is not None for k in ('EBITA','Operating Income'))
-                        debt_ok=('Net Debt' in rb.index and numeric(rb.at['Net Debt',latest_period]) is not None) or all(k in rb.index and numeric(rb.at[k,latest_period]) is not None for k in ('Total Debt','Cash And Cash Equivalents'))
-                        if usable and debt_ok and (fin.empty or latest_period>=max(pd.Timestamp(p) for p in fin.columns)):
-                            if info.get('financialCurrency')==ccy:
-                                rf=rf.combine_first(fin.reindex(columns=rf.columns))
-                                rb=rb.combine_first(balance.reindex(columns=rb.columns))
-                                primary_source='ROIC.ai + Börsdata/Avanza (matchad period och valuta)'
-                            else:
-                                cash=pd.DataFrame()
-                                primary_source='ROIC.ai'
-                            fin,balance=rf,rb
-                            info=dict(info,financialCurrency=ccy)
-        except Exception:
-            primary_source='Börsdata/Avanza (ROIC ej tillgänglig)'
+def matched_annual_bank_roe(fin, balance, as_of=None):
+    """Match the latest annual common-owner profit to consecutive equity balances.
 
-    # Börsdata annual reports take precedence when matched by date and original currency.
-    if use_roic:
-        try:
-            bd,error=borsapi_reports(symbol,borsapi_key())
-            records=[r for r in bd.get('periods',[]) if isinstance(r,dict) and str(r.get('period'))=='5']
-            records=[r for r in records if r.get('currency') and (r.get('report_End_Date') or r.get('reportEndDate'))]
-            records.sort(key=lambda r:pd.Timestamp(r.get('report_End_Date') or r.get('reportEndDate')),reverse=True)
-            if records:
-                ccy=str(records[0]['currency']).upper()
-                fi,ba,cf={},{},{}
-                for record in records:
-                    if str(record['currency']).upper()!=ccy: continue
-                    date=pd.Timestamp(record.get('report_End_Date') or record.get('reportEndDate')).normalize()
-                    def amount(key):
-                        value=bd_field(record,key)
-                        return value*1e6 if value is not None else None
-                    fi[date]={'EBITA':amount('ebita'),'Amortization Of Intangibles':amount('amortization_Of_Intangibles'),'Total Revenue':amount('revenues'),'Operating Income':amount('operating_Income'),'Pretax Income':amount('profit_Before_Tax'),'Net Income Common Stockholders':amount('profit_To_Equity_Holders')}
-                    ba[date]={'Net Debt':amount('net_Debt'),'Cash And Cash Equivalents':amount('cash_And_Equivalents'),'Stockholders Equity':amount('total_Equity')}
-                    cf[date]={'Operating Cash Flow':amount('cash_Flow_From_Operating_Activities'),'Capital Expenditure':amount('capital_Expenditure'),'Depreciation And Amortization':amount('depreciation_And_Amortization'),'Change In Working Capital':amount('change_In_Working_Capital'),'Free Cash Flow':amount('free_Cash_Flow')}
-                rf,rb,rc=pd.DataFrame(fi).dropna(how='all'),pd.DataFrame(ba).dropna(how='all'),pd.DataFrame(cf).dropna(how='all')
-                latest=max(fi)
-                if not rf.empty and not rb.empty and numeric(fi[latest]['Operating Income']) is not None and numeric(ba[latest]['Net Debt']) is not None and (fin.empty or latest>=max(pd.Timestamp(p) for p in fin.columns)):
-                    if info.get('financialCurrency')==ccy:
-                        rf=rf.combine_first(fin.reindex(columns=rf.columns))
-                        rb=rb.combine_first(balance.reindex(columns=rb.columns))
-                        rc=rc.combine_first(cash.reindex(columns=rf.columns))
-                        primary_source='Börsdata Pro+ (primär) + kompletterande matchad rapportdata'
-                    else:
-                        primary_source='Börsdata Pro+ (primär)'
-                    fin,balance,cash=rf,rb,rc
-                    info=dict(info,financialCurrency=ccy)
-        except Exception:
-            pass
+    Reject stale, future, ambiguous or non-aligned statement dates. The previous
+    income statement is not needed to compute average opening/closing equity.
+    """
+    if any(f is None or f.empty or not f.columns.is_unique or not f.index.is_unique
+           for f in (fin,balance)):
+        return None
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.today(),errors='coerce',utc=True)
+    if pd.isna(today): return None
+    today=today.tz_localize(None).normalize()
+    def dated_columns(frame):
+        dates=[]
+        for col in frame.columns:
+            if isinstance(col,(int,float,bool)): return None
+            parsed=pd.to_datetime(col,errors='coerce',utc=True)
+            if pd.isna(parsed): return None
+            dates.append((parsed.tz_localize(None).normalize(),col))
+        dates.sort(key=lambda pair:pair[0],reverse=True)
+        if len({date for date,_ in dates})!=len(dates): return None
+        return dates
+    income_dates=dated_columns(fin)
+    equity_dates=dated_columns(balance)
+    if not income_dates or not equity_dates or len(equity_dates)<2: return None
+    pdate,p=equity_dates[0]
+    qdate,q=equity_dates[1]
+    if income_dates[0][0]!=pdate or not 0<=(today-pdate).days<=455 or not 350<=(pdate-qdate).days<=380:
+        return None
+    # Prefer explicitly common equity. Do not mix common and total equity
+    # definitions across the two balance dates.
+    def amount(frame,label,period):
+        if label not in frame.index: return None
+        return numeric(frame.at[label,period])
+    profit=next((v for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares')
+                 if (v:=amount(fin,label,income_dates[0][1])) is not None),None)
+    for label in ('Common Stock Equity','Stockholders Equity'):
+        e1,e0=amount(balance,label,p),amount(balance,label,q)
+        if e1 is not None and e0 is not None and min(e1,e0)>0 and profit is not None:
+            return {'period':str(pdate.date()),'equity':e1,'roe':profit/((e1+e0)/2),'equity_label':label}
+    return None
+
+
+def matched_annual_common_profit(fin, as_of=None):
+    """Use a contiguous recent annual series of profit attributable to common owners."""
+    if fin is None or fin.empty or not fin.columns.is_unique or not fin.index.is_unique:
+        return None
+    today=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.today(),errors='coerce',utc=True)
+    if pd.isna(today): return None
+    today=today.tz_localize(None).normalize()
+    dates=[]
+    for col in fin.columns:
+        if isinstance(col,(int,float,bool)): return None
+        parsed=pd.to_datetime(col,errors='coerce',utc=True)
+        if pd.isna(parsed): return None
+        dates.append((parsed.tz_localize(None).normalize(),col))
+    dates.sort(key=lambda pair:pair[0],reverse=True)
+    if len(dates)<2 or len({d for d,_ in dates})!=len(dates): return None
+    if not 0<=(today-dates[0][0]).days<=455: return None
+    if not 350<=(dates[0][0]-dates[1][0]).days<=380: return None
+    # Prefer one consistent common-owner profit definition over the entire series.
+    # Never skip a missing newest or intervening period, or a reported loss.
+    for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares'):
+        if label not in fin.index: continue
+        profits=[numeric(fin.at[label,col]) for _,col in dates[:2]]
+        if any(v is None for v in profits): continue
+        if len(dates)>=3 and 350<=(dates[1][0]-dates[2][0]).days<=380:
+            third=numeric(fin.at[label,dates[2][1]])
+            if third is not None: profits.append(third)
+        if min(profits)<=0: return None
+        return {'profit':sum(profits)/len(profits),'period':str(dates[0][0].date()),'years':len(profits),'label':label}
+    return None
+
+def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
+    # fetch() is the sole annual-statement adapter. Its Börsdata-first frames
+    # already contain only date/currency/financial-anchor matched Yahoo supplements.
+    # Never re-fetch or override these statements with unverified ROIC data.
+    primary_source=info.get('_report_source','Rapportkälla ej angiven')
+    # The legacy use_roic flag now controls optional live R12 retrieval only.
 
     category=valuation_category(symbol,info)
     profile=operating_valuation_profile(symbol,info)
@@ -1953,7 +5683,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     # Do not infer reporting currency from listing currency. Preserve diagnostics for missing metadata.
     fx=fx_rate(report,currency)
     shares=val(info,'sharesOutstanding') or val(quick,'shares')
-    out={'category':category,'profile':profile,'price':price,'currency':currency,'target':None,'method':'','missing':[],'models':{}}
+    out={'category':category,'profile':profile,'price':price,'currency':currency,'target':None,'upside':None,'buy_limit':None,'method':'','missing':[],'models':{}}
     out['source']=primary_source
     out['report_currency']=report
     def row(frame,labels,period):
@@ -1968,34 +5698,24 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             value=row(frame,labels,period)
             if value is not None: return value
         return None
-    # Shared market metrics: trailing EPS is per quoted share, not total group earnings.
-    eps=val(info,'trailingEps')
-    eps_ccy=info.get('_eps_currency') or info.get('financialCurrency')
-    eps_fx=fx_rate(eps_ccy,currency) if eps_ccy and currency else None
+    # Trailing EPS must carry explicit report-currency provenance from the primary R12 adapter.
+    eps_period=pd.to_datetime(info.get('_eps_period'),errors='coerce',utc=True)
+    eps_current=not pd.isna(eps_period) and 0<=(pd.Timestamp.now(tz='UTC').normalize()-eps_period.normalize()).days<=180
+    eps=val(info,'trailingEps') if report and info.get('_eps_currency')==report and eps_current and not info.get('_r12_integrity_rejected') else None
+    eps_fx=fx_rate(report,currency) if eps is not None else None
     out['pe_ttm']=None
     out['pe_period']='R12' if eps is not None else None
     out['pe_nonpositive']=eps is not None and eps<=0
     out['pe_zero']=eps is not None and eps==0
     if price and price>0 and eps is not None and eps!=0 and eps_fx and eps_fx>0:
         out['pe_ttm']=price/(eps*eps_fx)
-    if out['pe_ttm'] is None and not out['pe_zero'] and not out['pe_nonpositive']:
-        reported_pe=val(info,'trailingPE')
-        if reported_pe is not None and reported_pe!=0:
-            out['pe_ttm']=reported_pe
-            out['pe_period']='R12'
-    if out['pe_ttm'] is None and not out['pe_zero'] and price and price>0 and shares and shares>0 and eps_fx and eps_fx>0:
-        profit=val(info,'netIncomeToCommon')
-        if profit is not None:
-            if profit!=0:
-                out['pe_ttm']=price*shares/(profit*eps_fx)
-                out['pe_period']=None
-            else: out['pe_zero']=True
     out['roe']=val(info,'returnOnEquity')
     out['cost_of_equity_pct']=10.0
     out['roic']=None
     if category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
         periods=sorted(set(fin.columns)&set(balance.columns),reverse=True)
-        if len(periods)>=2:
+        if (len(periods)>=2 and pd.Timestamp(periods[0])<=pd.Timestamp.today().normalize()
+                and 350<=(pd.Timestamp(periods[0])-pd.Timestamp(periods[1])).days<=380):
             p,q=periods[:2]
             operating_profit=row(fin,['Operating Income','EBIT'],p)
             tax=row(fin,['Tax Provision'],p)
@@ -2010,23 +5730,22 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             out['assumptions']={'WACC (%)':w,'FCFF-tillväxt (%)':g,'EV/EBITA':m,'Terminaltillväxt (%)':2,'Prognosår':5}
             earnings=debt=fcff=None
             earnings_label='EBITA'
+            annual_ebita_conflict=False
             common=sorted(set(fin.columns)&set(balance.columns),reverse=True)
             if common:
                 period=common[0]
                 earnings=row(fin,['EBITA'],period)
-                if earnings is None:
-                    ebit=row(fin,['Operating Income','EBIT'],period)
-                    amort=row(fin,['Amortization Of Intangibles','Amortization Of Intangible Assets'],period)
-                    if amort is None and period in cash.columns:
-                        amort=row(cash,['Amortization Of Intangibles','Amortization Of Intangible Assets'],period)
-                    if amort is None and period in cash.columns:
-                        total_da=row(cash,['Depreciation And Amortization','Depreciation Amortization Depletion'],period)
-                        depreciation=row(cash,['Depreciation','Depreciation And Depletion'],period)
-                        if total_da is not None and depreciation is not None and abs(total_da)>=abs(depreciation):
-                            amort=abs(total_da)-abs(depreciation)
-                    if ebit is not None:
-                        earnings=ebit+abs(amort) if amort is not None else ebit
-                        earnings_label='EBITA (beräknad)' if amort is not None else 'EBIT'
+                ebit=row(fin,['Operating Income','EBIT'],period)
+                amort=row(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+                if amort is None and period in cash.columns:
+                    amort=row(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+                annual_ebita_conflict=primary_ebita_components_conflict(ebit,earnings,amort)
+                if annual_ebita_conflict:
+                    earnings=ebit
+                    earnings_label='EBIT'
+                elif earnings is None and ebit is not None:
+                    earnings=ebit+abs(amort) if amort is not None else ebit
+                    earnings_label='EBITA (beräknad)' if amort is not None else 'EBIT'
                 debt=row(balance,['Net Debt'],period)
                 if debt is None:
                     gross=row(balance,['Total Debt'],period)
@@ -2039,22 +5758,37 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     da=row(cash,['Depreciation And Amortization','Depreciation Amortization Depletion'],period)
                     cap=row(cash,['Capital Expenditure'],period)
                     wc=row(cash,['Change In Working Capital'],period)
-                    if all(v is not None for v in (ebit,da,cap,wc)):
-                        fcff=ebit*(1-0.206)+da-abs(cap)+wc
-                    else:
-                        ocf=row(cash,['Operating Cash Flow','Cash Flow From Continuing Operating Activities'],period)
-                        interest=row(fin,['Interest Expense'],period)
-                        if all(v is not None for v in (ocf,cap,interest)):
-                            fcff=ocf-abs(cap)+abs(interest)*(1-0.206)
+                    fcff=primary_model_tax_fcff(ebit,da,cap,wc)
             # Prefer a complete, currency-matched trailing report bundle; never mix annual cash flows with R12 earnings.
             r12_sales=None
             r12_used=False
+            r12_integrity_block=bool(use_roic and info.get('_r12_integrity_rejected'))
             if use_roic:
                 records=borsapi_r12_records(symbol,borsapi_key())
                 if records:
                     rec=records[0]
-                    rdate=pd.Timestamp(rec.get('report_End_Date') or rec.get('reportEndDate')).normalize()
+                    parsed_date=pd.to_datetime(rec.get('report_End_Date') or rec.get('reportEndDate'),errors='coerce',utc=True)
+                    if pd.isna(parsed_date):
+                        r12_integrity_block=True
+                        records=[]
+                    else:
+                        rdate=parsed_date.tz_localize(None).normalize()
+                if records:
                     rccy=str(rec.get('currency') or '').upper()
+                    # Current evidence must match the model date, not just the
+                    # reporting currency and numerical anchors. An older or
+                    # future period cannot count toward current R12 coverage.
+                    current_date=(0<=(pd.Timestamp.today().normalize()-rdate).days<=180
+                                  and (not common or rdate>=pd.Timestamp(common[0])))
+                    quarter_components={}
+                    # Primary-source exact-quarter reconstruction precedes secondary
+                    # sources. Keep Volati's documented IFRS 5 scope correction separate.
+                    if (symbol!='VOLO.ST' and rccy==report and
+                        (not any(bd_field(rec,k) is not None for k in ('ebita','amortization_Of_Intangibles')) or
+                         not all(bd_field(rec,k) is not None for k in ('depreciation_And_Amortization','capital_Expenditure','change_In_Working_Capital')))):
+                        quarter_components=borsapi_quarter_components(symbol,borsapi_key(),rec,str(rdate.date()))
+                        if quarter_components:
+                            rec={**rec,**quarter_components}
                     def ramount(key):
                         value=bd_field(rec,key)
                         return value*1e6 if value is not None else None
@@ -2062,26 +5796,163 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     rdebt=ramount('net_Debt')
                     rsales=ramount('revenues')
                     rebita=ramount('ebita')
-                    filing=abb_r12_ebita(symbol,rec,rdate) if rebita is None else None
-                    if filing: rebita=filing['value']
-                    if rebita is None and rebit is not None:
+                    filing=abb_r12_ebita(symbol,rec,rdate)
+                    ebita_conflict=False
+                    independent_cash_filing=None
+                    restated_scope=bool(filing and filing.get('restated_sales') is not None)
+                    if restated_scope:
+                        rsales=filing['restated_sales']
+                        rebit=filing['restated_ebit']
+                        rebita=filing['value']
+                    elif filing:
+                        if rebita is None:
+                            rebita=filing['value']
+                        elif abs(rebita-filing['value'])>filing.get('ebita_tolerance',0.6e6):
+                            # Normalize only a specifically documented alternate definition,
+                            # never silently replace an unexplained provider discrepancy.
+                            if any(abs(rebita-v)<=filing.get('ebita_tolerance',0.6e6) for v in filing.get('provider_ebita_variants',())):
+                                rebita=filing['value']
+                            else:
+                                # Independent filing and provider disagree. Do not
+                                # retain either EBITA or silently use Yahoo to mask it.
+                                ebita_conflict=True
+                                rebita=None
+                                # Preserve only explicitly independent, cash-anchored
+                                # FCFF evidence; discard conflicting EBITA and all
+                                # other filing overrides. Never reuse adjusted EBITA.
+                                if filing.get('fcff_independent_of_ebita') is True and filing.get('fcff') is not None:
+                                    independent_cash_filing={k:filing[k] for k in ('fcff','fcff_tax_rate','fcff_note','sources')}
+                                filing=None
+                    if symbol=='LIAB.ST' and str(rdate.date())=='2026-09-30' and rebita is not None and any(abs(rebita-v)<=1.5e6 for v in (830e6,936e6)):
+                        # Combined acquisition amortisation/impairment, not pure EBITA.
+                        rebita=None
+                        ebita_conflict=True
+                    if filing and filing.get('verified_net_sales') is not None:
+                        rsales=filing['verified_net_sales']
+                    if filing and filing.get('net_debt') is not None:
+                        # Use a filing-reconciled, complete debt definition only for this same R12 period.
+                        rdebt=filing['net_debt']
+                    if not filing and not ebita_conflict and primary_ebita_components_conflict(
+                            rebit,rebita,ramount('amortization_Of_Intangibles')):
+                        # No reconciled filing explains the contradictory primary definitions.
+                        # Neither reconstruction nor a secondary provider may mask this conflict.
+                        rebita=None
+                        ebita_conflict=True
+                        out['missing'].append('R12: Börsdatas EBITA avviker från EBIT plus separat immateriell amortering; definitionen måste avstämmas.')
+                    if rebita is None and rebit is not None and not ebita_conflict:
                         amort=ramount('amortization_Of_Intangibles')
                         if amort is not None: rebita=rebit+abs(amort)
-                    if rebita is None and rccy==report and rebit is not None and rdebt is not None and rsales is not None and rsales>0 and (earnings is None or earnings_label=='EBIT'):
-                        # Official report fallback; strict R12 period and original currency.
-                        hit=report_ebita_extract(str(info.get('website') or ''),str(info.get('longName') or info.get('shortName') or symbol),str(rdate.date()),rccy)
-                        if hit and hit.get('currency')==rccy and hit.get('period')==str(rdate.date()):
-                            rebita=numeric(hit.get('value'))
-                    # Do not discard a usable annual EBITA or FCFF model for an incomplete R12 bundle.
+                    # A quarterly reserve is accepted only after exact date, listing, currency and flow reconciliation.
+                    bridge={}
+                    yahoo_ebita_used=False
+                    if not restated_scope and rccy==report and rebit is not None and (rebita is None or primary_model_tax_fcff(rebit,ramount('depreciation_And_Amortization'),ramount('capital_Expenditure'),ramount('change_In_Working_Capital')) is None):
+                        bridge=matched_yahoo_r12(symbol,currency,report,rec,str(rdate.date()))
+                        if rebita is None and not ebita_conflict:
+                            rebita=bridge.get('ebita')
+                            yahoo_ebita_used=rebita is not None
+                    # PDF layout hits alone do not establish consolidated EBITA or reconcile sales and EBIT.
+                    # Preserve matched evidence even if a separate annual model has more complete inputs.
+                    if current_date and rccy and rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
+                        out['r12_ebita_evidence']={'value':rebita,'period':str(rdate.date()),'currency':rccy,
+                                                   'net_debt':rdebt,'minority_book_value':filing.get('minority_book_value') if filing else None,'source':'Bolagsrapport (omräknad kvarvarande verksamhet)' if restated_scope else 'Bolagsrapport (avstämd)' if filing else 'Yahoo Finance (avstämd R12)' if yahoo_ebita_used else 'Börsdata Pro+',
+                                                   'sources':filing['sources'] if filing else ()}
+                    # Keep all operating inputs on the same trailing report date.
                     rda=ramount('depreciation_And_Amortization')
                     rcapex=ramount('capital_Expenditure')
                     rwc=ramount('change_In_Working_Capital')
                     rfcff=filing.get('fcff') if filing else None
-                    if rfcff is None and all(v is not None for v in (rebit,rda,rcapex,rwc)):
-                        rfcff=rebit*(1-0.206)+rda-abs(rcapex)+rwc
-                    preserves_models=(earnings is None or earnings_label=='EBIT' or rebita is not None) and (
-                        fcff is None or fcff<=0 or (rfcff is not None and rfcff>0))
-                    if preserves_models and rccy and rccy==report and (not common or rdate>=pd.Timestamp(common[0])) and rebit is not None and rdebt is not None and rsales is not None and rsales>0:
+                    # Volati's consolidated IFRS cash flow includes the distributed Salix business.
+                    # Only the explicitly reconciled continuing-operations filing can supply R12 FCFF.
+                    if symbol!='VOLO.ST':
+                        if rfcff is None:
+                            rfcff=primary_model_tax_fcff(rebit,rda,rcapex,rwc)
+                    # Cash references must share the same validated report window as the model.
+                    current_r12=(current_date and bool(rccy) and rccy==report and
+                                 rebit is not None and rsales is not None and rsales>0)
+                    cash_reference=None
+                    # Cynca's divestment makes mixed pre-/post-disposal R12 flows unsafe.
+                    # Even a matched continuing CFO is not unlevered cash flow.
+                    if symbol=='CYNCA.ST':
+                        scope_evidence=cynca_continuing_cash_reference(rec,rdate)
+                        rfcff=None
+                        bridge.pop('fcff',None)
+                        if not scope_evidence or not scope_evidence.get('continuing_scope_verified'):
+                            r12_integrity_block=True
+                        else:
+                            cash_reference=(scope_evidence['reported_fcf'],scope_evidence['fcff_note'],scope_evidence['sources'])
+                        rebita=None  # Filing EBITA definition includes potential impairments.
+                        out.pop('r12_ebita_evidence',None)
+                    # Prefer a reconciled official report to a secondary-vendor
+                    # model-tax cash flow if primary R12 components are incomplete.
+                    cash_filing=(independent_cash_filing or official_r12_fcff(symbol,rec,rdate)) if rfcff is None else None
+                    if cash_filing: rfcff=cash_filing['fcff']
+                    yahoo_fcff_used=False
+                    if rfcff is None and symbol!='VOLO.ST' and bridge.get('fcff') is not None:
+                        rfcff=bridge['fcff']
+                        yahoo_fcff_used=True
+                    if symbol=='CYNCA.ST':
+                        # The continuing-scope veto must run after every FCFF adapter.
+                        # A generic filing or vendor bridge cannot restore mixed-scope cash flow.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
+                    if symbol=='GARO.ST':
+                        # Neither total D&A nor combined interest/tax/noncash items establish unlevered cash flow.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
+                        garo_cash=garo_r12_cash_reference(rec,rdate)
+                        if garo_cash:
+                            cash_reference=(garo_cash['reported_fcf'],garo_cash['note'],(garo_cash['source'],))
+                    if symbol=='XANO-B.ST':
+                        # Net investing flow and combined cash adjustments cannot establish FCFF.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
+                        xano_cash=xano_r12_cash_reference(rec,rdate)
+                        if xano_cash:
+                            cash_reference=(xano_cash['reported_fcf'],xano_cash['note'],(xano_cash['source'],))
+                    if symbol=='NIBE-B.ST' and rfcff is None:
+                        nibe_cash=nibe_r12_cash_reference(rec,rdate)
+                        if nibe_cash:
+                            cash_reference=(nibe_cash['cash_reference'],nibe_cash['note'],(nibe_cash['source'],))
+                    if symbol=='YUBICO.ST' and rfcff is None:
+                        # Keep a cash-flow reference separate from the model input.
+                        # Do not suppress a separately verified future FCFF.
+                        yubico_cash=yubico_r12_cash_reference(rec,rdate)
+                        if yubico_cash:
+                            cash_reference=(yubico_cash['cash_reference'],yubico_cash['note'],(yubico_cash['source'],))
+                    if symbol=='KAR.ST':
+                        # EHS disposal and post-period changes: raw historical EBIT/FCFF
+                        # cannot support a continuing-business equity valuation.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
+                        rebita=None
+                        out.pop('r12_ebita_evidence',None)
+                        karnov_cash=karnov_r12_cash_reference(rec,rdate)
+                        if karnov_cash:
+                            cash_reference=(karnov_cash['cash_reference'],karnov_cash['note'],(karnov_cash['source'],))
+                    if symbol=='FOI-B.ST' and rfcff is None:
+                        fenix_cash=fenix_r12_cash_reference(rec,rdate)
+                        if fenix_cash:
+                            cash_reference=(fenix_cash['cash_reference'],fenix_cash['note'],(fenix_cash['source'],))
+                    if symbol=='SYSR.ST' and rfcff is None:
+                        systemair_cash=systemair_r12_cash_reference(rec,rdate)
+                        if systemair_cash:
+                            cash_reference=(systemair_cash['cash_reference'],systemair_cash['note'],(systemair_cash['source'],))
+                    # A newer currency-matched R12 with reconciled revenue and EBIT
+                    # takes precedence even if an input is missing. An older annual
+                    # EBITA/FCFF/debt must not mask missing or adverse current data.
+                    # If a current primary report exists but cannot be reconciled,
+                    # annual inputs remain historical references, not a current target.
+                    if not current_r12 and (pd.isna(rdate) or not common or rdate>=pd.Timestamp(common[0])):
+                        r12_integrity_block=True
+                    if current_r12:
+                        if cash_reference is not None and not r12_integrity_block:
+                            out['reported_fcf_reference'],out['reported_fcf_note'],out['reported_fcf_sources']=cash_reference
+                            out['reported_fcf_period']=str(rdate.date())
+                            out['reported_fcf_currency']=rccy
                         earnings=rebita if rebita is not None else rebit
                         earnings_label='EBITA' if rebita is not None else 'EBIT'
                         debt=rdebt
@@ -2089,18 +5960,44 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         r12_sales=rsales
                         r12_used=True
                         out['period']=str(rdate.date())
-                        out['source']='Börsdata Pro+ R12 · matchad valuta och period'
+                        out['source']='Volati Q3 2026 · IFRS 5 omräknad kvarvarande verksamhet R12' if restated_scope else 'Börsdata Pro+ R12 · matchad valuta och period'
+                        if quarter_components: out['source']+=' + Börsdata Pro+ (avstämda fyra kvartal)'
+                        if yahoo_fcff_used or (yahoo_ebita_used and rebita is not None):
+                            out['source']+=' + Yahoo Finance (avstämd R12)'
                         if filing:
                             out['ebita_sources']=filing['sources']
-                            out['fcff_note']=filing['fcff_note']
-                            out['fcff_tax_rate']=filing['fcff_tax_rate']
-                            out['source']='ABB:s rapporter (beräknad EBITA) + Börsdata R12'
-                        if rebita is None: out['missing'].append('R12: separat EBITA saknas.')
+                            if filing.get('fcff_note'): out['fcff_note']=filing['fcff_note']
+                            if filing.get('ebita_note'): out['ebita_note']=filing['ebita_note']
+                            if filing.get('debt_note'): out['debt_note']=filing['debt_note']
+                            if filing.get('minority_book_value') is not None: out['minority_book_value']=filing['minority_book_value']
+                            if filing.get('fcff_tax_rate') is not None: out['fcff_tax_rate']=filing['fcff_tax_rate']
+                            if not restated_scope: out['source']+=' + bolagsrapport (avstämd EBITA)'
+                        if cash_filing:
+                            out['fcff_sources']=cash_filing['sources']
+                            out['fcff_note']=cash_filing['fcff_note']
+                            out['fcff_tax_rate']=cash_filing['fcff_tax_rate']
+                            out['source']+=' + bolagsrapport (avstämt FCFF)'
+                        if ebita_conflict:
+                            out['r12_ebita_conflict']=True
+                            out.pop('r12_ebita_evidence',None)
+                            out['missing'].append('R12: motsägande EBITA-underlag utan avstämd definition; EBITA spärrad.')
+                        elif rebita is None: out['missing'].append('R12: separat EBITA saknas.')
                         if rfcff is None: out['missing'].append('R12: FCFF saknar komplett underlag.')
+                        if rdebt is None: out['missing'].append('R12: nettoskuld saknar komplett underlag.')
+            if annual_ebita_conflict and not r12_used:
+                out['annual_ebita_conflict']=True
+                out['missing'].append('Årsrapport: motsägande EBITA och separat immateriell amortering; EBITA spärrad.')
             has_complete_model=earnings is not None and earnings_label!='EBIT' and fcff is not None and fcff>0 and debt is not None
             fallback_date=pd.Timestamp('2026-09-30')
             model_date=pd.to_datetime(out.get('period'),errors='coerce')
-            allow_report_fallback=(not has_complete_model and
+            # Legacy point-in-time snapshots must never replace an already
+            # reconciled R12 bundle or usable annual operating model. In
+            # particular, a missing EBITA is not permission to erase a
+            # verified FCFF, or to substitute older hard-coded share counts.
+            has_usable_annual=(earnings is not None and debt is not None and
+                               (earnings_label!='EBIT' or fcff is not None))
+            allow_report_fallback=(not out.get('annual_ebita_conflict') and not r12_integrity_block and not has_complete_model and not r12_used and not has_usable_annual and
+                                   report=='SEK' and currency=='SEK' and
                                    0<=(pd.Timestamp.today().normalize()-fallback_date).days<=180 and
                                    (pd.isna(model_date) or model_date<=fallback_date))
             if allow_report_fallback and symbol=='VOLO.ST':
@@ -2129,14 +6026,6 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 out['period']='2026-09-30'
                 out['source']='https://financialfilings.com/filings/aak/interim-quarterly-report/2026/74641045/'
                 out['missing'].append('AAK: separat EBITA och normaliserad FCFF ej verifierade; rapporterad EBIT används i separat EV/EBIT-modell.')
-            if allow_report_fallback and symbol=='LIAB.ST' and info.get('financialCurrency')=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
-                # Reported EBIT plus acquisition-related amortisation/impairment, not adjusted EBITA.
-                earnings=830e6
-                earnings_label='EBITA (beräknad)'
-                debt=4459e6
-                fcff=None
-                out['period']='2026-09-30'
-                out['source']='https://financialfilings.com/filings/lindab-international/interim-quarterly-report/2026/74636455/'
             if allow_report_fallback and symbol=='BOL.ST' and currency=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
                 shares=283962452
                 debt=18335e6
@@ -2175,9 +6064,117 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             preferred=latest(balance,['Preferred Stock','Preferred Stock Equity'])
             if (preferred is not None and preferred>0) or symbol=='VOLO.ST':
                 audit.append('Preferenskapital: marknadsvärde och rättigheter måste verifieras innan stamaktievärdet kan användas som köpsignal')
+            if symbol=='SHOT.ST':
+                # Q3 2026 p. 22: consolidated cash flow contains paid NET investments only.
+                # 2 Nov 2026: Dalata acquired for EUR 500m using cash and debt.
+                # Indicative pro forma contains adjusted EBITDA, not IFRS EBITA/FCFF or a full debt bridge.
+                out['acquisition_sources']=(
+                    'https://www.scandichotelsgroup.com/files/Main/13379/4422204/scandic-q3-report-2026-en.pdf',
+                    'https://www.scandichotelsgroup.com/media/press-releases/2026/scandic-hotels-group-completes-acquisition-of-dalatas-hotel-operations/',
+                    'https://www.scandichotelsgroup.com/media/press-releases/2026/scandic-publishes-pro-forma-following-the-acquisition-of-dalatas-hotel-operations/')
+                audit.append('Scandic: Dalata förvärvades 2 november 2026 för 500 MEUR. Q3-nettoskuld och historiskt resultat föregår förvärvet. Pro forma justerad EBITDA är inte EBITA; full finansierings-, leasing- och bruttoinvesteringsbrygga samt pro forma FCFF krävs före riktkurs.')
+            if symbol=='LOOMIS.ST' and r12_used:
+                audit.append('Loomis: Hermes-förvärvet slutfördes efter balansdagen; verifiera pro forma resultat, nettoskuld, leasing, minoritetsintressen och framtida investeringar innan signal används.')
+            if symbol=='TRUE-B.ST' and r12_used:
+                audit.append('Truecaller: verifiera skattetvist, text+-förvärv, nya lån, leasing, återköp och utspädning före signal.')
             if symbol=='BOL.ST': audit.append('Nexa-förvärv: kontrollera status, finansiering och pro forma kassaflöden innan riktkurs används')
+            if symbol=='BRAV.ST' and r12_used and out.get('fcff_note'):
+                audit.append('Bravida: historiskt FCFF före leasingamortering; verifiera framtida nyttjanderättsinvesteringar och engångsposter före köp-/säljsignal')
+            if symbol=='BOKUS.ST' and r12_used and out.get('fcff_note'):
+                audit.append('Bokusgruppen: historiskt FCFF före leasingamortering; normalisera framtida nyttjanderättsinvesteringar före köp-/säljsignal')
+            if symbol in ('ATCO-A.ST','ATCO-B.ST') and r12_used and out.get('fcff_note'):
+                audit.append('Atlas Copco: historiskt FCFF före förvärv; verifiera framtida leasinginvesteringar och skillnader i A- och B-aktiernas marknadsvärde före signal')
+            if symbol=='LAGR-B.ST' and r12_used and out.get('fcff_note'):
+                audit.append('Lagercrantz: historiskt FCFF före förvärv; verifiera framtida leasing, förvärvsfinansiering och minoritetsoptioner före signal')
+            if symbol=='ROKO-B.ST':
+                if not r12_used or not out.get('debt_note'):
+                    audit.append('Röko: nettoskuld inklusive leasing, köp-/säljoptioner och tilläggsköpeskillingar ej avstämd.')
+                audit.append('Röko: historiskt FCFF före förvärv; verifiera framtida förvärvsfinansiering, leasing och minoritetsutbetalningar före signal.')
+            if symbol=='ALIF-B.ST' and r12_used and out.get('fcff_note'):
+                audit.append('AddLife: historiskt FCFF före förvärv; normalisera engångsposter, leasing och förvärvsfinansiering före signal')
+            if symbol=='ADDT-B.ST' and r12_used and out.get('fcff_note'):
+                audit.append('Addtech: historiskt FCFF före förvärv; verifiera leasing, minoritetsintressen och framtida förvärvsfinansiering innan signal används')
+            if symbol=='BERG-B.ST':
+                audit.append('Bergman & Beving: komplett förvärvs- och optionsskuld samt överlapp med minoritetsintresse ej verifierade; riktkurs spärrad.')
+            if symbol=='BEIA-B.ST':
+                audit.append('Beijer Alma: totala förvärvsåtaganden och överlapp med minoritetsintresse ej avstämda; riktkurs spärrad.')
+            if symbol=='ANOD-B.ST':
+                audit.append('Addnode: pensionsåtaganden ej separat kvantifierade i delårsrapporten; riktkurs spärrad tills komplett EV-brygga verifierats.')
+            if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
+                audit.append('H&M: verifiera nya nyttjanderättsinvesteringar, leasingskulder och minoritetsintressen före värdering av historiskt FCFF.')
+            if symbol=='ENGCON-B.ST' and r12_used and out.get('fcff_note'):
+                audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
+            if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
+                audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
+            if symbol=='HUSQ-B.ST':
+                audit.append('Husqvarna: avstäm A/B-aktier, aktier i eget förvar inklusive aktieswappar, leasing, pensionsskuld och normaliserat rörelsekapital innan riktkurs.')
+            if symbol=='LIAB.ST':
+                audit.append('Lindab: rapporterad förvärvsrelaterad amortering och nedskrivning är inte ren amortering. Avstäm separat immateriell amortering, leasing, tilläggsköpeskillingar och förvärv efter rapportperioden före riktkurs.')
+            if symbol=='ERIC-B.ST':
+                audit.append('Ericsson: verifiera separat immateriell amortering, pensionsåtaganden, leasing, rörelsekapital och normaliserade investeringar före riktkurs.')
+            if symbol=='SECT-B.ST':
+                audit.append('Sectra: separat immateriell amortering, leasing, minoritetsintressen, kundförskott och normaliserade incitamentskostnader måste avstämmas före riktkurs.')
+            if symbol=='SVIK.ST':
+                audit.append('Studsvik: KNXT-förvärv, avvecklingsfond och tillhörande avsättningar, leasing och normaliserade kundförskott måste avstämmas före riktkurs.')
+            if symbol=='GRNG.ST':
+                audit.append('Gränges: negativ historisk FCFF, normaliserat rörelsekapital, leasing, minoritetsintressen och intressebolag måste avstämmas före riktkurs.')
+            if symbol=='MIPS.ST':
+                audit.append('Mips: rapporterad nettoskuld 104 Mkr exkluderar förvärvsrelaterad tilläggsköpeskilling 267 Mkr per 30 september. Verifiera full EV-brygga, leasing, Quin-innehavet, Koroyd pro forma och normalisering av tvistkostnader före riktkurs.')
+            if symbol=='HPOL-B.ST':
+                audit.append('HEXPOL: förvärvens pro forma resultat, finansiering, pensionsåtaganden, leasing och normaliserade investeringar ej avstämda; riktkurs spärrad.')
+            if symbol=='SOF-B.ST':
+                audit.append('Softronic: leasing 66,2 Mkr, villkorad köpeskilling och normaliserade investeringar måste avstämmas före riktkurs.')
+            if symbol=='BETS-B.ST':
+                audit.append('Betsson: kundmedel och jackpotreserver begränsar kassan; negativt bokfört minoritetsintresse, Rhino-förvärv, leasing och normaliserade utvecklingsinvesteringar måste avstämmas före riktkurs.')
+            if symbol=='NEWA-B.ST':
+                audit.append('New Wave: förvärv efter rapportperioden, leasing och normaliserat rörelsekapital måste avstämmas före riktkurs.')
+            if symbol=='CLAS-B.ST':
+                audit.append('Clas Ohlson: matchad R12-period. Köp-/säljoptioner i förvärvade bolag, leasing och normaliserade investeringar måste avstämmas före riktkurs.')
+            if symbol=='SALIX.ST':
+                audit.append('Salix Group: förvärvens pro forma-resultat, leasing, minoritetsintressen, fristående finansiering och normaliserade bruttoinvesteringar ej avstämda; riktkurs spärrad.')
+            if symbol=='AQ.ST':
+                audit.append('AQ Group: verifiera separat immateriell amortering, leasing, minoritetsintressen, förvärvens pro forma-resultat och normaliserat rörelsekapital före riktkurs.')
+            if symbol=='MMGR-B.ST':
+                audit.append('Momentum Group: rapporterad finansiell nettolåneskuld 678 Mkr respektive operationell nettolåneskuld 450 Mkr är olika skuldmått. Förvärvsoptioner, minoritetsintressen, leasing och förvärvens pro forma-effekter måste avstämmas före riktkurs.')
+            if symbol=='CYNCA.ST':
+                audit.append('Cynca: Flowa avyttrades 1 september, extrautdelning och omvänd split genomfördes i september 2026. Separat amortering, ränteflöden för kvarvarande verksamhet, pro forma kapitalstruktur och leasing måste avstämmas före riktkurs.')
+            if symbol=='SAAB-B.ST':
+                audit.append('Saab: not 11 visar kraftig påverkan från kundförskott och kontraktstillgångar. Avstäm separat immateriell amortering, intressebolag, minoritetsintresse, leasing, avyttring och normaliserat rörelsekapital innan riktkurs.')
+            if symbol=='NOLA-B.ST':
+                audit.append('Nolato: rapporterad nettoskuld inklusive pension och leasing 1 980 Mkr; Qualtech och Unitron konsolideras från september. Full tilläggsköpeskillingsbrygga, pro forma-resultat och kontanta bruttoinvesteringar måste verifieras före riktkurs.')
+            if symbol=='ASKER.ST':
+                audit.append('Asker: rapporterad nettoskuld 4 637 Mkr exkluderar leasing, utestående och villkorade köpeskillingar samt minoritetsoptioner. Avstäm full EV-brygga, minoritetsintresse, efterföljande förvärv och normaliserat FCFF före riktkurs.')
+            if symbol=='XANO-B.ST':
+                audit.append('XANO: verifiera separat immateriell avskrivning, Veldkamp pro forma, konvertibler, A/B-aktier, tilläggsköpeskilling och nya leasinginvesteringar; historisk FCFF-indikation ej prognosunderlag.')
+            if symbol=='SOBI.ST':
+                audit.append('Sobi: förvärv, tilläggsköpeskillingar, leasing och normaliserade produktinvesteringar behöver avstämmas.')
+            if symbol=='TROAX.ST':
+                audit.append('Troax: Vichnet ingår endast del av R12; verifiera pro forma resultat, tilläggsköpeskilling, leasing, återköp och separata kassaflödesposter före riktkurs.')
+            if symbol=='ATT.ST':
+                audit.append('Attendo: IFRS 16, nya nyttjanderättsinvesteringar, förvärv och aktuell aktiestock efter återköp måste avstämmas; riktkurs spärrad.')
+            if symbol=='ACAD.ST':
+                audit.append('AcadeMedia: historiskt IFRS-kassaflöde före nya nyttjanderättsinvesteringar; verifiera leasing, förvärv, kapitalstruktur och normaliserat investeringsbehov innan riktkurs.')
+            if symbol=='SCST.ST':
+                audit.append('Scandi Standard: före Glenhaven-förvärvet den 9 oktober 2026; verifiera pro forma resultat, finansiering, nyemitterade aktier, leasing och normaliserade investeringar före riktkurs.')
+            if symbol=='RVRC.ST':
+                audit.append('RVRC: ICANIWILL-förvärvet förändrar koncernomfattningen; verifiera pro forma resultat, nettoskuld, tilläggsköpeskillingar, minoritetsoptioner och leasing före riktkurs.')
+            if symbol=='SDIP-B.ST':
+                audit.append('Sdiptech: avyttringar, nya förvärv, minoritetsintresse och återkommande investeringar inklusive leasing måste avstämmas före riktkurs.')
+            if symbol=='ELUX-B.ST':
+                audit.append('Electrolux: nyemission, samriskbolag, minoritetsintresse 435 Mkr och normaliserat FCFF efter omstrukturering måste avstämmas; riktkurs spärrad.')
+            if symbol=='KNOW.ST':
+                audit.append('Knowit: negativt bokfört minoritetsintresse är inte negativt marknadsvärde; verifiera minoritet, övriga skuldåtaganden och normaliserat kassaflöde före värdering.')
+            if symbol=='OEM-B.ST' and r12_used:
+                audit.append('OEM: minoritetsintresse värderas till rapporterat bokfört värde som modellantagande; verifiera verkligt värde, förvärvsoptioner, investeringar och pro forma konsolidering före signal.')
+            if r12_integrity_block:
+                audit.append('R12: primärrapportens aktualitet, period, valuta eller resultatankare ej verifierbara; årsunderlag visas endast historiskt och riktkurs spärras.')
+                out['r12_integrity_block']=True
             out['audit']=audit
             out['inputs']={earnings_label:earnings,'Nettoskuld':debt,'Antal aktier':shares,'FCFF':fcff,'Valutakurs':fx}
+            if out.get('minority_book_value') is not None: out['inputs']['Minoritetsintresse (bokfört värde)']=out['minority_book_value']
+            # Preserve operating inputs if later replaced by a P/E reserve.
+            out['operating_inputs']=dict(out['inputs'])
+            out['operating_period']=out.get('period')
             use_ebit=earnings_label=='EBIT'
             # Explicit separate illustrative EBIT multiple, not a measured peer median.
             effective_multiple=max(1.0,m-1.0) if use_ebit else m
@@ -2186,46 +6183,134 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 out['assumptions']['EV/EBIT']=effective_multiple
             preferred_market=info.get('_preferred_cap')
             adjusted_debt=debt+preferred_market/fx if debt is not None and preferred_market is not None and fx and fx>0 else None
+            if symbol=='ROKO-B.ST' and (not r12_used or not out.get('debt_note')):
+                adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
+            if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
+                adjusted_debt=None  # Historical FCFF excludes new right-of-use investment.
+            if symbol=='ENGCON-B.ST' and r12_used and out.get('fcff_note'):
+                adjusted_debt=None  # Engcon historical FCFF excludes new right-of-use investment.
+            if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
+                adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
+            if symbol=='ELUX-B.ST':
+                adjusted_debt=None  # New JV minority and post-rights-issue capital structure not fully reconciled.
+            if symbol=='CYNCA.ST':
+                adjusted_debt=None  # Cynca IFRS 5 disposal, extraordinary distribution and lease bridge unresolved.
+            if symbol=='HUSQ-B.ST':
+                adjusted_debt=None  # Class capitalization and debt/lease bridge not yet reconciled.
+            if symbol=='LIAB.ST':
+                adjusted_debt=None  # Lindab: lease, contingent consideration and post-period acquisition bridge unresolved.
+            if symbol=='ERIC-B.ST':
+                adjusted_debt=None  # Ericsson: pension, lease and nonoperating cash bridge not reconciled.
+            if symbol=='MIPS.ST':
+                adjusted_debt=None  # Mips contingent consideration, leases and nonoperating assets not fully reconciled.
+            if symbol=='HPOL-B.ST':
+                adjusted_debt=None  # HEXPOL acquisition and pension bridge not fully reconciled.
+            if symbol=='SOF-B.ST':
+                adjusted_debt=None  # Softronic lease and contingent consideration bridge unresolved.
+            if symbol=='BETS-B.ST':
+                adjusted_debt=None  # Betsson restricted cash, NCI and acquisition bridge unresolved.
+            if symbol=='NEWA-B.ST':
+                adjusted_debt=None  # New Wave post-period acquisition and lease bridge unresolved.
+            if symbol=='CLAS-B.ST':
+                adjusted_debt=None  # Clas Ohlson: acquisition options, lease reinvestment and current capital bridge unresolved.
+            if symbol=='NELLY.ST':
+                adjusted_debt=None  # Tax payment deferrals and lease reinvestment not reconciled.
+            if symbol=='EKTA-B.ST':
+                adjusted_debt=None  # Elekta: lease investments, NCI and financing bridge unresolved.
+            if symbol=='ELAN-B.ST':
+                adjusted_debt=None  # Elanders: lease investment, NCI and financing bridge unresolved.
+            if symbol=='BHG.ST':
+                adjusted_debt=None  # BHG: acquisition liabilities, lease and NCI valuation bridge unresolved.
+            if symbol=='SALIX.ST':
+                adjusted_debt=None  # Salix standalone capital structure and acquisition bridge unresolved.
+            if symbol=='AQ.ST':
+                adjusted_debt=None  # AQ Group: incomplete lease, NCI and acquisition bridge.
+            if symbol=='MMGR-B.ST':
+                adjusted_debt=None  # Momentum acquisition options, lease and NCI bridge unresolved.
+            if symbol=='SAAB-B.ST':
+                adjusted_debt=None  # Saab customer advances, nonoperating investments, NCI and lease bridge unresolved.
+            if symbol=='NOLA-B.ST':
+                adjusted_debt=None  # Nolato acquisition scope and contingent consideration bridge unresolved.
+            if symbol=='ASKER.ST':
+                adjusted_debt=None  # Asker full acquisition, lease and NCI bridge unresolved.
+            if symbol=='XANO-B.ST':
+                adjusted_debt=None  # XANO convertible debt, acquisition and gross capex bridge unresolved.
+            if symbol=='SOBI.ST':
+                adjusted_debt=None  # Sobi acquisition and full enterprise-value bridge unresolved.
+            if symbol=='TROAX.ST':
+                adjusted_debt=None  # Troax pro forma and normalized cash-flow bridge incomplete.
+            if symbol=='ATT.ST':
+                adjusted_debt=None  # Attendo lease investment, acquisitions and post-buyback shares not fully reconciled.
+            if symbol=='ACAD.ST':
+                adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.
+            if symbol=='SECT-B.ST':
+                adjusted_debt=None  # Sectra NCI, leases and nonoperating investments not reconciled.
+            if symbol=='MYCR.ST':
+                adjusted_debt=None  # Mycronic: ESOP, contingent consideration, acquisitions and leases not reconciled.
+            if symbol=='SVIK.ST':
+                adjusted_debt=None  # Studsvik acquisition, decommissioning obligations and lease bridge not reconciled.
+            if symbol=='GRNG.ST':
+                adjusted_debt=None  # Granges NCI, leases and nonoperating investments not reconciled.
+            if symbol=='KAR.ST':
+                adjusted_debt=None  # EHS disposal and continuing-business financing/cash flows unresolved.
+                out['audit'].append('Karnov: avstäm EHS-avyttring, kvarvarande verksamhet, leasing, återköp och efterföljande förvärv före riktkurs.')
+            if symbol=='GARO.ST':
+                adjusted_debt=None  # Entity wind-down and normalized cash-flow basis unresolved.
+            if symbol=='SHOT.ST':
+                adjusted_debt=None  # Dalata post-period acquisition and IFRS 16 bridge not reconciled.
+            if symbol=='DUNI.ST':
+                adjusted_debt=None  # Duni: minority interests and new lease commitments not reconciled.
+            if symbol=='SCST.ST':
+                adjusted_debt=None  # Glenhaven acquired after Q3; pro forma EV bridge not reconciled.
+            if symbol=='RVRC.ST':
+                adjusted_debt=None  # ICANIWILL partial-period consolidation and acquisition obligations unverified.
+            if symbol in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SDIP-B.ST'):
+                adjusted_debt=None  # Do not publish an incomplete EV-to-equity bridge.
+            if symbol=='OEM-B.ST':
+                minority=out.get('minority_book_value')
+                # Consolidated EBITA and FCFF include NCI; without an independently
+                # matched NCI amount, do not attribute 100% of enterprise value to common shares.
+                adjusted_debt=adjusted_debt+minority if adjusted_debt is not None and minority is not None and r12_used else None
             multiple_value=comparable_ev_ebita(earnings,adjusted_debt,shares,effective_multiple,fx)
             if multiple_value is not None: out['models']['EV/EBIT' if use_ebit else 'EV/EBITA']=multiple_value
             else: out['missing'].append('EV/EBITA: jämförbar EBITA, nettoskuld, aktier eller valuta')
             if fcff is not None and fcff>0 and debt is not None and shares and shares>0 and fx and fx>0:
                 rate=w/100
                 def ev(growth):
-                    flows=[fcff*(1+growth)**t for t in range(1,6)]
-                    return sum(v/(1+rate)**t for t,v in enumerate(flows,1))+flows[-1]*1.02/(rate-0.02)/(1+rate)**5
-                dcf=(ev(g/100)-adjusted_debt)*fx/shares if adjusted_debt is not None else 0
-                if dcf>0: out['models']['DCF']=dcf
-                if price and price>0:
-                    market_ev=price*shares/fx+adjusted_debt if adjusted_debt is not None else float('inf')
+                    return finite_dcf_enterprise(fcff,rate,growth)
+                forecast_ev=ev(g/100)
+                dcf=numeric((forecast_ev-adjusted_debt)*fx/shares) if forecast_ev is not None and adjusted_debt is not None else None
+                if dcf is not None and dcf>0: out['models']['DCF']=dcf
+                else: out['missing'].append('DCF: giltigt positivt modellvärde och WACC över terminaltillväxt krävs')
+                market_ev=reverse_dcf_market_ev(info,fx,adjusted_debt)
+                if market_ev is not None:
                     lo,hi=-0.5,0.5
-                    if ev(lo)<=market_ev<=ev(hi):
+                    lower,upper=ev(lo),ev(hi)
+                    if lower is not None and upper is not None and lower<=market_ev<=upper:
                         for _ in range(60):
                             mid=(lo+hi)/2
-                            if ev(mid)<market_ev: lo=mid
+                            midpoint=ev(mid)
+                            if midpoint is None: break
+                            if midpoint<market_ev: lo=mid
                             else: hi=mid
-                        out['reverse_growth']=(lo+hi)*50
+                        else:
+                            out['reverse_growth']=(lo+hi)*50
             else: out['missing'].append('DCF/Reverse DCF: jämförbart positivt FCFF och kapitalstruktur')
     elif category=='Bank / finansiella tjänster':
-        equity=latest(balance,['Common Stock Equity','Stockholders Equity'])
-        roe=None
-        periods=sorted(set(fin.columns)&set(balance.columns),reverse=True)
-        if len(periods)>=2:
-            p,q=periods[:2]
-            profit=row(fin,['Net Income Common Stockholders','Net Income Applicable To Common Shares'],p)
-            e1=row(balance,['Common Stock Equity','Stockholders Equity'],p)
-            e0=row(balance,['Common Stock Equity','Stockholders Equity'],q)
-            if profit is not None and e1 is not None and e0 is not None and min(e1,e0)>0:
-                roe=profit/((e1+e0)/2)
-                equity=e1
-                out['period']=str(p)[:10]
-                out['roe_source']='Årsresultat till stamaktieägare / genomsnittligt eget kapital'
-        if roe is None:
-            roe=val(info,'returnOnEquity')
-            out['roe_source']='Börsdata/Avanza rapporterad ROE'
+        bank_basis=matched_annual_bank_roe(fin,balance)
+        equity=bank_basis['equity'] if bank_basis else None
+        roe=bank_basis['roe'] if bank_basis else None
+        if bank_basis:
+            out['period']=bank_basis['period']
+            out['roe_source']='Årsresultat / genomsnittligt eget kapital, matchade balansperioder'
+            if bank_basis['equity_label']=='Stockholders Equity':
+                out.setdefault('audit',[]).append('P/B: kontrollera att rapporterat eget kapital och resultat avser samma ägarkrets, inklusive eventuellt AT1-kapital och minoritetsintressen.')
+        else:
+            out['missing'].append('P/B: två på varandra följande årsbalanser och matchat årsresultat krävs; odaterad leverantörs-ROE används inte i modellen.')
         ke=0.10
         growth=0.02
-        out['roe']=roe
+        out['roe']=roe if bank_basis else val(info,'returnOnEquity')
+        if not bank_basis and out['roe'] is not None: out['roe_source']='Rapporterad ROE (endast referens; period ej avstämd)'
         out['cost_of_equity_pct']=ke*100
         out['assumptions']={'Avkastningskrav (%)':ke*100,'Tillväxt (%)':growth*100}
         if equity is not None and equity>0 and shares and shares>0 and fx and fx>0 and roe is not None:
@@ -2234,27 +6319,56 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             out['inputs']={'Eget kapital':equity,'Antal aktier':shares,'ROE':roe,'Motiverat P/B':pb}
         if not out['models']: out['missing'].append('Positivt eget kapital, ROE, aktieantal och valuta')
     elif category in ('Fastigheter','Investmentbolag / kapitalförvaltning'):
-        nav=REPORTED_NAV.get(symbol)
-        if nav and currency=='SEK':
-            out['models']['Rapporterat NAV']=nav['nav']
+        nav=current_reported_nav(symbol,currency)
+        if nav:
+            out['nav_reference']=nav['nav']
+            out['method']='Rapporterat substansvärde (referens)'
+            out['missing'].append('Oberoende värderingsmodell saknas; rapporterat NAV är inte en riktkurs.')
             out['period']=nav['date']
             out['source']=nav['source']
+            out['nav_kind']=nav['kind']
+            out.setdefault('audit',[]).append('Rapporterat substansvärde är ett referensvärde per aktie, inte en oberoende prognos. Kontrollera aktuell portfölj, avkastningskrav och eventuell substansrabatt före signal.')
         else: out['missing'].append('Rapporterat NAV eller verifierat driftnetto och direktavkastningskrav' if category=='Fastigheter' else 'Rapporterat substansvärde')
     elif category=='Läkemedel – royalty och pipeline': out['missing'].append('Sum-of-parts: normaliserade produkt- och royaltykassaflöden, riskjusterad pipeline, nettokassa och utspädning')
     elif category=='Forskningsbolag': out['missing'].append('rNPV: projektkassaflöden, sannolikheter, nettokassa och utspädning')
     else: out['missing'].append('Sektorspecifikt värderingsunderlag')
     if not out['models'] and category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and params and shares and shares>0 and fx and fx>0 and symbol not in ('VOLO.ST','AAK.ST'):
         # Reservmodell: normaliserad vinst till stamaktieägare, inte analytikerriktkurs.
-        profits=[]
-        for p in sorted(fin.columns,reverse=True)[:3]:
-            profit=row(fin,['Net Income Common Stockholders','Net Income Applicable To Common Shares'],p)
-            if profit is not None: profits.append(profit)
-        if len(profits)>=2 and min(profits)>0:
-            normal_profit=sum(profits)/len(profits)
+        profit_basis=matched_annual_common_profit(fin)
+        if profit_basis:
+            normal_profit=profit_basis['profit']
             pe=(1+params[1]/100)/(params[0]/100-0.02)
             out['models']['Normaliserad P/E (reservmodell)']=normal_profit*fx/shares*pe
             out['inputs']={'Normaliserad stamaktievinst':normal_profit,'Antal aktier':shares,'Valutakurs':fx,'Modell-P/E':pe}
-            out['period']=str(sorted(fin.columns,reverse=True)[0])[:10]
+            out['period']=profit_basis['period']
+            out['profit_basis_years']=profit_basis['years']
+        else:
+            out['missing'].append('P/E-reserv: minst två aktuella, sammanhängande årsresultat hänförliga till stamaktieägare med samma definition krävs.')
+    if symbol=='GARO.ST':
+        # Historical annual profits do not represent the post-Entity turnaround.
+        out['models']={}
+        out.pop('reverse_growth',None)
+        out.setdefault('audit',[]).append('GARO: Entity avvecklas, Q3 innehåller nedskrivningar på 111,3 Mkr; normaliserad lönsamhet, leasing och FCFF efter omstrukturering måste verifieras före riktkurs.')
+    if symbol=='SHOT.ST':
+        # Also prevent the annual normalized-profit reserve from ignoring the Dalata transaction.
+        out['models']={}
+        out.pop('reverse_growth',None)
+    if symbol=='SLEEP.ST':
+        # The enlarged share count does not make the pre-acquisition accounts comparable.
+        # https://investors.sleepcycle.com/pressreleases/sleep-cycle-publishes-prospectus-in-connection-with-the-admission-to-trading-on-nasdaq-stockholm-of-shares-issued-as-consideration-for-the-acquisition-of-audiowell-ab
+        out['models']={}
+        out.pop('reverse_growth',None)
+        out['pe_ttm']=None
+        out['pe_zero']=False
+        out['pe_nonpositive']=False
+        out.setdefault('audit',[]).append('Sleep Cycle: omvänt förvärv av Audiowell; konsoliderat pro forma-resultat, FCFF och EV-brygga måste verifieras före riktkurs.')
+    if out.get('r12_integrity_block'):
+        out['models']={}
+        out.pop('reverse_growth',None)
+        out['pe_ttm']=None
+        out['pe_period']=None
+        out['pe_zero']=False
+        out['pe_nonpositive']=False
     if out['models']:
         out['target']=sum(out['models'].values())/len(out['models'])
         out['method']=' + '.join(out['models'])
@@ -2281,9 +6395,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     if capital_flags:
         out.setdefault('audit',[]).extend(capital_flags)
     if symbol=='WBGR-B.ST':
-        if currency=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
-            out['pe_ttm']=price/(-1.00) if price is not None else None
-            out['pe_zero']=False
+        if currency=='SEK' and 0<=(pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
+            # EPS must come from the shared verified R12 path, not this capital-event snapshot.
             out['roe']=-0.20
         out['emission']={'Tidigare antal aktier':51744264,'Nya aktier inklusive garantiemission':124244124,'Totalt antal aktier':175988388,'Utspädning (%)':124244124/175988388*100,'Emissionsbelopp (rapporterat)':191e6,'Emissionskostnader':27e6,'Nettoskuld efter emission':72e6}
         out['emission_source']='https://storage.mfn.se/483f4127-3e38-4f38-8898-fd6d6f348c61/delarsrapport-q3-2026-sv.pdf'
@@ -2348,15 +6461,20 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     if out.get('audit'):
         out['missing'].extend(out['audit'])
         if target is not None: out['unreviewed_target']=target
-    if not info.get('_cap_verified'):
+    if info.get('_capital_structure_verified') is False:
+        out.setdefault('audit',[]).append('Aktuell aktiestock eller övriga aktieslag ej verifierade; börsvärde från KPI 50 räcker inte för riktkurs.')
+        out['missing'].append(out['audit'][-1])
+    if not info.get('_cap_verified') or info.get('_capital_structure_verified') is False:
         out['target']=None
         target=None
         out['models']={}
+        out.pop('reverse_growth',None)
+        out.pop('unreviewed_target',None)
     if target is not None and price is not None and price>0:
         out['upside']=(target/price-1)*100
         out['buy_limit']=target*0.8
         out['status']='Undervärderad enligt modellen' if out['upside']>=20 else 'Övervärderad enligt modellen' if out['upside']<=-20 else 'Rimligt värderad enligt modellen'
-    else: out['status']='Modellvärde – aktuell kurs saknas' if target is not None else 'Saknat underlag'
+    else: out['status']='Modellvärde – aktuell kurs saknas' if target is not None else 'Rapporterat NAV – riktkurs saknas' if out.get('nav_reference') is not None else 'Saknat underlag'
     if target is not None and out.get('audit'):
         out['status']='Preliminär värdering – kontroll krävs'
     return out
@@ -2551,7 +6669,7 @@ def growth_stability(fin):
         rev=get(p,['Total Revenue','Operating Revenue'])
         ebit=get(p,['Operating Income','EBIT'])
         ebita=get(p,['EBITA'])
-        amort=get(p,['Amortization Of Intangibles','Amortization Of Intangible Assets'])
+        amort=get(p,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'])
         if ebita is None and ebit is not None and amort is not None: ebita=ebit+abs(amort)
         rows.append({'date':str(p)[:10],'revenue':rev,'ebita':ebita,'ebit':ebit})
     def stats(key):
@@ -2578,16 +6696,10 @@ def growth_stability(fin):
 def screener_snapshot(symbol):
     try:
         info,hist,fin,cash,balance,quick,errors=fetch(symbol)
-        try:
-            result=valuation_engine(symbol,info,fin,cash,balance,quick,hist)
-        except Exception as exc:
-            result=valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=False)
-            result['missing'].append('Primär modell: '+type(exc).__name__+': '+str(exc)[:200])
-        if result.get('target') is None and roic_key():
-            fallback=valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=False)
-            if fallback.get('target') is not None:
-                fallback['missing'].append('ROIC-underlag gav ingen riktkurs; extern reservmodell används.')
-                result=fallback
+        # The legacy flag disables primary R12 retrieval, not just ROIC.
+        # Never retry with older annual data merely because current R12 cannot
+        # support a target, or the primary model raised an exception.
+        result=valuation_engine(symbol,info,fin,cash,balance,quick,hist)
         result['website']=info.get('website')
         if result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
             result['stability']=growth_stability(fin)
@@ -2598,12 +6710,12 @@ def screener_snapshot(symbol):
         result['market_cap_sek']=cap*cap_fx if cap and cap>0 and cap_fx and cap_fx>0 else None
         return result
     except Exception as exc:
-        return {'category':valuation_category(symbol),'target':None,'status':'Saknat underlag','missing':['Datafel: '+type(exc).__name__+': '+str(exc)[:300]]}
+        return {'category':valuation_category(symbol),'target':None,'upside':None,'buy_limit':None,'status':'Saknat underlag','missing':['Datafel: '+type(exc).__name__+': '+str(exc)[:300]]}
 
-if st.session_state.get('screener_model_version')!='unified-v51-combined':
+if st.session_state.get('screener_model_version')!='unified-v52-primary-r12':
     st.session_state['screener_results']={}
     st.session_state['screener_running']=False
-    st.session_state['screener_model_version']='unified-v51-combined'
+    st.session_state['screener_model_version']='unified-v52-primary-r12'
 if not isinstance(st.session_state.get('screener_results'),dict): st.session_state['screener_results']={}
 if not isinstance(st.session_state.get('screener_running'),bool): st.session_state['screener_running']=False
 # Exclude confirmed delistings from the active universe.
@@ -2772,14 +6884,14 @@ if eps is None:
 # Bedömningen använder tillgängliga års-, kvartals- och värderingsserier.
 # Saknad data ger grå markering, inte ett godtyckligt neutralt eller positivt betyg.
 with st.spinner('Kontrollerar fördjupade rapport- och värderingsdata…'):
-    extended, extended_errors = extended_financials(ticker)
+    extended, extended_errors = extended_financials(ticker,info.get('financialCurrency'))
 _signal_title,_signal_color,_assessment_rows,_assessment_score,_signal_detail = assessment(
     fin,cash,balance,info,price,netdebt,ebitda,hist,extended,quick
 )
 # Den äldre historiska poängmodellen visas enbart som jämförelse under Analys om bolaget.
 
 # Finansiell översikt: jämförbara nyckeltal utan konstruerade EBITA-värden.
-ebita = statement_value(fin, ['EBITA', 'Adjusted EBITA', 'Normalized EBITA'])
+ebita = statement_value(fin, ['EBITA'])
 sales_history = _annual_series(fin, ['Total Revenue', 'Operating Revenue']) if '_annual_series' in globals() else pd.Series(dtype='float64')
 sales_growth_pct = _annual_growth(sales_history)*100 if len(sales_history)>=2 and _annual_growth(sales_history) is not None else None
 netdebt_ebitda = netdebt/ebitda if netdebt is not None and ebitda is not None and ebitda>0 else None
@@ -2793,46 +6905,12 @@ _roic_data, _roic_error = {}, None
 if roic_key():
     _roic_data,_roic_error = roic_company_data(ticker,roic_key())
 _roic_income=_roic_data.get('income',[])
-# P/E: använd års-EPS från samma rapportår som ROIC:s verifierade rapportvaluta.
-pe_source = 'Börsdata/Avanza trailingPE' if pe is not None else 'Saknas'
-eps_source_currency = None
-eps_report_period = None
-if pe is None and price is not None and price>0 and quote_ccy:
-    if _roic_income and isinstance(_roic_income[0].get('currency'),str):
-        report = _roic_income[0]
-        report_end = str(report.get('period_end_date') or '')[:10]
-        report_year = report_end[:4]
-        eps_value = None
-        eps_origin = None
-        # Prova rapporterad EPS från ROIC, utan att anta ett enskilt fältnamn.
-        for key in ('eps_diluted','eps_basic','eps','is_eps_diluted','is_eps_basic','is_earnings_per_share_diluted','is_earnings_per_share_basic'):
-            candidate = numeric(report.get(key))
-            if candidate is not None and candidate>0:
-                eps_value,eps_origin=candidate,'ROIC'
-                break
-        # Börsdata års-EPS får bara användas när årsperioden överensstämmer.
-        if eps_value is None and report_year and fin is not None and not fin.empty:
-            for column in fin.columns:
-                try: column_year=str(pd.Timestamp(column).year)
-                except (TypeError,ValueError): continue
-                if column_year!=report_year: continue
-                for row in ('Diluted EPS','Basic EPS'):
-                    if row in fin.index:
-                        candidate=numeric(fin.loc[row,column])
-                        if candidate is not None and candidate>0:
-                            eps_value,eps_origin=candidate,'Börsdata årsresultat'
-                            break
-                if eps_value is not None: break
-        if eps_value is not None:
-            eps_source_currency=report['currency']
-            eps_report_period=report_end
-            rate=fx_rate(eps_source_currency,quote_ccy)
-            if rate is not None and rate>0:
-                pe=price/(eps_value*rate)
-                pe_source='Beräknat: '+eps_origin+' års-EPS '+report_year+', '+eps_source_currency+'/'+quote_ccy+' valutakurs'
-    elif report_ccy and report_ccy==quote_ccy and eps is not None and eps>0:
-        pe=price/eps
-        pe_source='Beräknat från Yahoo EPS (samma valuta)'
+# P/E is derived from the verified R12 EPS or newest matched primary annual EPS below.
+# Unmatched ROIC EPS and unlabelled provider ratios are not acceptable fallbacks.
+pe=None
+pe_source='Saknas'
+eps_source_currency=None
+eps_report_period=None
 # EV/EBITA: ROIC som huvudkälla, Yahoo årsbalans som verifierad reserv.
 # EBITA, nettoskuld och valutakurs måste vara jämförbara; saknat värde är inte noll.
 ev_ebita = None
@@ -2860,7 +6938,7 @@ if _roic_income and market_cap is not None and market_cap>0 and quote_ccy:
     report_date=str(inc.get('period_end_date') or '')[:10]
     report_currency=inc.get('currency')
     ebita_annual=_record_number(inc,('is_ebita','ebita'))
-    if report_date and report_currency and ebita_annual is not None and ebita_annual>0:
+    if report_date and report_currency and report_currency==report_ccy and ebita_annual is not None and ebita_annual>0:
         balance_match=next((x for x in roic_balance if str(x.get('period_end_date') or '')[:10]==report_date and x.get('currency')==report_currency),None)
         debt_annual=_record_number(balance_match,(
             'bs_total_debt','total_debt','totalDebt','bs_short_long_term_debt_total',
@@ -2869,23 +6947,14 @@ if _roic_income and market_cap is not None and market_cap>0 and quote_ccy:
             'bs_cash_and_cash_equivalents','cash_and_cash_equivalents',
             'cash_and_short_term_investments','bs_cash_cash_equivalents_and_short_term_investments',
             'bs_cash_and_short_term_investments','cash_and_cash_equivalents_and_short_term_investments'))
-        debt_source='ROIC årsbalans'
-        # Yahoo-balansräkning används bara när rapportvalutan uttryckligen är densamma.
-        yahoo_balance_currency=report_ccy
-        if yahoo_balance_currency==report_currency:
-            if debt_annual is None:
-                debt_annual=_annual_balance_value(balance,(
-                    'Total Debt'),report_date)
-                if debt_annual is not None: debt_source='ROIC EBITA + Yahoo årsbalans'
-            if cash_annual is None:
-                cash_annual=_annual_balance_value(balance,(
-                    'Cash And Cash Equivalents',
-                    'Cash Cash Equivalents And Short Term Investments'),report_date)
-                if cash_annual is not None: debt_source='ROIC EBITA + Yahoo årsbalans'
+        # Never combine partial debt and cash from different providers. The
+        # primary matched annual fallback below can supply its own complete pair.
         rate=fx_rate(quote_ccy,report_currency)
         if debt_annual is not None and cash_annual is not None and rate is not None and rate>0:
-            ev_ebita=(market_cap*rate+debt_annual-cash_annual)/ebita_annual
-            ev_ebita_source=debt_source+' '+report_date+'; '+quote_ccy+' omräknat till '+report_currency
+            ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,debt_annual-cash_annual,ebita_annual)
+            if ev_ebita is not None:
+                ebita=ebita_annual
+                ev_ebita_source='ROIC årsbalans '+report_date+'; '+quote_ccy+' omräknat till '+report_currency
 # Tre kompletterande nyckeltal: kassagenerering, kapitalavkastning och utdelning.
 free_cash_flow = statement_value(cash,['Free Cash Flow'])
 if free_cash_flow is None:
@@ -2899,6 +6968,7 @@ equity_reported = statement_value(balance,['Stockholders Equity','Common Stock E
 roe_overview=None
 margin=None
 netdebt_ebitda=None
+leverage_period=None
 sales_growth_pct=None
 if report_ccy and fin is not None and not fin.empty:
     periods=sorted(fin.columns,key=lambda x:pd.Timestamp(x),reverse=True)
@@ -2915,8 +6985,10 @@ if report_ccy and fin is not None and not fin.empty:
         gross=_annual_balance_value(balance,['Total Debt'],p)
         liquid=_annual_balance_value(balance,['Cash And Cash Equivalents'],p)
         if gross is not None and liquid is not None: annual_debt=gross-liquid
-    if annual_ebitda is not None and annual_ebitda>0 and annual_debt is not None:
+    if annual_ebitda is not None and annual_ebitda>0 and annual_debt is not None and 0<=(pd.Timestamp.now().date()-pd.Timestamp(p).date()).days<=550:
         netdebt_ebitda=annual_debt/annual_ebitda
+        if not math.isfinite(netdebt_ebitda): netdebt_ebitda=None
+        else: leverage_period=str(pd.Timestamp(p).date())
     if prev is not None and 330<=(pd.Timestamp(p)-pd.Timestamp(prev)).days<=400:
         prior_rev=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],prev)
         if rev is not None and prior_rev is not None and prior_rev>0: sales_growth_pct=(rev/prior_rev-1)*100
@@ -2926,7 +6998,7 @@ if report_ccy and fin is not None and not fin.empty:
         if income is not None and eq0 is not None and eq1 is not None and eq0>0 and eq1>0:
             roe_overview=100*income/((eq0+eq1)/2)
 # Beräkna historisk direktavkastning från faktiska utdelningar, aldrig från tvetydigt procentfält.
-dividend_yield = trailing_dividend_yield(ticker, price)
+dividend_yield,dividend_period=None,None
 # ROIC kompletterar endast verifierade, saknade värden.
 if _roic_income:
     latest=_roic_income[0]
@@ -2943,52 +7015,63 @@ valuation_result=screener_snapshot(ticker)
 # Selected company already has fetched statements; retry directly rather than relying on a cached failed snapshot.
 if valuation_result.get('target') is None:
     try:
-        direct_result=valuation_engine(ticker,info,fin,cash,balance,quick,hist,use_roic=False)
-        if direct_result.get('target') is not None: valuation_result=direct_result
-        else: valuation_result['missing']=list(dict.fromkeys(valuation_result.get('missing',[])+direct_result.get('missing',[])))
+        direct_result=valuation_engine(ticker,info,fin,cash,balance,quick,hist)
+        # The direct model uses this page's current fetched statements. Keep its
+        # partial evidence together even if neither model has a target.
+        valuation_result=direct_result
     except Exception as exc:
         valuation_result.setdefault('missing',[]).append('Direkt värdering: '+type(exc).__name__+': '+str(exc)[:250])
 # Use exactly the same valuation snapshot in overview and valuation tabs.
-valuation_inputs=valuation_result.get('inputs',{})
+ebita_block_reason=overview_ebita_block_reason(ticker,valuation_result)
+valuation_inputs,valuation_operating_period=overview_operating_basis(valuation_result)
 valuation_earnings=valuation_inputs.get('EBITA')
 if valuation_earnings is None: valuation_earnings=valuation_inputs.get('EBITA (beräknad)')
 valuation_debt=valuation_inputs.get('Nettoskuld')
 valuation_fx=valuation_inputs.get('Valutakurs')
 valuation_shares=valuation_inputs.get('Antal aktier')
 valuation_price=valuation_result.get('price')
-if all(x is not None for x in (valuation_earnings,valuation_debt,valuation_fx,valuation_shares,valuation_price)) and valuation_earnings>0 and valuation_fx>0 and valuation_shares>0 and valuation_price>0:
-    ev_ebita=((info.get('_common_cap')+info.get('_preferred_cap'))/valuation_fx+valuation_debt)/valuation_earnings if info.get('_common_cap') is not None and info.get('_preferred_cap') is not None else None
-if valuation_earnings is not None:
+if valuation_result.get('report_currency')!=report_ccy or not report_ccy or not valuation_operating_period:
+    valuation_earnings=None
+if valuation_earnings is not None and not ebita_block_reason:
+    # Replace the pair together, even when the new debt bridge is incomplete.
+    # An older EV/EBITA must not remain beside the newly selected EBITA.
+    ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,valuation_fx,valuation_debt,valuation_earnings,valuation_inputs.get('Minoritetsintresse (bokfört värde)'))
+    ev_ebita_source='Värderingsmodell '+str(valuation_operating_period)
     ebita=valuation_earnings
-    st.caption('EBITA: värderingsunderlag '+str(valuation_result.get('period') or 'okänd period')+' · '+str(valuation_result.get('source') or 'okänd källa'))
-elif ebita is None and fin is not None and not fin.empty:
+    st.caption('EBITA: värderingsunderlag '+str(valuation_operating_period or 'okänd period')+' · '+str(valuation_result.get('source') or 'okänd källa'))
+elif not ebita_block_reason and ebita is None and fin is not None and not fin.empty:
     for period in fin.columns:
         operating=_annual_balance_value(fin,['Operating Income','EBIT'],period)
-        amort=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangible Assets'],period)
+        amort=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
         if operating is not None and amort is not None:
             ebita=operating+abs(amort)
             break
-if valuation_result.get('pe_ttm') is not None:
-    pe=valuation_result['pe_ttm']
+if valuation_result.get('pe_ttm') is not None or valuation_result.get('pe_nonpositive') or valuation_result.get('pe_zero'):
+    pe=valuation_result.get('pe_ttm')
     pe_source='Värderingsmotor'
     eps_report_period=None
-# Preserve all independently calculated P/E fallbacks.
-r12_eps=borsapi_r12_eps(ticker,borsapi_key(),quote_ccy)
+# A verified R12 loss or zero EPS must not be hidden by an earlier profitable year.
+r12_eps=None if valuation_result.get('r12_integrity_block') or ticker=='SLEEP.ST' else borsapi_r12_eps(ticker,borsapi_key(),quote_ccy,report_ccy)
 if r12_eps is not None and valuation_price is not None and valuation_price>0:
     pe=valuation_price/r12_eps if r12_eps>0 else None
+    valuation_result['pe_zero']=r12_eps==0
+    valuation_result['pe_nonpositive']=r12_eps<=0
     pe_source='Börsdata R12'
-elif pe is None and report_ccy and quote_ccy and price and price>0:
-    rate=fx_rate(report_ccy,quote_ccy)
-    for period in sorted(fin.columns,reverse=True):
-        annual_eps=_annual_balance_value(fin,['Diluted EPS','Basic EPS'],period)
-        if annual_eps is not None and annual_eps>0 and rate and rate>0:
-            pe=price/(annual_eps*rate)
-            eps_report_period=str(period)[:10]
-            pe_source='Börsdata års-EPS'
-            break
-if dividend_yield is None: dividend_yield=trailing_dividend_yield(ticker,valuation_price)
+elif pe is None and ticker not in ('WBGR-B.ST','SLEEP.ST') and not valuation_result.get('r12_integrity_block') and not valuation_result.get('pe_nonpositive') and not valuation_result.get('pe_zero') and valuation_price and valuation_price>0:
+    annual=matched_latest_annual_eps(fin,report_ccy,quote_ccy)
+    if annual is not None:
+        annual_eps,eps_report_period=annual
+        pe=valuation_price/annual_eps if annual_eps>0 else None
+        valuation_result['pe_zero']=annual_eps==0
+        valuation_result['pe_nonpositive']=annual_eps<=0
+        pe_source='Börsdata års-EPS'
+if valuation_result.get('r12_integrity_block'):
+    pe=None
+    pe_source='Saknas'
+if not valuation_result.get('r12_integrity_block') and not info.get('_r12_integrity_rejected'):
+    dividend_yield,dividend_period=trailing_dividend_yield(ticker,valuation_price,report_ccy,quote_ccy)
  # No unlabelled provider-period fallback for annual ROE or growth.
-if _roic_income:
+if _roic_income and report_ccy and _roic_income[0].get('currency')==report_ccy:
     latest=_roic_income[0]
     if revenue is None: revenue=_record_number(latest,('is_sales_revenue_turnover','revenue','total_revenue'))
     if margin is None:
@@ -3001,18 +7084,14 @@ if _roic_income:
         opcf=_record_number(cf,('cf_cash_from_operating_activities','cf_net_cash_from_operating_activities','operating_cash_flow'))
 
 # Independent annual-report fallback, requiring a single matched period and currency.
-if ev_ebita is None and report_ccy and quote_ccy and market_cap is not None and fin is not None and not fin.empty:
+if not ebita_block_reason and ev_ebita is None and ebita is None and report_ccy and quote_ccy and market_cap is not None and fin is not None and not fin.empty:
     for period in sorted(fin.columns,reverse=True):
         annual_ebita=_annual_balance_value(fin,['EBITA'],period)
         if annual_ebita is None:
             operating=_annual_balance_value(fin,['Operating Income','EBIT'],period)
-            amort=_annual_balance_value(fin,['Amortization Of Intangibles','Amortization Of Intangible Assets'],period)
-            if amort is None: amort=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangible Assets'],period)
-            if amort is None:
-                total_da=_annual_balance_value(cash,['Depreciation And Amortization','Depreciation Amortization Depletion'],period)
-                depreciation=_annual_balance_value(cash,['Depreciation','Depreciation And Depletion'],period)
-                if total_da is not None and depreciation is not None and abs(total_da)>=abs(depreciation):
-                    amort=abs(total_da)-abs(depreciation)
+            amort=_annual_balance_value(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+            if amort is None: amort=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+            # Only explicit intangible amortization is accepted in annual overview.
             if operating is not None and amort is not None: annual_ebita=operating+abs(amort)
         annual_debt=_annual_balance_value(balance,['Net Debt'],period)
         if annual_debt is None:
@@ -3021,13 +7100,12 @@ if ev_ebita is None and report_ccy and quote_ccy and market_cap is not None and 
             if gross is not None and liquid is not None: annual_debt=gross-liquid
         rate=fx_rate(quote_ccy,report_ccy)
         if annual_ebita is not None and annual_ebita>0 and annual_debt is not None and rate is not None and rate>0:
-            ev_ebita=(market_cap*rate+annual_debt)/annual_ebita
+            ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,annual_debt,annual_ebita)
             ebita=annual_ebita
             ev_ebita_source='Börsdata årsrapport '+str(period)[:10]+'; '+report_ccy
             break
 # Verified report snapshots: use only as fallback, never substitute EBIT or EBITDA.
 _report_ebita={
-    'LIAB.ST':(830e6,'2026-09-30','https://financialfilings.com/filings/lindab-international/interim-quarterly-report/2026/74636455/'),
     'BRAV.ST':(1996e6,'2026-09-30','https://www.bravida.se/4aa4cd/contentassets/9f029b25d6b5454f975af1a2bbb580f6/en-bravidainterimreportjulyseptember2026.pdf'),
     'BEIJ-B.ST':(4063e6,'2026-09-30','https://financialfilings.com/filings/beijer-ref/interim-quarterly-report/2026/74432767/'),
     'INDT.ST':(4844e6,'2026-09-30','https://financialfilings.com/filings/indutrade/interim-quarterly-report/2026/74637737/'),
@@ -3035,18 +7113,16 @@ _report_ebita={
     'INSTAL.ST':(1001e6,'2026-09-30','https://attachment.news.eu.nasdaq.com/a5d3d52407b7880f8e086d9e3715ee809'),
 }
 report_fallback=None
-if ticker in _report_ebita and (ebita is None or ev_ebita is None):
+if not ebita_block_reason and ticker in _report_ebita and ebita is None:
     amount,report_period,report_url=_report_ebita[ticker]
-    if (pd.Timestamp.now()-pd.Timestamp(report_period)).days<=180:
+    if overview_current_report(report_ccy,'SEK',report_period):
         ebita=amount
         ev_ebita=None
         report_fallback=(report_period,report_url)
         # Do not combine report EBITA with debt from a different date.
-        if ticker=='LIAB.ST' and quote_ccy=='SEK' and market_cap is not None:
-            ev_ebita=(market_cap+4459e6)/ebita
-        elif report_ccy=='SEK' and quote_ccy and market_cap is not None:
+        if report_ccy=='SEK' and quote_ccy and market_cap is not None:
             try:
-                quarterly_balance=extended_financials(ticker)[0]['quarterly_balance']
+                quarterly_balance=extended_financials(ticker,report_ccy)[0]['quarterly_balance']
                 report_debt=_annual_balance_value(quarterly_balance,['Net Debt'],report_period)
                 if report_debt is None:
                     gross=_annual_balance_value(quarterly_balance,['Total Debt'],report_period)
@@ -3054,24 +7130,26 @@ if ticker in _report_ebita and (ebita is None or ev_ebita is None):
                     if gross is not None and liquid is not None: report_debt=gross-liquid
                 rate=fx_rate(quote_ccy,'SEK')
                 if report_debt is not None and rate is not None and rate>0:
-                    ev_ebita=(market_cap*rate+report_debt)/ebita
+                    ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,report_debt,ebita)
             except Exception:
                 pass
-if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
+if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and overview_current_report(report_ccy,'SEK','2026-09-30'):
     revenue=2858e6
     margin=-101/2858
     roe_overview=-20
     opcf=-82e6
     netdebt=72e6
-    # Market capitalization remains governed by the shared capitalization check.
-    pe=valuation_price/(-1.00) if valuation_price is not None else None
-    valuation_result['pe_zero']=False
+    # Market capitalization and P/E remain governed by their shared checks.
     st.caption('Wästbygg: rapporterade R12-värden per 2026-09-30. [Delårsrapport](https://storage.mfn.se/483f4127-3e38-4f38-8898-fd6d6f348c61/delarsrapport-q3-2026-sv.pdf). Aktieantal 175 988 388 och nettoskuld 72 M inkluderar genomförd emission.')
     netdebt_ebitda=None
+    leverage_period=None
 # Börsdata R12 overrides only directly supported, comparable metrics.
-bd_overview=borsapi_r12_records(ticker,borsapi_key())
+# A rejected R12 must not reappear via an independent overview read.
+bd_overview=[] if valuation_result.get('r12_integrity_block') else borsapi_r12_records(ticker,borsapi_key())
 bd_overview_period=None
-if bd_overview and ticker!='WBGR-B.ST':
+if valuation_result.get('r12_integrity_block'):
+    st.caption('Börsdata R12: spärrad efter integritetskontroll. Enbart separat avstämda rapportvärden kan visas.')
+if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,str(bd_overview[0].get('currency') or '').upper(),str(bd_overview[0].get('report_End_Date') or bd_overview[0].get('reportEndDate'))[:10]):
     record=bd_overview[0]
     bd_overview_period=str(record.get('report_End_Date') or record.get('reportEndDate'))[:10]
     bd_currency=str(record.get('currency') or '').upper()
@@ -3080,19 +7158,9 @@ if bd_overview and ticker!='WBGR-B.ST':
     bd_cf=bd_field(record,'cash_Flow_From_Operating_Activities')
     bd_profit=bd_field(record,'profit_To_Equity_Holders')
     bd_equity=bd_field(record,'total_Equity')
-    bd_div=bd_field(record,'dividend')
     if bd_currency and bd_currency==report_ccy:
-        direct_ebita=bd_field(record,'ebita')
-        if direct_ebita is None and bd_ebit is not None:
-            amort=bd_field(record,'amortization_Of_Intangibles')
-            if amort is not None: direct_ebita=bd_ebit+abs(amort)
-        direct_debt=bd_field(record,'net_Debt')
-        if direct_ebita is not None:
-            ebita=direct_ebita*1e6
-            rate=fx_rate(quote_ccy,report_ccy) if quote_ccy else None
-            ev_ebita=(market_cap*rate+direct_debt*1e6)/ebita if market_cap is not None and rate and direct_debt is not None and ebita>0 else None
-            ev_ebita_source='Börsdata R12 '+bd_overview_period
-            st.caption('EBITA: Börsdata R12 '+bd_overview_period)
+        # EBITA and EV/EBITA are selected only from the reconciled valuation
+        # evidence below, never from a raw second provider read.
         if bd_revenue is not None and bd_revenue>0: revenue=bd_revenue*1e6
         if bd_cf is not None: opcf=bd_cf*1e6
         if bd_revenue and bd_revenue>0 and bd_ebit is not None: margin=bd_ebit/bd_revenue
@@ -3102,9 +7170,6 @@ if bd_overview and ticker!='WBGR-B.ST':
             old_equity=bd_field(prior,'total_Equity')
             if bd_revenue is not None and old_revenue and old_revenue>0: sales_growth_pct=(bd_revenue/old_revenue-1)*100
             if bd_profit is not None and bd_equity is not None and old_equity is not None and min(bd_equity,old_equity)>0: roe_overview=100*bd_profit/((bd_equity+old_equity)/2)
-    if bd_div is not None and bd_div>=0 and valuation_price and valuation_price>0:
-        rate=fx_rate(bd_currency,quote_ccy)
-        if rate and rate>0: dividend_yield=100*bd_div*rate/valuation_price
     st.caption('Börsdata R12: '+bd_overview_period+' · tillgängliga jämförbara nyckeltal prioriteras.')
 # Shared matched-year fallback for every operating company; never substitute EBIT for EBITA.
 if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and report_ccy:
@@ -3117,60 +7182,91 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
         e=_annual_balance_value(fin,['Operating Income','EBIT'],period)
         da=_annual_balance_value(cash,['Depreciation And Amortization'],period)
         ed=_annual_balance_value(fin,['EBITDA'],period)
-        if ed is None and e is not None and da is not None: ed=e+abs(da)
+        if ed is None and e is not None and da is not None and da>=0: ed=e+da
         ea=_annual_balance_value(fin,['EBITA'],period)
-        am=_annual_balance_value(fin,['Amortization Of Intangibles','Amortization Of Intangible Assets'],period)
-        if am is None: am=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangible Assets'],period)
-        if ea is None and e is not None and am is not None: ea=e+abs(am)
-        if netdebt_ebitda is None and d is not None and ed is not None and ed>0:
+        am=_annual_balance_value(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+        if am is None: am=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+        annual_conflict=primary_ebita_components_conflict(e,ea,am)
+        if annual_conflict: ea=None
+        elif ea is None and e is not None and am is not None: ea=e+abs(am)
+        if netdebt_ebitda is None and period==max(fin.columns) and d is not None and ed is not None and ed>0 and 0<=(pd.Timestamp.now().date()-pd.Timestamp(period).date()).days<=550:
             netdebt_ebitda=d/ed
-            st.caption('Nettoskuld/EBITDA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
-        if ebita is None and ea is not None:
+            if not math.isfinite(netdebt_ebitda): netdebt_ebitda=None
+            else: leverage_period=str(pd.Timestamp(period).date())
+        # Do not silently substitute an older fiscal year for missing or contradictory latest EBITA.
+        annual_ebita_selected=not ebita_block_reason and ebita is None and ea is not None and period==max(fin.columns) and 0<=(pd.Timestamp.now().date()-pd.Timestamp(period).date()).days<=550
+        if annual_ebita_selected:
             ebita=ea
             st.caption('EBITA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
-        if ev_ebita is None and ea is not None and ea>0 and d is not None and market_cap is not None and quote_ccy:
+        if annual_ebita_selected and ev_ebita is None and ea is not None and ea>0 and d is not None and market_cap is not None and quote_ccy:
             rate=fx_rate(quote_ccy,report_ccy)
             if rate is not None and rate>0:
-                ev_ebita=(market_cap*rate+d)/ea
-                ebita=ea
-                ev_ebita_source='Börsdata årsrapport '+str(period)[:10]+'; '+report_ccy
+                ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,d,ea)
+                if ev_ebita is not None:
+                    ev_ebita_source='Matchad årsrapport '+str(period)[:10]+'; '+report_ccy
         if ebita is not None and ev_ebita is not None and netdebt_ebitda is not None: break
-if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and borsapi_key():
-    bd_kpis,bd_kpi_error=borsapi_debt_ebitda_map(borsapi_key())
-    bd_identity,_=borsapi_instrument(ticker,borsapi_key())
-    bd_ratio=bd_kpis.get(str(bd_identity.get('instrument_id')))
-    if bd_ratio is not None:
-        netdebt_ebitda=bd_ratio
-        st.caption('Nettoskuld/EBITDA: Börsdata senaste nyckeltalsvärde.')
-    else:
-        with st.expander('Börsdata – nyckeltalstäckning'):
-            st.caption(bd_kpi_error or 'Nettoskuld/EBITDA saknas för matchat instrument i nyckeltalssvaret.')
-if ebita is None and valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and bd_overview_period and report_ccy:
-    report_hit=report_ebita_extract(str(info.get('website') or ''),str(name or company),bd_overview_period,report_ccy)
-    if report_hit:
-        ebita=report_hit['value']
-        st.caption('Rapporterad EBITA R12 '+report_hit['period']+' · '+report_hit['currency']+' · [Delårsrapport]('+report_hit['url']+')')
-        matched_debt=bd_field(bd_overview[0],'net_Debt') if str(bd_overview[0].get('currency') or '').upper()==report_ccy else None
-        rate=fx_rate(quote_ccy,report_ccy) if quote_ccy else None
-        if matched_debt is not None and rate and market_cap is not None and ebita>0:
-            ev_ebita=(market_cap*rate+matched_debt*1e6)/ebita
-            ev_ebita_source='Rapporterad EBITA R12; matchad Börsdata nettoskuld'
+# Prioritize the dated primary R12 report, not the undated KPI endpoint.
+if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
+    # Historical statements are not comparable to the current group after these
+    # specific capital/scope events; do not present a leverage ratio as current.
+    if ticker in ('WBGR-B.ST','SLEEP.ST','CYNCA.ST','KAR.ST','VOLO.ST'):
+        netdebt_ebitda=leverage_period=None
+    elif not valuation_result.get('r12_integrity_block') and bd_overview:
+        leverage=overview_r12_leverage(bd_overview[0],report_ccy)
+        if leverage is not None:
+            netdebt_ebitda,period=leverage
+            leverage_period='R12 '+period
+    if not valuation_result.get('r12_integrity_block') and netdebt_ebitda is None:
+        st.caption('Nettoskuld/EBITDA: jämförbart daterat rapportunderlag saknas.')
+    elif netdebt_ebitda is not None and leverage_period:
+        st.caption('Nettoskuld/EBITDA: '+leverage_period+' · '+report_ccy+' · rapporterad nettoskuld, inte modellens EV-brygga.')
+# Unreconciled PDF layout hits cannot be used for the financial overview.
 st.markdown('### Finansiell översikt')
 # Use the selected model's paired EBITA and net debt whenever they are available.
 model_ebita=valuation_inputs.get('EBITA')
 if model_ebita is None: model_ebita=valuation_inputs.get('EBITA (beräknad)')
 model_currency=valuation_result.get('report_currency')
-if model_ebita is not None and model_currency==report_ccy and valuation_debt is not None:
+if not ebita_block_reason and model_ebita is not None and model_currency==report_ccy and report_ccy and valuation_operating_period and valuation_debt is not None:
     ebita=model_ebita
     model_rate=fx_rate(quote_ccy,model_currency)
-    ev_ebita=(market_cap*model_rate+valuation_debt)/ebita if market_cap is not None and model_rate and ebita>0 else None
-    ev_ebita_source='Värderingsmodell '+str(valuation_result.get('period') or '')
+    ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,valuation_fx,valuation_debt,ebita,valuation_inputs.get('Minoritetsintresse (bokfört värde)'))
+    ev_ebita_source='Värderingsmodell '+str(valuation_operating_period or '')
     st.caption('EBITA: '+ev_ebita_source)
     if valuation_result.get('ebita_sources'):
-        st.markdown('EBITA = rapporterat EBIT plus förvärvsrelaterade avskrivningar. '+
+        st.markdown('Rapporterad eller avstämd EBITA enligt källrapport. '+
                     ' · '.join(f'[Källrapport {i}]({url})' for i,url in enumerate(valuation_result['ebita_sources'],1)))
 
-st.caption('Börsvärde: '+str(info.get('_cap_source') or 'Ej verifierat')+' · Leverantörens eget börsvärde, inte egen beräkning.')
+# Display separately matched R12 EBITA rather than an older annual model metric.
+r12_evidence=overview_matched_r12_ebita(valuation_result,report_ccy,bd_overview_period)
+if not ebita_block_reason and r12_evidence:
+    report_fallback=None
+    ebita=r12_evidence['value']
+    matched_debt=r12_evidence.get('net_debt')
+    rate=fx_rate(quote_ccy,report_ccy) if quote_ccy else None
+    ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate if rate and rate>0 else None,matched_debt,ebita,r12_evidence.get('minority_book_value'))
+    ev_ebita_source=r12_evidence['source']+' R12 '+bd_overview_period
+    st.caption('EBITA R12 '+bd_overview_period+' · '+r12_evidence['source']+' · separat från eventuell årsbaserad värdering.')
+    if r12_evidence.get('sources'):
+        st.markdown(' · '.join(f'[Källrapport {i}]({url})' for i,url in enumerate(r12_evidence['sources'],1)))
+# OEM's consolidated earnings include minority-owned subsidiaries; never
+# display a fallback EV that silently omits the matched minority claim.
+if ticker in ('BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST'):
+    ev_ebita=None  # Unreconciled acquisition and put-option obligations.
+if ticker=='OEM-B.ST':
+    if r12_evidence.get('currency')==report_ccy and r12_evidence.get('period')==bd_overview_period:
+        minority=r12_evidence.get('minority_book_value')
+    else:
+        minority=valuation_inputs.get('Minoritetsintresse (bokfört värde)')
+        if model_ebita is None or model_currency!=report_ccy: ev_ebita=None
+    if minority is None: ev_ebita=None
+    elif ev_ebita is not None: st.caption('EV/EBITA: minoritetsintresse ingår till rapporterat bokfört värde (modellantagande).')
+# A raw R12 field or an older annual fallback must not mask a conflict
+# between the provider and a reconciled official filing.
+if ebita_block_reason:
+    ebita=ev_ebita=None
+    report_fallback=None
+    st.caption('EBITA och EV/EBITA spärrade: '+ebita_block_reason)
+st.caption('Börsvärde: '+str(info.get('_cap_source') or 'Ej verifierat')+' · Kapitalisering enligt kontrollerat underlag.')
 av_snapshot=info.get('_avanza_snapshot',{})
 if av_snapshot:
     st.caption('Avanza kontrollkälla: '+show(av_snapshot.get('price'),' '+str(av_snapshot.get('currency') or ''),2)+' · Börsvärde '+show(av_snapshot['market_cap']/1e9,' md',2) if av_snapshot.get('market_cap') is not None else 'Avanza: börsvärde ännu inte verifierat.')
@@ -3184,17 +7280,158 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
 elif valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and ev_ebita is None: st.caption('EV/EBITA saknas: positiv EBITA, jämförbar nettoskuld, börsvärde eller valuta saknas.')
 
 # Only label a ratio R12 when its actual input period is known.
-pe_period_label=valuation_result.get('pe_period') if pe_source=='Värderingsmotor' else ('R12' if pe_source in ('Börsdata/Avanza trailingPE','Börsdata R12','Beräknat från Yahoo EPS (samma valuta)') else str(eps_report_period)[:4] if eps_report_period else None)
-if ticker=='WBGR-B.ST' and pe_source=='Värderingsmotor': pe_period_label=None
-pe_label='P/E'+(' ('+pe_period_label+')' if pe_period_label and pe is not None else '')
+if ticker=='SLEEP.ST':
+    pe=None
+    pe_source='Saknas'
+    valuation_result['pe_zero']=False
+    valuation_result['pe_nonpositive']=False
+    st.caption('P/E och EV/EBITA spärrade: historiska rapporter avser inte den nya koncernen efter Audiowell-förvärvet.')
+pe_period_label=valuation_result.get('pe_period') if pe_source=='Värderingsmotor' else ('R12' if pe_source=='Börsdata R12' else str(eps_report_period)[:4] if eps_report_period else None)
+pe_label='P/E'+(' ('+pe_period_label+')' if pe_period_label and (pe is not None or valuation_result.get('pe_nonpositive') or valuation_result.get('pe_zero')) else '')
 ebita_period_label=None
 if report_fallback and ev_ebita is not None:
     # Report fallback is explicitly described as R12 in the report caption.
     ebita_period_label='R12'
-elif ev_ebita is not None and ev_ebita_source.startswith('Börsdata årsrapport '):
+elif ev_ebita is not None and ev_ebita_source.startswith(('Börsdata årsrapport ','Matchad årsrapport ')):
     ebita_period_label=ev_ebita_source.split()[2][:4]
 ev_ebita_label='EV/EBITA'+(' ('+ebita_period_label+')' if ebita_period_label else '')
-def reported_operating_metrics(record, report_currency, trade_currency, market_cap):
+def overview_pe_display(pe, zero, nonpositive, source):
+    """Distinguish verified zero/loss from missing EPS; never show an unverified ratio."""
+    if source=='Saknas': return 'Saknas'
+    if zero: return 'Ej definierat (nollvinst)'
+    if nonpositive: return 'Ej meningsfullt (förlust)'
+    value=numeric(pe)
+    if value is not None and value>0: return show(value,'×')
+    if value is not None and value<0: return 'Ej meningsfullt (förlust)'
+    return 'Saknas'
+
+def matched_balance_ratio(frame, numerator_labels, denominator_labels):
+    """Use only the latest balance date; never combine rows from different periods."""
+    if frame.empty or not len(frame.columns):
+        return None
+    period=max(frame.columns)
+    numerator=_annual_balance_value(frame,numerator_labels,period)
+    denominator=_annual_balance_value(frame,denominator_labels,period)
+    if numerator is None or denominator is None or denominator<=0:
+        return None
+    return 100*numerator/denominator
+
+def bank_overview_label(label):
+    """Match bank display slots regardless of appended report currency or period."""
+    if label.startswith('EBITA (') or label=='EBITA':
+        return 'EBITA'
+    if label.startswith('EV/EBITA') or label.startswith('EV/EBIT ('):
+        return 'EV/EBITA'
+    if label.startswith('Nettoskuld/EBITDA'):
+        return 'Nettoskuld/EBITDA'
+    return re.sub(r' \(M[A-Z]{3}\)$','',label)
+
+def bank_record_period(record, report_currency, today=None):
+    """Reject undated, future, stale or currency-mismatched bank records."""
+    if not isinstance(record,dict) or not report_currency:
+        return None
+    period=record.get('period_end_date')
+    if not isinstance(period,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',period):
+        return None
+    if not overview_current_report(report_currency,str(record.get('currency') or '').upper(),period,today):
+        return None
+    return period
+
+def bank_q3_2026_snapshot(symbol,report_currency,today=None):
+    """Issuer-sourced Q3 metrics in percent, with explicit quarter and report currency."""
+    data={
+        'AVARDA.ST':('SEK',33.2,12.5,5.1,'https://mb.cision.com/Main/13973/4408388/4316442.pdf'),
+        'SWED-A.ST':('SEK',41,17.2,-0.14,'https://www.swedbank.com/sv/newsroom/press-releases.details.swedbanks-del%C3%A5rsrapport-f%C3%B6r-det-tredje-kvartalet-2026.2474B086DD91E0C6.html'),
+        'SHB-A.ST':('SEK',42.3,17.0,0.00,'https://attachment.news.eu.nasdaq.com/add2c43eefb1e5ce16ac2dbb9f69d0e42'),
+        'SHB-B.ST':('SEK',42.3,17.0,0.00,'https://attachment.news.eu.nasdaq.com/add2c43eefb1e5ce16ac2dbb9f69d0e42'),
+        # SEB: operating expenses / operating income; the press release
+        # confirms CET1 but not the credit-loss ratio denominator.
+        'SEB-A.ST':('SEK',8178/18626*100,17.1,None,'https://sebgroup.com/sv/press/pressmeddelanden/2026/sebs-resultat-for-tredje-kvartalet-2026'),
+        'SEB-C.ST':('SEK',8178/18626*100,17.1,None,'https://sebgroup.com/sv/press/pressmeddelanden/2026/sebs-resultat-for-tredje-kvartalet-2026'),
+        # Nordea including regulatory fees; 7 basis points = 0.07 percent.
+        'NDA-SE.ST':('EUR',45.6,15.8,0.07,'https://www.nordea.com/en/press/2026-10-15/third-quarter-results-2026')
+    }
+    entry=data.get(symbol)
+    if not entry or not overview_current_report(report_currency,entry[0],'2026-09-30',today):
+        return None
+    return {'period':'2026-09-30','ki':entry[1],'cet1':entry[2],'credit_loss':entry[3],'source':entry[4]}
+
+def investment_overview_basis(fin,balance,record,report_currency,trade_currency,info,as_of=None):
+    """Separate group equity, common-owner profit and the common equity P/B basis."""
+    result={'equity':None,'equity_label':'Eget kapital','equity_period':None,
+            'profit':None,'profit_period':None,'pb':None,'pb_period':None,'roe':None,'roe_period':None}
+    now=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if not report_currency or pd.isna(now):
+        return result
+    def latest(frame):
+        if frame is None or frame.empty or not frame.columns.is_unique or not frame.index.is_unique:
+            return None
+        dates=[]
+        for column in frame.columns:
+            if isinstance(column,(int,float,bool)): return None
+            date=pd.to_datetime(column,errors='coerce',utc=True)
+            if pd.isna(date): return None
+            dates.append((date.normalize(),column))
+        if len({date for date,_ in dates})!=len(dates): return None
+        date,column=max(dates,key=lambda item:item[0])
+        if not 0<=(now.normalize()-date).days<=455: return None
+        return date.date().isoformat(),column
+    b=latest(balance)
+    f=latest(fin)
+    if b:
+        period,column=b
+        common=_annual_balance_value(balance,['Common Stock Equity'],column)
+        equity=common
+        label='Eget stamaktiekapital'
+        if equity is None:
+            equity=_annual_balance_value(balance,['Stockholders Equity'],column)
+            label='Eget kapital hänförligt till ägare'
+        if equity is not None:
+            result.update(equity=equity,equity_label=label,equity_period='Helår '+period)
+        if (common is not None and common>0 and trade_currency and
+                info.get('_cap_verified') is True and info.get('_capital_structure_verified') is True):
+            cap=numeric(info.get('_common_cap'))
+            fx=numeric(fx_rate(report_currency,trade_currency))
+            if cap is not None and cap>0 and fx is not None and fx>0:
+                ratio=numeric(cap/(common*fx))
+                if ratio is not None:
+                    result.update(pb=ratio,pb_period='Helår '+period)
+    if f:
+        period,column=f
+        profit=_annual_balance_value(fin,['Net Income Common Stockholders','Net Income Applicable To Common Shares'],column)
+        if profit is not None:
+            result.update(profit=profit,profit_period='Helår '+period)
+    annual_roe=matched_annual_bank_roe(fin,balance,as_of)
+    if annual_roe and annual_roe['equity_label']=='Common Stock Equity':
+        result.update(roe=100*annual_roe['roe'],roe_period='Helår '+annual_roe['period'])
+    if isinstance(record,dict):
+        dates=[pd.to_datetime(record[k],errors='coerce',utc=True)
+               for k in ('report_End_Date','reportEndDate') if record.get(k) is not None]
+        if (dates and all(not pd.isna(d) for d in dates) and len({d.normalize() for d in dates})==1 and
+                overview_current_report(report_currency,str(record.get('currency') or '').upper(),dates[0],as_of)):
+            period='R12 '+dates[0].date().isoformat()
+            equity=bd_field(record,'total_Equity')
+            profit=bd_field(record,'profit_To_Equity_Holders')
+            if equity is not None and (not b or dates[0].date().isoformat()>=b[0]):
+                result.update(equity=equity*1e6,equity_label='Eget kapital (koncern)',equity_period=period)
+            if profit is not None and (not f or dates[0].date().isoformat()>=f[0]):
+                result.update(profit=profit*1e6,profit_period=period)
+    return result
+
+def bank_overview_pb(fin,balance,market_cap,report_currency,trade_currency,info,as_of=None):
+    """P/B from matched common-equity balance and verified market cap, not undated KPI."""
+    if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
+        return None,None
+    basis=matched_annual_bank_roe(fin,balance,as_of)
+    cap=numeric(market_cap)
+    if not basis or basis['equity_label']!='Common Stock Equity' or cap is None or cap<=0 or not report_currency or not trade_currency:
+        return None,None
+    rate=numeric(fx_rate(report_currency,trade_currency))
+    if rate is None or rate<=0:
+        return None,None
+    return cap/(basis['equity']*rate),basis['period']
+
+def reported_operating_metrics(record, report_currency, trade_currency, market_cap, info, symbol):
     if not record or str(record.get('currency') or '').upper()!=report_currency:
         return {}
     def amount(field):
@@ -3202,13 +7439,15 @@ def reported_operating_metrics(record, report_currency, trade_currency, market_c
         return value*1e6 if value is not None else None
     ebit=amount('operating_Income')
     debt=amount('net_Debt')
-    fx=fx_rate(trade_currency,report_currency) if market_cap is not None else None
-    enterprise_value=market_cap*fx+debt if fx and debt is not None else None
+    # The EV/EBIT reserve requires the same EV bridge and verified market cap as EV/EBITA.
+    # The denominator is reported EBIT, not a substitute for missing EBITA.
+    rate=fx_rate(report_currency,trade_currency) if market_cap is not None else None
+    ev_ebit=overview_verified_market_ev_ebita(info,symbol,market_cap,rate,debt,ebit)
     return {
         'ebit':ebit,
         'net_debt':debt,
         'free_cash_flow':amount('free_Cash_Flow'),
-        'ev_ebit':enterprise_value/ebit if enterprise_value is not None and ebit and ebit>0 else None,
+        'ev_ebit':ev_ebit,
     }
 
 display_ccy='SEK' if ticker.endswith('.ST') else quote_ccy or report_ccy
@@ -3225,88 +7464,71 @@ overview_items = [
     money_metric('EBITA',ebita),
     ('ROE',show(roe_overview,' %',1) if roe_overview is not None else 'Saknas'),
     money_metric('Operativt kassaflöde',opcf),
-    (pe_label,('Ej definierat (nollvinst)' if r12_eps==0 else 'Ej meningsfullt (förlust)') if pe_source=='Börsdata R12' and r12_eps<=0 else show(pe,'×') if pe is not None and pe>0 else 'Ej meningsfullt (förlust)' if pe is not None and pe<0 else 'Ej definierat (nollvinst)' if valuation_result.get('pe_zero') else 'Saknas'),
+    (pe_label,overview_pe_display(pe,valuation_result.get('pe_zero'),valuation_result.get('pe_nonpositive'),pe_source)),
     (ev_ebita_label,show(ev_ebita,'×',1) if ev_ebita is not None else 'Saknas'),
-    ('Nettoskuld/EBITDA',show(netdebt_ebitda,'×',2) if netdebt_ebitda is not None else 'Saknas'),
-    ('Direktavkastning (12 mån)',show(dividend_yield,' %',1) if dividend_yield is not None else 'Saknas')
+    ('Nettoskuld/EBITDA'+(' ('+leverage_period+')' if leverage_period else ''),show(netdebt_ebitda,'×',2) if netdebt_ebitda is not None and leverage_period else 'Saknas'),
+    ('Direktavkastning (R12'+(' '+dividend_period if dividend_period else '')+')',show(dividend_yield,' %',1) if dividend_yield is not None else 'Saknas')
 ]
 # Sector-aware overview: do not present operating metrics as applicable to investment holdings.
-if valuation_result.get('category') in ('Investmentbolag / kapitalförvaltning','Kapitalförvaltare'):
-    cap=market_cap
-    equity=None
-    profit=None
-    equity_period=None
-    if bd_overview:
-        rr=bd_overview[0]
-        if str(rr.get('currency') or '').upper()==report_ccy:
-            eq=bd_field(rr,'total_Equity')
-            pr=bd_field(rr,'profit_To_Equity_Holders')
-            equity=eq*1e6 if eq is not None else None
-            profit=pr*1e6 if pr is not None else None
-            equity_period=bd_overview_period
-    if equity is None:
-        for period in sorted(balance.columns,reverse=True):
-            equity=_annual_balance_value(balance,['Stockholders Equity','Common Stock Equity'],period)
-            if equity is not None:
-                equity_period=str(period)[:10]
-                profit=_annual_balance_value(fin,['Net Income Common Stockholders','Net Income'],period)
-                break
-    equity_fx=fx_rate(report_ccy,quote_ccy)
-    pb=cap/(equity*equity_fx) if cap and equity and equity>0 and equity_fx and equity_fx>0 else None
-    nav_record=REPORTED_NAV.get(ticker)
-    nav=numeric(nav_record.get('nav')) if nav_record and quote_ccy=='SEK' and 0<=(pd.Timestamp.today().normalize()-pd.Timestamp(nav_record['date'])).days<=180 else None
+if valuation_result.get('category')=='Investmentbolag / kapitalförvaltning':
+    basis=investment_overview_basis(fin,balance,bd_overview[0] if bd_overview_period else None,report_ccy,quote_ccy,info)
+    nav_record=current_reported_nav(ticker,quote_ccy)
+    nav=numeric(nav_record.get('nav')) if nav_record else None
+    nav_price=numeric(valuation_price)
+    premium=100*(nav_price/nav-1) if nav is not None and nav>0 and nav_price is not None and nav_price>0 else None
+    equity_label=basis['equity_label']+(' ('+basis['equity_period']+')' if basis['equity_period'] else '')
+    profit_label='Nettoresultat hänförligt till ägare'+(' ('+basis['profit_period']+')' if basis['profit_period'] else '')
     overview_items=[overview_items[0],overview_items[1],
-        ('Eget kapital (M)',show(equity/1e6,'',0) if equity is not None else 'Saknas'),
-        ('Nettoresultat (M)',show(profit/1e6,'',0) if profit is not None else 'Saknas'),
-        ('ROE',show(roe_overview,' %',1)),('P/B',show(pb,'×',2)),
-        ('Substansvärde per aktie',show(nav,' kr',1)),('Substansrabatt' if not nav or not valuation_price or valuation_price<=nav else 'Substanspremie',show(abs(1-valuation_price/nav)*100,' %',1) if nav and valuation_price else 'Saknas'),
+        money_metric(equity_label,basis['equity']),
+        money_metric(profit_label,basis['profit']),
+        ('ROE'+(' ('+basis['roe_period']+')' if basis['roe_period'] else ''),show(basis['roe'],' %',1)),
+        ('P/B'+(' ('+basis['pb_period']+')' if basis['pb_period'] else ''),show(basis['pb'],'×',2)),
+        ('Substansvärde per aktie',show(nav,' kr',1)),
+        ('Substanspremie' if premium is not None and premium>0 else 'Substansrabatt',show(abs(premium) if premium is not None else None,' %',1)),
         overview_items[8],overview_items[11]]
-    if equity_period: st.caption('Eget kapital: '+equity_period+' · '+str(report_ccy))
+    if basis['pb_period']: st.caption('P/B: verifierat börsvärde för stamaktier dividerat med rapporterat eget stamaktiekapital; '+basis['pb_period']+'.')
     if nav: st.caption('Rapporterat substansvärde: '+nav_record['date']+' · [Källa]('+nav_record['source']+')')
 if valuation_result.get('category')=='Bank / finansiella tjänster':
     bank_periods=sorted(fin.columns,reverse=True)
     bp=bank_periods[0] if bank_periods else None
+    bp_date=pd.to_datetime(bp,errors='coerce',utc=True) if bp is not None else pd.NaT
+    if not report_ccy or pd.isna(bp_date) or not 0<=(pd.Timestamp.now(tz='UTC').normalize()-bp_date.normalize()).days<=455:
+        bp=None
     interest=_annual_balance_value(fin,['Net Interest Income','Net Interest Revenue'],bp)
     bank_income=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],bp)
     expenses=_annual_balance_value(fin,['Non Interest Expense','Noninterest Expense'],bp)
     ki=abs(expenses)/bank_income*100 if expenses is not None and bank_income is not None and bank_income>0 else None
-    pb=val(info,'priceToBook')
+    pb,pb_period=bank_overview_pb(fin,balance,market_cap,report_ccy,quote_ccy,info)
     cet1=None
     cet1_source=None
     cet1_capital=None
     cet1_rwa=None
     cet1_candidates=[]
+    cet1_period=None
     for period in sorted(balance.columns,reverse=True):
+        if not overview_current_report(report_ccy,report_ccy,str(period)[:10]): continue
         capital=_annual_balance_value(balance,['Common Equity Tier 1 Capital','CET1 Capital'],period)
         rwa=_annual_balance_value(balance,['Risk Weighted Assets','Total Risk Weighted Assets','Total Risk Exposure Amount'],period)
-        if capital is not None and rwa is not None and capital>0 and rwa>0:
-            cet1_candidates.append((str(period)[:10],0,capital/rwa*100,capital,rwa,'Börsdata balansdata'))
+        if capital is not None and rwa is not None and 0<capital<=rwa:
+            cet1_candidates.append((str(period)[:10],0,capital/rwa*100,capital,rwa,'Matchad årsbalans'))
     for record in roic_balance:
-        period=str(record.get('period_end_date') or '')[:10]
+        period=bank_record_period(record,report_ccy)
         if not period: continue
         capital=_record_number(record,('common_equity_tier_1_capital','cet1_capital','bs_common_equity_tier_1_capital'))
         rwa=_record_number(record,('risk_weighted_assets','total_risk_exposure_amount','bs_risk_weighted_assets'))
         ratio=_record_number(record,('cet1_ratio_pct','common_equity_tier_1_ratio_pct'))
         if ratio is not None and 0<ratio<=100:
             cet1_candidates.append((period,2,ratio,None,None,'ROIC rapporterad CET1'))
-        if capital is not None and rwa is not None and capital>0 and rwa>0:
+        if capital is not None and rwa is not None and 0<capital<=rwa:
             cet1_candidates.append((period,1,capital/rwa*100,capital,rwa,'ROIC beräknad CET1'))
     if cet1_candidates:
         period,priority,cet1,cet1_capital,cet1_rwa,source=max(cet1_candidates,key=lambda x:(x[0],x[1]))
         cet1_source=source+' '+period
+        cet1_period=period
     credit_loss=None
-    if _roic_income:
-        bank_record=_roic_income[0]
-        if interest is None: interest=_record_number(bank_record,('is_net_interest_income','net_interest_income'))
-    bank_report_data={
-        'AVARDA.ST':(33.2,12.5,5.1,'https://mb.cision.com/Main/13973/4408388/4316442.pdf'),
-        'SWED-A.ST':(41,17.2,-0.14,'https://attachment.news.eu.nasdaq.com/a7ccb71a59ee3022b10abee8da70da6a3'),
-        'SHB-A.ST':(42.3,17.0,0.00,'https://attachment.news.eu.nasdaq.com/add2c43eefb1e5ce16ac2dbb9f69d0e42'),
-        'SHB-B.ST':(42.3,17.0,0.00,'https://attachment.news.eu.nasdaq.com/add2c43eefb1e5ce16ac2dbb9f69d0e42'),
-        'SEB-A.ST':(44,17.1,0.02,'https://www.realtid.se/bors-finans/bank-fintech/storbankerna-backar-nischbankerna-rusar-sa-gick-bankerna-i-q3/'),
-        'SEB-C.ST':(44,17.1,0.02,'https://www.realtid.se/bors-finans/bank-fintech/storbankerna-backar-nischbankerna-rusar-sa-gick-bankerna-i-q3/'),
-        'NDA-SE.ST':(46,15.8,0.07,'https://www.realtid.se/bors-finans/bank-fintech/storbankerna-backar-nischbankerna-rusar-sa-gick-bankerna-i-q3/')
-    }
+    credit_loss_period=None
+    ki_period=str(bp)[:10] if ki is not None and bp is not None else None
+    ki_label='K/I-tal (helår '+ki_period+')' if ki_period else 'K/I-tal'
     @st.cache_data(ttl=21600,show_spinner=False)
     def live_swedbank_metrics():
         import re
@@ -3330,38 +7552,60 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
             return None
     # Explicit unit-bearing fields only; no inferred credit loss or capital ratios.
     for record in sorted(_roic_income,key=lambda x:str(x.get('period_end_date') or ''),reverse=True):
+        period=bank_record_period(record,report_ccy)
+        if not period: continue
         reported_ki=_record_number(record,('cost_income_ratio_pct','cost_to_income_ratio_pct'))
         reported_loss=_record_number(record,('credit_loss_ratio_pct','net_loan_loss_ratio_pct','net_ecl_level_pct'))
         if reported_loss is None:
             bp_loss=_record_number(record,('loan_loss_ratio_bps','credit_loss_ratio_bps'))
             if bp_loss is not None: reported_loss=bp_loss/100
-        if ki is None and reported_ki is not None and 0<reported_ki<200: ki=reported_ki
-        if credit_loss is None and reported_loss is not None and abs(reported_loss)<100: credit_loss=reported_loss
-        if ki is not None and credit_loss is not None: break
-    ki_label='K/I-tal (helår)'
-    if ticker in bank_report_data and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
-        ki,cet1,credit_loss,bank_url=bank_report_data[ticker]
-        ki_label='K/I-tal (Q3 2026)'
-        cet1_source=None
-        st.caption('Banknyckeltal Q3 2026: [Källa]('+bank_url+'). Kreditförlustnivå enligt rapportens definition.')
+        if (ki_period is None or period>ki_period) and reported_ki is not None and 0<reported_ki<200:
+            ki=reported_ki
+            ki_period=period
+            ki_label='K/I-tal (periodslut '+period+')'
+        if credit_loss is None and reported_loss is not None and abs(reported_loss)<100:
+            credit_loss=reported_loss
+            credit_loss_period=period
+    snapshot=bank_q3_2026_snapshot(ticker,report_ccy)
+    if snapshot:
+        period=snapshot['period']
+        if ki_period is None or period>=ki_period:
+            ki=snapshot['ki']
+            ki_period=period
+            ki_label='K/I-tal (Q3 2026)'
+        if cet1_period is None or period>=cet1_period:
+            cet1=snapshot['cet1']
+            cet1_period=period
+            cet1_source=None
+        if credit_loss_period is None or period>=credit_loss_period:
+            # Do not silently substitute an unverified loss ratio for a missing issuer value.
+            credit_loss=snapshot['credit_loss']
+            credit_loss_period=period if credit_loss is not None else None
+        st.caption('Banknyckeltal Q3 2026: [Källa]('+snapshot['source']+'). Kreditförlustnivå enligt rapportens definition.')
     if ticker=='SWED-A.ST':
         live=live_swedbank_metrics()
         if live:
             live_ki,live_cet1,live_loss,live_period,live_url=live
-            if (int(live_period[-4:]),int(live_period[1])) >= (2026,3):
-                ki,cet1,credit_loss=live_ki,live_cet1,live_loss
-                ki_label='K/I-tal ('+live_period+')'
-                cet1_source=None
+            end=pd.Period(year=int(live_period[-4:]),quarter=int(live_period[1]),freq='Q').end_time.date().isoformat()
+            if end>='2026-09-30' and overview_current_report(report_ccy,'SEK',end):
+                if ki_period is None or end>=ki_period:
+                    ki,ki_period=live_ki,end
+                    ki_label='K/I-tal ('+live_period+')'
+                if cet1_period is None or end>=cet1_period:
+                    cet1,cet1_period=live_cet1,end
+                    cet1_source=None
+                if credit_loss_period is None or end>=credit_loss_period:
+                    credit_loss,credit_loss_period=live_loss,end
                 st.caption('Automatiskt hämtade banknyckeltal '+live_period+' – [Swedbank IR]('+live_url+').')
     replacements={
-        'EBITA (rapportperiod)':('Räntenetto (helår)',show(interest/1e6,' M',0) if interest is not None else 'Saknas'),
+        'EBITA':money_metric('Räntenetto (helår '+str(bp)[:10]+')' if bp is not None else 'Räntenetto',interest),
         'EBITA (värderingsperiod)':('Räntenetto (helår)',show(interest/1e6,' M',0) if interest is not None else 'Saknas'),
-        'EV/EBITA':('P/B-tal',show(pb,'×',2)),
-        'Nettoskuld/EBITDA':('Kärnprimärkapitalrelation (CET1)',show(cet1,' %',1)),
-        'Operativt kassaflöde':('Kreditförlustnivå',show(credit_loss,' %',2)),
+        'EV/EBITA':('P/B-tal'+(' ('+pb_period+')' if pb_period else ''),show(pb,'×',2)),
+        'Nettoskuld/EBITDA':('CET1'+(' ('+cet1_period+')' if cet1_period else ''),show(cet1,' %',1)),
+        'Operativt kassaflöde':('Kreditförlustnivå'+(' ('+credit_loss_period+')' if credit_loss_period else ''),show(credit_loss,' %',2)),
         'Rörelsemarginal':(ki_label,show(ki,' %',1))
     }
-    overview_items=[replacements.get('EV/EBITA' if label.startswith('EV/EBITA') else re.sub(r' \(M[A-Z]{3}\)$','',label),(label,value)) for label,value in overview_items]
+    overview_items=[replacements.get(bank_overview_label(label),(label,value)) for label,value in overview_items]
     if cet1_source:
         st.caption('CET1: '+(show(cet1_capital/1e6,' M',1)+' / '+show(cet1_rwa/1e6,' M',1)+' × 100. ' if cet1_capital is not None and cet1_rwa is not None else '')+'Källa: '+cet1_source)
     st.caption('Bankspecifika nyckeltal. CET1 och kreditförlustnivå kräver kompletterande bankrapporter när underlag saknas. K/I beräknas endast från identifierade kostnader och intäkter i samma årsperiod.')
@@ -3385,7 +7629,7 @@ if overview_category in ('Fastigheter','Försäkring','Forskningsbolag','Läkeme
         noi=sector_metric(fin,['Net Operating Income','Property Net Operating Income'])
         property_value=sector_metric(balance,['Investment Properties','Investment Property'])
         debt=sector_metric(balance,['Net Debt'])
-        overview_items=common+[money_metric('Hyresintäkter',rental),money_metric('Driftnetto',noi),money_metric('Fastighetsvärde',property_value),money_metric('Nettoskuld',debt),ratio_metric('Nettobelåningsgrad',100*debt/property_value if debt is not None and property_value and property_value>0 else None),money_metric('Förvaltningsresultat',sector_metric(fin,['Income From Property Management','Property Management Income'])),money_metric('Eget kapital',eq),overview_items[-1]]
+        overview_items=common+[money_metric('Hyresintäkter',rental),money_metric('Driftnetto',noi),money_metric('Fastighetsvärde',property_value),money_metric('Nettoskuld',debt),ratio_metric('Nettobelåningsgrad',matched_balance_ratio(balance,['Net Debt'],['Investment Properties','Investment Property'])),money_metric('Förvaltningsresultat',sector_metric(fin,['Income From Property Management','Property Management Income'])),money_metric('Eget kapital',eq),overview_items[-1]]
     elif overview_category=='Försäkring':
         overview_items=common+[money_metric('Premieintäkter',sector_metric(fin,['Net Premiums Earned','Insurance Revenue'])),money_metric('Försäkringsresultat',sector_metric(fin,['Insurance Service Result','Underwriting Income'])),ratio_metric('Totalkostnadsprocent',val(info,'combinedRatio')*100 if val(info,'combinedRatio') is not None and 0<val(info,'combinedRatio')<2 else None),money_metric('Nettoresultat',net_income),money_metric('Eget kapital',eq),ratio_metric('ROE',roe_overview),overview_items[8],overview_items[-1]]
     elif overview_category in ('Forskningsbolag','Läkemedel – royalty och pipeline'):
@@ -3401,7 +7645,7 @@ if overview_category in ('Fastigheter','Försäkring','Forskningsbolag','Läkeme
 
 if overview_category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
     if bd_overview and bd_overview_period:
-        reported=reported_operating_metrics(bd_overview[0],report_ccy,quote_ccy,market_cap)
+        reported=reported_operating_metrics(bd_overview[0],report_ccy,quote_ccy,market_cap,info,ticker)
         actual_ebit=reported.get('ebit')
         actual_multiple=reported.get('ev_ebit')
         if ebita is None and actual_ebit is not None:
@@ -4486,6 +8730,10 @@ with four:
         if v.get('price') is not None: fig.add_vline(x=v['price'],line_dash='dash',line_color='#64748b',annotation_text='Aktuell kurs')
         fig.update_layout(template='plotly_white',height=max(230,65*len(model_rows)+80),margin=dict(l=10,r=85,t=35,b=15),xaxis_title=ccy,yaxis=dict(autorange='reversed'))
         st.plotly_chart(fig,use_container_width=True)
+    elif v.get('nav_reference') is not None:
+        st.metric('Rapporterat substansvärde per aktie (referens)',show(v['nav_reference'],' '+ccy,2))
+        st.caption(str(v.get('nav_kind') or 'NAV')+' · '+str(v.get('period') or '')+' · [Källa]('+str(v.get('source') or '')+')')
+        st.info('Substansvärdet är inte en oberoende riktkurs. Kurspotential beräknas först när en självständig modell finns.')
     else: st.info('Värderingsunderlag saknas.')
     implied=numeric(v.get('reverse_growth'))
     assumed=numeric(v.get('assumptions',{}).get('FCFF-tillväxt (%)'))
@@ -4592,7 +8840,18 @@ with four:
         st.dataframe(pd.DataFrame([{'Underlag':k,'Värde':show(x,'',2)} for k,x in valuation_result['pending_acquisition'].items()]),hide_index=True,use_container_width=True)
         st.caption(valuation_result['pending_acquisition_note'])
         st.markdown('[Förvärvsmeddelande](https://investors.boliden.com/en/press/boliden-acquire-controlling-stake-nexa-resources)')
+    if valuation_result.get('ebita_note'): st.caption(valuation_result['ebita_note'])
+    if valuation_result.get('reported_fcf_reference') is not None:
+        ref_value=numeric(valuation_result['reported_fcf_reference'])
+        ref_currency=valuation_result.get('reported_fcf_currency')
+        ref_period=valuation_result.get('reported_fcf_period')
+        if ref_value is not None and ref_currency and ref_period:
+            valuation_tile('Historiskt kassaflöde (ej FCFF)',show(ref_value/1e6,' M'+ref_currency,1))
+            st.caption('R12 till '+ref_period+' · '+valuation_result['reported_fcf_note'])
+            st.markdown(' · '.join(f'[Kassaflödesrapport {i}]({url})' for i,url in enumerate(valuation_result['reported_fcf_sources'],1)))
     if valuation_result.get('fcff_note'): st.caption(valuation_result['fcff_note'])
+    if valuation_result.get('fcff_sources'):
+        st.markdown(' · '.join(f'[FCFF-källrapport {i}]({url})' for i,url in enumerate(valuation_result['fcff_sources'],1)))
     st.markdown('### Kapitalavkastning')
     operating=v.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag')
     periods=sorted(balance.columns,key=pd.Timestamp)
@@ -4642,8 +8901,8 @@ with four:
     current=v.get('price')
     fair=v.get('target')
     if current and current>0:
-        dy=trailing_dividend_yield(ticker,current)
-        st.metric('Historisk direktavkastning (12 månader)',show(dy,' %',2))
+        dy,dy_period=dividend_yield,dividend_period
+        st.metric('Historisk direktavkastning (R12'+(' '+dy_period if dy_period else '')+')',show(dy,' %',2))
         if dy is not None and fair is not None and not v.get('audit'):
             st.metric('Illustrativ totalavkastning vid uppnått modellvärde inom ett år',show((fair/current-1)*100+dy,' %',1))
             st.caption('Antar oförändrad kontantutdelning och att modellvärdet uppnås inom ett år. Inte en prognos.')
@@ -4837,7 +9096,7 @@ with four:
                 raw_table.columns = [str(c.date()) if hasattr(c, 'date') else str(c) for c in raw_table.columns]
                 st.dataframe(raw_table, use_container_width=True)
         st.markdown('#### Kvartalsutveckling – rapporterade siffror')
-        st.caption('Senaste tillgängliga kvartal från Börsdata/Avanza. Jämför samma kvartal föregående år när sådana uppgifter finns. Belopp i miljoner av rapportvalutan.')
+        st.caption('Senaste verifierade kvartal från Börsdata Pro+. Jämför samma kvartal föregående år när sådana uppgifter finns. Belopp i miljoner av rapportvalutan.')
         quarterly_income=extended.get('quarterly_income',pd.DataFrame())
         quarterly_cash=extended.get('quarterly_cash',pd.DataFrame())
         quarterly_balance=extended.get('quarterly_balance',pd.DataFrame())
@@ -4851,17 +9110,6 @@ with four:
             ('Räntebärande skulder',quarterly_balance,('Total Debt',),'M'),
             ('Likvida medel',quarterly_balance,('Cash And Cash Equivalents','Cash Cash Equivalents And Short Term Investments'),'M'),
         ]
-        # Komplettera enbart saknade årsjämförelser med ROIC:s rapporterade kvartal.
-        roic_quarters=[]
-        roic_quarter_error=None
-        if roic_key() and _roic_data.get('symbol'):
-            roic_quarters,roic_quarter_error=roic_quarterly_income(_roic_data['symbol'],roic_key())
-        roic_quarter_fields={
-            'Omsättning':('is_sales_revenue_turnover','revenue','total_revenue'),
-            'EBIT':('is_operating_income','operating_income','ebit'),
-            'Nettoresultat':('is_net_income','net_income','net_income_common_stockholders'),
-            'Resultat per aktie':('eps_diluted','eps_basic','eps','is_eps_diluted','is_eps_basic')
-        }
         quarterly_rows=[]
         for label,frame,aliases,unit in quarterly_definitions:
             if frame is None or frame.empty: continue
@@ -4880,7 +9128,10 @@ with four:
             # inte godtyckligt första datum i ett brett intervall.
             target_date=latest_date-pd.DateOffset(years=1)
             candidates=series.iloc[1:]
+            fiscal_periods=frame.attrs.get('fiscal_periods',{})
+            fiscal_quarter=fiscal_periods.get(latest_date)
             candidates=candidates[abs((candidates.index-target_date).days)<=45]
+            candidates=candidates[[fiscal_quarter is not None and fiscal_periods.get(date)==fiscal_quarter for date in candidates.index]]
             prior_date=None
             prior_value=None
             if not candidates.empty:
@@ -4888,27 +9139,7 @@ with four:
                 prior_value=float(candidates.loc[prior_date])
             yoy=None
             reason=''
-            yoy_source='Börsdata/Avanza'
-            # ROIC får endast fylla en lucka om både period och valuta kan verifieras.
-            if prior_value is None and label in roic_quarter_fields and roic_quarters and report_ccy:
-                def roic_quarter_value(record):
-                    if record.get('currency')!=report_ccy: return None
-                    for field in roic_quarter_fields[label]:
-                        value=numeric(record.get(field))
-                        if value is not None: return value
-                    return None
-                current_match=next((record for record in roic_quarters
-                    if abs((pd.Timestamp(record['period_end_date'])-latest_date).days)<=45
-                    and roic_quarter_value(record) is not None),None)
-                past_match=next((record for record in roic_quarters
-                    if abs((pd.Timestamp(record['period_end_date'])-target_date).days)<=45
-                    and roic_quarter_value(record) is not None),None)
-                if current_match is not None and past_match is not None:
-                    latest_value=roic_quarter_value(current_match)
-                    prior_value=roic_quarter_value(past_match)
-                    prior_date=pd.Timestamp(past_match['period_end_date'])
-                    latest_date=pd.Timestamp(current_match['period_end_date'])
-                    yoy_source='ROIC AI · rapporterade kvartal'
+            yoy_source='Börsdata Pro+ · avstämd rapportvaluta'
             if prior_value is None:
                 reason='Kvartalsdata för samma period föregående år saknas – se separat helårsjämförelse nedan'
             elif label in ('Räntebärande skulder','Likvida medel'):
@@ -4924,6 +9155,7 @@ with four:
             q_target=latest_date-pd.DateOffset(months=3)
             q_candidates=series.iloc[1:]
             q_candidates=q_candidates[abs((q_candidates.index-q_target).days)<=40]
+            q_candidates=q_candidates[[fiscal_quarter is not None and fiscal_periods.get(date)==(fiscal_quarter-2)%4+1 for date in q_candidates.index]]
             if not q_candidates.empty:
                 previous_quarter_date=min(q_candidates.index,key=lambda d:abs((d-q_target).days))
                 previous_quarter_value=float(q_candidates.loc[previous_quarter_date])
@@ -4953,10 +9185,8 @@ with four:
         else:
             st.info('Kvartalsrapporter saknas hos den anslutna datakällan för detta bolag.')
 
-        if roic_quarter_error:
-            st.caption('Kompletterande ROIC-kvartal: '+roic_quarter_error+'. Årsjämförelser kan fortfarande saknas.')
-        elif roic_quarters:
-            st.caption('ROIC AI levererade '+str(len(roic_quarters))+' rapporterade kvartal. Dessa används endast när motsvarande Yahoo-jämförelse saknas och valuta och period överensstämmer.')
+        if extended_errors.get('Börsdata kvartal'):
+            st.caption('Kvartalskontroll: '+extended_errors['Börsdata kvartal'])
 
         st.markdown('#### Årsförändring – beräknad från befintliga årsrapporter')
         st.caption('Förändring mellan två rapporterade helår, beräknad från de faktiska årsredovisningsposterna. Detta är inte en jämförelse mellan enskilda kvartal.')
