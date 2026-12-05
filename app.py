@@ -5373,6 +5373,8 @@ def overview_ebita_block_reason(symbol, valuation):
                            'Börsdatas EBITA avviker från EBIT plus separat immateriell amortering',
                            'motsägande EBITA-underlag utan avstämd definition')):
         return 'Motstridiga R12-källor.'
+    if valuation.get('annual_ebita_conflict'):
+        return 'Motstridiga årsrapportsuppgifter om EBITA.'
     if valuation.get('r12_integrity_block'):
         return 'Aktuell R12-period, valuta eller resultatankare ej verifierade.'
     return None
@@ -5675,18 +5677,22 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             out['assumptions']={'WACC (%)':w,'FCFF-tillväxt (%)':g,'EV/EBITA':m,'Terminaltillväxt (%)':2,'Prognosår':5}
             earnings=debt=fcff=None
             earnings_label='EBITA'
+            annual_ebita_conflict=False
             common=sorted(set(fin.columns)&set(balance.columns),reverse=True)
             if common:
                 period=common[0]
                 earnings=row(fin,['EBITA'],period)
-                if earnings is None:
-                    ebit=row(fin,['Operating Income','EBIT'],period)
-                    amort=row(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
-                    if amort is None and period in cash.columns:
-                        amort=row(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
-                    if ebit is not None:
-                        earnings=ebit+abs(amort) if amort is not None else ebit
-                        earnings_label='EBITA (beräknad)' if amort is not None else 'EBIT'
+                ebit=row(fin,['Operating Income','EBIT'],period)
+                amort=row(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+                if amort is None and period in cash.columns:
+                    amort=row(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+                annual_ebita_conflict=primary_ebita_components_conflict(ebit,earnings,amort)
+                if annual_ebita_conflict:
+                    earnings=ebit
+                    earnings_label='EBIT'
+                elif earnings is None and ebit is not None:
+                    earnings=ebit+abs(amort) if amort is not None else ebit
+                    earnings_label='EBITA (beräknad)' if amort is not None else 'EBIT'
                 debt=row(balance,['Net Debt'],period)
                 if debt is None:
                     gross=row(balance,['Total Debt'],period)
@@ -5925,6 +5931,9 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         elif rebita is None: out['missing'].append('R12: separat EBITA saknas.')
                         if rfcff is None: out['missing'].append('R12: FCFF saknar komplett underlag.')
                         if rdebt is None: out['missing'].append('R12: nettoskuld saknar komplett underlag.')
+            if annual_ebita_conflict and not r12_used:
+                out['annual_ebita_conflict']=True
+                out['missing'].append('Årsrapport: motsägande EBITA och separat immateriell amortering; EBITA spärrad.')
             has_complete_model=earnings is not None and earnings_label!='EBIT' and fcff is not None and fcff>0 and debt is not None
             fallback_date=pd.Timestamp('2026-09-30')
             model_date=pd.to_datetime(out.get('period'),errors='coerce')
@@ -5934,7 +5943,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             # verified FCFF, or to substitute older hard-coded share counts.
             has_usable_annual=(earnings is not None and debt is not None and
                                (earnings_label!='EBIT' or fcff is not None))
-            allow_report_fallback=(not r12_integrity_block and not has_complete_model and not r12_used and not has_usable_annual and
+            allow_report_fallback=(not out.get('annual_ebita_conflict') and not r12_integrity_block and not has_complete_model and not r12_used and not has_usable_annual and
                                    report=='SEK' and currency=='SEK' and
                                    0<=(pd.Timestamp.today().normalize()-fallback_date).days<=180 and
                                    (pd.isna(model_date) or model_date<=fallback_date))
@@ -7121,16 +7130,19 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
         e=_annual_balance_value(fin,['Operating Income','EBIT'],period)
         da=_annual_balance_value(cash,['Depreciation And Amortization'],period)
         ed=_annual_balance_value(fin,['EBITDA'],period)
-        if ed is None and e is not None and da is not None: ed=e+abs(da)
+        if ed is None and e is not None and da is not None and da>=0: ed=e+da
         ea=_annual_balance_value(fin,['EBITA'],period)
         am=_annual_balance_value(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
         if am is None: am=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
-        if ea is None and e is not None and am is not None: ea=e+abs(am)
+        annual_conflict=primary_ebita_components_conflict(e,ea,am)
+        if annual_conflict: ea=None
+        elif ea is None and e is not None and am is not None: ea=e+abs(am)
         if netdebt_ebitda is None and period==max(fin.columns) and d is not None and ed is not None and ed>0 and 0<=(pd.Timestamp.now().date()-pd.Timestamp(period).date()).days<=550:
             netdebt_ebitda=d/ed
             if not math.isfinite(netdebt_ebitda): netdebt_ebitda=None
             else: leverage_period=str(pd.Timestamp(period).date())
-        annual_ebita_selected=not ebita_block_reason and ebita is None and ea is not None
+        # Do not silently substitute an older fiscal year for missing or contradictory latest EBITA.
+        annual_ebita_selected=not ebita_block_reason and ebita is None and ea is not None and period==max(fin.columns) and 0<=(pd.Timestamp.now().date()-pd.Timestamp(period).date()).days<=550
         if annual_ebita_selected:
             ebita=ea
             st.caption('EBITA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
