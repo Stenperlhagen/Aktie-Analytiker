@@ -2720,6 +2720,31 @@ def karnov_r12_cash_reference(record, period):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='MYCR.ST':
+        # Q3 2026 pp. 3, 12, 20 and FY2025 p. 3; consolidated SEK m.
+        # Cash capex = FY2025 + 9M2026 - 9M2025, separately for PPE and development.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-9297)>1.5) or
+            (net_sales is not None and abs(net_sales-9297)>1.5) or
+            ebit is None or abs(ebit-2587)>1.5 or
+            ocf is None or abs(ocf-2412)>1.5):
+            return None
+        tax=0.206  # Explicit Swedish model tax, not reported cash tax.
+        da=385
+        wc=-275
+        capex=(64+43-48)+(91+142-50)
+        return {'fcff':(2587*(1-tax)+da+wc-capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://storage.mfn.se/c676eee1-11d8-4cae-bdd6-52dc41e0bceb/interim-report-january-september-2026.pdf',
+                           'https://storage.mfn.se/41c3f8b1-a8ec-44f6-9e70-2c87b6e2c154/year-end-report-january-december-2025.pdf'),
+                'fcff_note':'Mycronic R12: historisk EBIT-baserad FCFF-indikation med modellskatt 20,6 %, total D&A, rörelsekapital och separat kontant utvecklings- och materiell investering. Före förvärv och leasingamortering; övriga icke-kassaposter ej återlagda. Normaliserad marginal, ESOP, villkorade köpeskillingar, förvärv och nyttjanderättsinvesteringar behöver avstämmas. Underliggande EBIT inkluderar fler justeringar än immateriell amortering och är inte EBITA.'}
+
     if symbol=='SVIK.ST':
         # Q3 2026 pp. 1, 11: consolidated SEK m. FY2025 + 9M2026 - 9M2025.
         if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
@@ -5331,7 +5356,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     cap,rate,net,earnings=map(numeric,(market_cap,report_fx,debt,ebita))
     nci=numeric(minority)
     if minority is not None and nci is None: return None  # Invalid supplied NCI is not zero.
-    if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','MYCR.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
     if symbol=='NELLY.ST': return None  # Tax payment deferrals and lease-adjusted enterprise value not reconciled.
@@ -6192,6 +6217,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.
             if symbol=='SECT-B.ST':
                 adjusted_debt=None  # Sectra NCI, leases and nonoperating investments not reconciled.
+            if symbol=='MYCR.ST':
+                adjusted_debt=None  # Mycronic: ESOP, contingent consideration, acquisitions and leases not reconciled.
             if symbol=='SVIK.ST':
                 adjusted_debt=None  # Studsvik acquisition, decommissioning obligations and lease bridge not reconciled.
             if symbol=='GRNG.ST':
