@@ -2694,6 +2694,27 @@ def fenix_r12_cash_reference(record, period):
             'source':'https://attachment.news.eu.nasdaq.com/a9f9754f4f0661fde29b7b04edf895166',
             'note':'Fenix Outdoor R12 september 2026: operativt kassaflöde 64,0 MEUR minus kontanta bruttoinvesteringar i materiella och immateriella tillgångar 21,9 MEUR = 42,1 MEUR. Exklusive företagsförvärv och försäljningslikvider. Inte FCFF: kassaflödet inkluderar betald skatt och nettoränta, men inte amortering av leasingskulder. Normalisera leasing, koncernomfattning och rörelsekapital före DCF. Ingen EBITA härleds från kombinerade av- och nedskrivningar.'}
 
+def karnov_r12_cash_reference(record, period):
+    """Match historical consolidated cash flow, not continuing-scope FCFF."""
+    # Q3 2026 pp. 2, 5, 16: FY2025 + 9M2026 - 9M2025, SEK m.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-2549.0)>0.3) or
+        (net_sales is not None and abs(net_sales-2549.0)>0.3) or
+        ebit is None or abs(ebit-1161.1)>0.3 or
+        ocf is None or abs(ocf-414.2)>0.3):
+        return None
+    # Gross cash acquisitions of tangible and intangible assets only.
+    capex=169.6+154.5-116.2
+    return {'cash_reference':(414.2-capex)*1e6,
+            'source':'https://www.karnovgroup.com/en/wp-content/uploads/sites/2/2025/05/wkr0006-20.pdf',
+            'note':'Karnov R12 september 2026: rapporterat CFO 414,2 Mkr minus kontanta bruttoinvesteringar 207,9 Mkr = 206,3 Mkr före leasingamortering. Inkluderar betald skatt och nettoränta; inte FCFF. Historisk koncernomfattning inkluderar avyttrad EHS-verksamhet. Rapporterat EBIT påverkas av avyttringen, bolagets EBITA exkluderar endast PPA-amortering och justerat EBITA är ett annat mått. Avstäm kvarvarande verksamhet, förvärv, leasing och kapitalstruktur före riktkurs.'}
+
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
     if symbol=='SVIK.ST':
@@ -5309,6 +5330,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if symbol=='SECT-B.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
     if symbol=='GRNG.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
     if symbol=='GARO.ST': return None  # Entity wind-down, impairment and normalized cash-flow basis unresolved.
+    if symbol=='KAR.ST': return None  # EHS disposal and continuing-business EV bridge unresolved.
     if symbol=='SVIK.ST': return None  # KNXT, decommissioning fund/provisions and lease bridge unresolved.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
@@ -5335,6 +5357,8 @@ def overview_ebita_block_reason(symbol, valuation):
     """The overview must not resurrect operating metrics rejected by the current model."""
     if symbol=='CYNCA.ST':
         return 'IFRS 5: separat immateriell amortering för kvarvarande verksamhet ej verifierad.'
+    if symbol=='KAR.ST':
+        return 'Avyttrad EHS-verksamhet och separat immateriell amortering för kvarvarande verksamhet ej avstämda.'
     if valuation.get('r12_ebita_conflict') is True or any(
             marker in str(issue) for issue in valuation.get('missing',[])
             for marker in ('EBITA i Börsdata och avstämd bolagsrapport motsäger varandra',
@@ -5815,6 +5839,17 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         yubico_cash=yubico_r12_cash_reference(rec,rdate)
                         if yubico_cash:
                             cash_reference=(yubico_cash['cash_reference'],yubico_cash['note'],(yubico_cash['source'],))
+                    if symbol=='KAR.ST':
+                        # EHS disposal and post-period changes: raw historical EBIT/FCFF
+                        # cannot support a continuing-business equity valuation.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
+                        rebita=None
+                        out.pop('r12_ebita_evidence',None)
+                        karnov_cash=karnov_r12_cash_reference(rec,rdate)
+                        if karnov_cash:
+                            cash_reference=(karnov_cash['cash_reference'],karnov_cash['note'],(karnov_cash['source'],))
                     if symbol=='FOI-B.ST' and rfcff is None:
                         fenix_cash=fenix_r12_cash_reference(rec,rdate)
                         if fenix_cash:
@@ -6128,6 +6163,9 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Studsvik acquisition, decommissioning obligations and lease bridge not reconciled.
             if symbol=='GRNG.ST':
                 adjusted_debt=None  # Granges NCI, leases and nonoperating investments not reconciled.
+            if symbol=='KAR.ST':
+                adjusted_debt=None  # EHS disposal and continuing-business financing/cash flows unresolved.
+                out['audit'].append('Karnov: avstäm EHS-avyttring, kvarvarande verksamhet, leasing, återköp och efterföljande förvärv före riktkurs.')
             if symbol=='GARO.ST':
                 adjusted_debt=None  # Entity wind-down and normalized cash-flow basis unresolved.
             if symbol=='SHOT.ST':

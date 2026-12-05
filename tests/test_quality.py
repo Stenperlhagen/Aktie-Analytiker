@@ -3143,6 +3143,27 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc(record,"2026-06-30"))
         self.assertIn("if symbol=='FOI-B.ST' and rfcff is None:",SOURCE)
 
+    def test_karnov_r12_cash_reference_excludes_financial_and_divestment_flows(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("karnov_r12_cash_reference",ns)
+        record={"currency":"SEK","revenues":2549.0,"net_Sales":2549.0,
+                "operating_Income":1161.1,"cash_Flow_From_Operating_Activities":414.2}
+        end="2026-09-30"
+        result=calc(record,end)
+        self.assertAlmostEqual(result["cash_reference"],206.3e6,places=3)
+        self.assertNotIn("fcff",result)
+        for key,value in (("currency","EUR"),("revenues",2640.9),
+                          ("net_Sales",1884.1),("operating_Income",265.4),
+                          ("cash_Flow_From_Operating_Activities",339.3)):
+            self.assertIsNone(calc(dict(record,**{key:value}),end))
+        self.assertIsNone(calc(record,"2026-06-30"))
+        market=load_function("verified_market_ev_ebita",ns)
+        self.assertIsNone(market("KAR.ST",1e9,1,1e8,1e8))
+        reason=load_function("overview_ebita_block_reason",ns)
+        self.assertIsNotNone(reason("KAR.ST",{}))
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
