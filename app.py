@@ -7340,6 +7340,68 @@ def bank_q3_2026_snapshot(symbol,report_currency,today=None):
         return None
     return {'period':'2026-09-30','ki':entry[1],'cet1':entry[2],'credit_loss':entry[3],'source':entry[4]}
 
+def investment_overview_basis(fin,balance,record,report_currency,trade_currency,info,as_of=None):
+    """Separate group equity, common-owner profit and the common equity P/B basis."""
+    result={'equity':None,'equity_label':'Eget kapital','equity_period':None,
+            'profit':None,'profit_period':None,'pb':None,'pb_period':None,'roe':None,'roe_period':None}
+    now=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if not report_currency or pd.isna(now):
+        return result
+    def latest(frame):
+        if frame is None or frame.empty or not frame.columns.is_unique or not frame.index.is_unique:
+            return None
+        dates=[]
+        for column in frame.columns:
+            if isinstance(column,(int,float,bool)): return None
+            date=pd.to_datetime(column,errors='coerce',utc=True)
+            if pd.isna(date): return None
+            dates.append((date.normalize(),column))
+        if len({date for date,_ in dates})!=len(dates): return None
+        date,column=max(dates,key=lambda item:item[0])
+        if not 0<=(now.normalize()-date).days<=455: return None
+        return date.date().isoformat(),column
+    b=latest(balance)
+    f=latest(fin)
+    if b:
+        period,column=b
+        common=_annual_balance_value(balance,['Common Stock Equity'],column)
+        equity=common
+        label='Eget stamaktiekapital'
+        if equity is None:
+            equity=_annual_balance_value(balance,['Stockholders Equity'],column)
+            label='Eget kapital hänförligt till ägare'
+        if equity is not None:
+            result.update(equity=equity,equity_label=label,equity_period='Helår '+period)
+        if (common is not None and common>0 and trade_currency and
+                info.get('_cap_verified') is True and info.get('_capital_structure_verified') is True):
+            cap=numeric(info.get('_common_cap'))
+            fx=numeric(fx_rate(report_currency,trade_currency))
+            if cap is not None and cap>0 and fx is not None and fx>0:
+                ratio=numeric(cap/(common*fx))
+                if ratio is not None:
+                    result.update(pb=ratio,pb_period='Helår '+period)
+    if f:
+        period,column=f
+        profit=_annual_balance_value(fin,['Net Income Common Stockholders','Net Income Applicable To Common Shares'],column)
+        if profit is not None:
+            result.update(profit=profit,profit_period='Helår '+period)
+    annual_roe=matched_annual_bank_roe(fin,balance,as_of)
+    if annual_roe and annual_roe['equity_label']=='Common Stock Equity':
+        result.update(roe=100*annual_roe['roe'],roe_period='Helår '+annual_roe['period'])
+    if isinstance(record,dict):
+        dates=[pd.to_datetime(record[k],errors='coerce',utc=True)
+               for k in ('report_End_Date','reportEndDate') if record.get(k) is not None]
+        if (dates and all(not pd.isna(d) for d in dates) and len({d.normalize() for d in dates})==1 and
+                overview_current_report(report_currency,str(record.get('currency') or '').upper(),dates[0],as_of)):
+            period='R12 '+dates[0].date().isoformat()
+            equity=bd_field(record,'total_Equity')
+            profit=bd_field(record,'profit_To_Equity_Holders')
+            if equity is not None and (not b or dates[0].date().isoformat()>=b[0]):
+                result.update(equity=equity*1e6,equity_label='Eget kapital (koncern)',equity_period=period)
+            if profit is not None and (not f or dates[0].date().isoformat()>=f[0]):
+                result.update(profit=profit*1e6,profit_period=period)
+    return result
+
 def bank_overview_pb(fin,balance,market_cap,report_currency,trade_currency,info,as_of=None):
     """P/B from matched common-equity balance and verified market cap, not undated KPI."""
     if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
@@ -7392,37 +7454,23 @@ overview_items = [
     ('Direktavkastning (R12'+(' '+dividend_period if dividend_period else '')+')',show(dividend_yield,' %',1) if dividend_yield is not None else 'Saknas')
 ]
 # Sector-aware overview: do not present operating metrics as applicable to investment holdings.
-if valuation_result.get('category') in ('Investmentbolag / kapitalförvaltning','Kapitalförvaltare'):
-    cap=market_cap
-    equity=None
-    profit=None
-    equity_period=None
-    if bd_overview and bd_overview_period:
-        rr=bd_overview[0]
-        if str(rr.get('currency') or '').upper()==report_ccy:
-            eq=bd_field(rr,'total_Equity')
-            pr=bd_field(rr,'profit_To_Equity_Holders')
-            equity=eq*1e6 if eq is not None else None
-            profit=pr*1e6 if pr is not None else None
-            equity_period=bd_overview_period
-    if equity is None:
-        for period in sorted(balance.columns,reverse=True):
-            equity=_annual_balance_value(balance,['Stockholders Equity','Common Stock Equity'],period)
-            if equity is not None:
-                equity_period=str(period)[:10]
-                profit=_annual_balance_value(fin,['Net Income Common Stockholders','Net Income'],period)
-                break
-    equity_fx=fx_rate(report_ccy,quote_ccy)
-    pb=cap/(equity*equity_fx) if cap and equity and equity>0 and equity_fx and equity_fx>0 else None
+if valuation_result.get('category')=='Investmentbolag / kapitalförvaltning':
+    basis=investment_overview_basis(fin,balance,bd_overview[0] if bd_overview_period else None,report_ccy,quote_ccy,info)
     nav_record=current_reported_nav(ticker,quote_ccy)
     nav=numeric(nav_record.get('nav')) if nav_record else None
+    nav_price=numeric(valuation_price)
+    premium=100*(nav_price/nav-1) if nav is not None and nav>0 and nav_price is not None and nav_price>0 else None
+    equity_label=basis['equity_label']+(' ('+basis['equity_period']+')' if basis['equity_period'] else '')
+    profit_label='Nettoresultat hänförligt till ägare'+(' ('+basis['profit_period']+')' if basis['profit_period'] else '')
     overview_items=[overview_items[0],overview_items[1],
-        ('Eget kapital (M)',show(equity/1e6,'',0) if equity is not None else 'Saknas'),
-        ('Nettoresultat (M)',show(profit/1e6,'',0) if profit is not None else 'Saknas'),
-        ('ROE',show(roe_overview,' %',1)),('P/B',show(pb,'×',2)),
-        ('Substansvärde per aktie',show(nav,' kr',1)),('Substansrabatt' if not nav or not valuation_price or valuation_price<=nav else 'Substanspremie',show(abs(1-valuation_price/nav)*100,' %',1) if nav and valuation_price else 'Saknas'),
+        money_metric(equity_label,basis['equity']),
+        money_metric(profit_label,basis['profit']),
+        ('ROE'+(' ('+basis['roe_period']+')' if basis['roe_period'] else ''),show(basis['roe'],' %',1)),
+        ('P/B'+(' ('+basis['pb_period']+')' if basis['pb_period'] else ''),show(basis['pb'],'×',2)),
+        ('Substansvärde per aktie',show(nav,' kr',1)),
+        ('Substanspremie' if premium is not None and premium>0 else 'Substansrabatt',show(abs(premium) if premium is not None else None,' %',1)),
         overview_items[8],overview_items[11]]
-    if equity_period: st.caption('Eget kapital: '+equity_period+' · '+str(report_ccy))
+    if basis['pb_period']: st.caption('P/B: verifierat börsvärde för stamaktier dividerat med rapporterat eget stamaktiekapital; '+basis['pb_period']+'.')
     if nav: st.caption('Rapporterat substansvärde: '+nav_record['date']+' · [Källa]('+nav_record['source']+')')
 if valuation_result.get('category')=='Bank / finansiella tjänster':
     bank_periods=sorted(fin.columns,reverse=True)
