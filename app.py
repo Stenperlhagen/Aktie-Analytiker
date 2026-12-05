@@ -7291,6 +7291,29 @@ def matched_balance_ratio(frame, numerator_labels, denominator_labels):
         return None
     return 100*numerator/denominator
 
+def bank_overview_label(label):
+    """Match bank display slots regardless of appended report currency or period."""
+    if label.startswith('EBITA (') or label=='EBITA':
+        return 'EBITA'
+    if label.startswith('EV/EBITA') or label.startswith('EV/EBIT ('):
+        return 'EV/EBITA'
+    if label.startswith('Nettoskuld/EBITDA'):
+        return 'Nettoskuld/EBITDA'
+    return re.sub(r' \(M[A-Z]{3}\)$','',label)
+
+def bank_overview_pb(fin,balance,market_cap,report_currency,trade_currency,info,as_of=None):
+    """P/B from matched common-equity balance and verified market cap, not undated KPI."""
+    if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
+        return None,None
+    basis=matched_annual_bank_roe(fin,balance,as_of)
+    cap=numeric(market_cap)
+    if not basis or basis['equity_label']!='Common Stock Equity' or cap is None or cap<=0 or not report_currency or not trade_currency:
+        return None,None
+    rate=numeric(fx_rate(report_currency,trade_currency))
+    if rate is None or rate<=0:
+        return None,None
+    return cap/(basis['equity']*rate),basis['period']
+
 def reported_operating_metrics(record, report_currency, trade_currency, market_cap, info, symbol):
     if not record or str(record.get('currency') or '').upper()!=report_currency:
         return {}
@@ -7335,7 +7358,7 @@ if valuation_result.get('category') in ('Investmentbolag / kapitalförvaltning',
     equity=None
     profit=None
     equity_period=None
-    if bd_overview:
+    if bd_overview and bd_overview_period:
         rr=bd_overview[0]
         if str(rr.get('currency') or '').upper()==report_ccy:
             eq=bd_field(rr,'total_Equity')
@@ -7369,7 +7392,7 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
     bank_income=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],bp)
     expenses=_annual_balance_value(fin,['Non Interest Expense','Noninterest Expense'],bp)
     ki=abs(expenses)/bank_income*100 if expenses is not None and bank_income is not None and bank_income>0 else None
-    pb=val(info,'priceToBook')
+    pb,pb_period=bank_overview_pb(fin,balance,market_cap,report_ccy,quote_ccy,info)
     cet1=None
     cet1_source=None
     cet1_capital=None
@@ -7438,7 +7461,7 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
         if credit_loss is None and reported_loss is not None and abs(reported_loss)<100: credit_loss=reported_loss
         if ki is not None and credit_loss is not None: break
     ki_label='K/I-tal (helår)'
-    if ticker in bank_report_data and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
+    if ticker in bank_report_data and 0<=(pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
         ki,cet1,credit_loss,bank_url=bank_report_data[ticker]
         ki_label='K/I-tal (Q3 2026)'
         cet1_source=None
@@ -7453,14 +7476,14 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
                 cet1_source=None
                 st.caption('Automatiskt hämtade banknyckeltal '+live_period+' – [Swedbank IR]('+live_url+').')
     replacements={
-        'EBITA (rapportperiod)':('Räntenetto (helår)',show(interest/1e6,' M',0) if interest is not None else 'Saknas'),
+        'EBITA':money_metric('Räntenetto (helår)',interest),
         'EBITA (värderingsperiod)':('Räntenetto (helår)',show(interest/1e6,' M',0) if interest is not None else 'Saknas'),
-        'EV/EBITA':('P/B-tal',show(pb,'×',2)),
+        'EV/EBITA':('P/B-tal'+(' ('+pb_period+')' if pb_period else ''),show(pb,'×',2)),
         'Nettoskuld/EBITDA':('Kärnprimärkapitalrelation (CET1)',show(cet1,' %',1)),
         'Operativt kassaflöde':('Kreditförlustnivå',show(credit_loss,' %',2)),
         'Rörelsemarginal':(ki_label,show(ki,' %',1))
     }
-    overview_items=[replacements.get('EV/EBITA' if label.startswith('EV/EBITA') else re.sub(r' \(M[A-Z]{3}\)$','',label),(label,value)) for label,value in overview_items]
+    overview_items=[replacements.get(bank_overview_label(label),(label,value)) for label,value in overview_items]
     if cet1_source:
         st.caption('CET1: '+(show(cet1_capital/1e6,' M',1)+' / '+show(cet1_rwa/1e6,' M',1)+' × 100. ' if cet1_capital is not None and cet1_rwa is not None else '')+'Källa: '+cet1_source)
     st.caption('Bankspecifika nyckeltal. CET1 och kreditförlustnivå kräver kompletterande bankrapporter när underlag saknas. K/I beräknas endast från identifierade kostnader och intäkter i samma årsperiod.')
