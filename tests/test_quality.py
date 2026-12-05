@@ -17,6 +17,24 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_overview_pe_respects_verified_loss_zero_and_capital_event_blocks(self):
+        ns={"math":math,"show":lambda value,suffix:f"{value:g}{suffix}"}
+        load_function("numeric",ns)
+        display=load_function("overview_pe_display",ns)
+        self.assertEqual(display(12.5,False,False,"Börsdata R12"),"12.5×")
+        self.assertEqual(display(None,True,True,"Värderingsmotor"),"Ej definierat (nollvinst)")
+        self.assertEqual(display(None,False,True,"Börsdata års-EPS"),"Ej meningsfullt (förlust)")
+        self.assertEqual(display(-12,False,True,"Värderingsmotor"),"Ej meningsfullt (förlust)")
+        self.assertEqual(display(None,False,False,"Värderingsmotor"),"Saknas")
+        self.assertEqual(display(12,False,False,"Saknas"),"Saknas")
+        self.assertEqual(display(None,True,True,"Saknas"),"Saknas")
+        self.assertEqual(display(float("inf"),False,False,"Börsdata R12"),"Saknas")
+        self.assertNotIn("price/(-1.00)",SOURCE)
+        self.assertNotIn("valuation_price/(-1.00)",SOURCE)
+        self.assertIn("elif pe is None and ticker not in ('WBGR-B.ST','SLEEP.ST')",SOURCE)
+        self.assertIn("r12_eps=None if valuation_result.get('r12_integrity_block') or ticker=='SLEEP.ST'",SOURCE)
+        self.assertIn("valuation_result['pe_nonpositive']=annual_eps<=0",SOURCE)
+
     def test_primary_ebita_components_reject_unexplained_definition_conflict(self):
         ns={"math":math}
         load_function("numeric",ns)
