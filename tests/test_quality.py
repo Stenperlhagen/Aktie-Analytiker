@@ -17,6 +17,31 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_overview_leverage_prefers_dated_primary_report_and_rejects_undated_kpi(self):
+        ns={"pd":pd,"math":math,"re":re}
+        for name in ("numeric","bd_field","overview_current_report"):
+            load_function(name,ns)
+        calc=load_function("overview_r12_leverage",ns)
+        record={"currency":"SEK","report_End_Date":"2026-09-30","net_Debt":120,"ebitda":40}
+        today="2026-12-05"
+        self.assertEqual(calc(record,"SEK",today),(3.0,"2026-09-30"))
+        self.assertEqual(calc({**record,"net_Debt":-10},"SEK",today),(-0.25,"2026-09-30"))
+        self.assertEqual(calc({**record,"net_Debt":0},"SEK",today),(0.0,"2026-09-30"))
+        self.assertIsNone(calc(record,"EUR",today))
+        self.assertIsNone(calc(record,None,today))
+        for bad in (None,"invalid","2026-03-31","2026-12-31"):
+            self.assertIsNone(calc({**record,"report_End_Date":bad},"SEK",today))
+        for bad in (0,-1,None,float("inf"),True):
+            self.assertIsNone(calc({**record,"ebitda":bad},"SEK",today))
+        self.assertIsNone(calc({**record,"reportEndDate":"2026-06-30"},"SEK",today))
+        self.assertIsNone(calc({**record,"netDebt":121},"SEK",today))
+        self.assertIsNone(calc({**record,"net_Debt":None},"SEK",today))
+        self.assertIn("leverage=overview_r12_leverage(bd_overview[0],report_ccy)",SOURCE)
+        self.assertNotIn("bd_kpis,bd_kpi_error=borsapi_debt_ebitda_map",SOURCE)
+        self.assertIn("elif not valuation_result.get('r12_integrity_block') and bd_overview:",SOURCE)
+        self.assertIn("leverage_period='R12 '+period",SOURCE)
+        self.assertIn("netdebt_ebitda=leverage_period=None",SOURCE)
+
     def test_overview_pe_respects_verified_loss_zero_and_capital_event_blocks(self):
         ns={"math":math,"show":lambda value,suffix:f"{value:g}{suffix}"}
         load_function("numeric",ns)
