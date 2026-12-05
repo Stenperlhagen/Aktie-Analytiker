@@ -17,7 +17,7 @@ from functools import lru_cache
 
 # Load exact production definitions without executing Streamlit UI.
 tree=ast.parse(pathlib.Path('app.py').read_text(encoding='utf-8'))
-names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','primary_model_tax_fcff','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','primary_ebita_components_conflict','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','garo_r12_cash_reference','xano_r12_cash_reference','yubico_r12_cash_reference','nibe_r12_cash_reference','systemair_r12_cash_reference','fenix_r12_cash_reference','karnov_r12_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','reverse_dcf_market_ev','finite_dcf_enterprise','valuation_engine'}
+names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','primary_model_tax_fcff','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','primary_ebita_components_conflict','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','garo_r12_cash_reference','xano_r12_cash_reference','yubico_r12_cash_reference','nibe_r12_cash_reference','systemair_r12_cash_reference','fenix_r12_cash_reference','karnov_r12_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','overview_current_report','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','reverse_dcf_market_ev','finite_dcf_enterprise','valuation_engine'}
 nodes=[]
 for node in tree.body:
     if isinstance(node,ast.FunctionDef) and node.name in names:
@@ -222,7 +222,33 @@ def historical_cash_reference_diagnostics(symbol, record, period):
         'filing_match':bool(matcher(record,period)),
     }
 
+def probe_dividend_yield_present(symbol, info, quick, model):
+    """Use the same price, report currency and integrity gates as the overview."""
+    if model.get('r12_integrity_block') or info.get('_r12_integrity_rejected'):
+        return False
+    value,period=trailing_dividend_yield(symbol,model.get('price'),info.get('financialCurrency'),
+                                         info.get('currency') or quick.get('currency'))
+    return value is not None and period is not None
+
+
 def tests():
+    # Exercise the actual probe adapter offline, including its loaded report-date dependency.
+    assert overview_current_report('SEK','SEK','2026-09-30','2026-12-05')
+    assert not probe_dividend_yield_present('STOR-B.ST',{'financialCurrency':'SEK','currency':'SEK'}, {}, {'price':11.10})
+    original=globals()['trailing_dividend_yield']
+    try:
+        def fixture(symbol,price,report,trade):
+            assert (symbol,price,report,trade)==('STOR-B.ST',11.10,'EUR','SEK')
+            return 0.0,'2026-09-30'
+        globals()['trailing_dividend_yield']=fixture
+        info={'financialCurrency':'EUR'}
+        quick={'currency':'SEK'}
+        model={'price':11.10}
+        assert probe_dividend_yield_present('STOR-B.ST',info,quick,model)
+        assert not probe_dividend_yield_present('STOR-B.ST',info,quick,{**model,'r12_integrity_block':True})
+        assert not probe_dividend_yield_present('STOR-B.ST',{**info,'_r12_integrity_rejected':True},quick,model)
+    finally:
+        globals()['trailing_dividend_yield']=original
     # Diagnostic labels must distinguish zero from missing, and stale data from
     # a current period that the model did not actually consume.
     record={'report_End_Date':'2026-09-30','currency':'SEK','ebita':0,
@@ -989,7 +1015,7 @@ if __name__=='__main__':
             print(symbol,'annual',len(annual_records),'R12',len(trailing),'prices',len(hist),
                   'report currency',info.get('financialCurrency'),'listing currency',info.get('currency'),
                   'EPS present',numeric(info.get('trailingEps')) is not None,'P/E present',numeric(model.get('pe_ttm')) is not None,
-                  'dividend yield present',trailing_dividend_yield(symbol,info.get('currentPrice')) is not None,
+                  'dividend yield present',probe_dividend_yield_present(symbol,info,quick,model),
                   'report source',info.get('_report_source'),'market cap present',info.get('_cap_verified'),'profile',model.get('profile'),
                   'model names',list(model.get('models',{})),'issue count',len(model.get('missing',[])),'provider error labels',list(errors),
                   flush=True)
