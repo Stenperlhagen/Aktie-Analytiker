@@ -2672,6 +2672,29 @@ def systemair_r12_cash_reference(record, period):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='SVIK.ST':
+        # Q3 2026 pp. 1, 11: consolidated SEK m. FY2025 + 9M2026 - 9M2025.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-923.7)>0.3) or
+            (net_sales is not None and abs(net_sales-923.7)>0.3) or
+            ebit is None or abs(ebit-47.2)>0.3 or
+            ocf is None or abs(ocf-7.3)>0.3):
+            return None
+        tax=0.206
+        noncash=10.7+26.6-2.1
+        wc=69.7-85.8-36.1
+        cash_ppe=27.4+21.3-17.6
+        return {'fcff':(47.2*(1-tax)+noncash+wc-cash_ppe)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://mb.cision.com/Main/4019/4414238/4335453.pdf',),
+                'fcff_note':'Studsvik R12: negativ historisk FCFF-indikation med modellskatt 20,6 %, rapporterat EBIT, samlade icke-kassaposter, rörelsekapital och rapporterade kontanta materiella investeringar. Ingen separat kontant immateriell investering redovisas i kassaflödesanalysen. Exkluderar företagsförvärv, finansiella tillgångar, ränta och betald skatt. Inte normaliserad prognos: KNXT, avvecklingsfond och avsättningar, leasing och kundförskott måste avstämmas. Ingen EBITA härleds från icke-kassaposter.'}
+
     if symbol=='SECT-B.ST':
         # Official six-month 2026/27 report pp. 14 and 16, SEK thousands.
         # R12 = FY2025/26 + H1 2026/27 - H1 2025/26 (October interim period-end).
@@ -5262,6 +5285,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if symbol=='SECT-B.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
     if symbol=='GRNG.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
     if symbol=='GARO.ST': return None  # Entity wind-down, impairment and normalized cash-flow basis unresolved.
+    if symbol=='SVIK.ST': return None  # KNXT, decommissioning fund/provisions and lease bridge unresolved.
     if symbol=='OEM-B.ST' and nci is None: return None
     if None in (cap,rate,net,earnings) or min(cap,rate,earnings)<=0: return None
     if nci is not None and nci<0: return None
@@ -5935,6 +5959,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Ericsson: verifiera separat immateriell amortering, pensionsåtaganden, leasing, rörelsekapital och normaliserade investeringar före riktkurs.')
             if symbol=='SECT-B.ST':
                 audit.append('Sectra: separat immateriell amortering, leasing, minoritetsintressen, kundförskott och normaliserade incitamentskostnader måste avstämmas före riktkurs.')
+            if symbol=='SVIK.ST':
+                audit.append('Studsvik: KNXT-förvärv, avvecklingsfond och tillhörande avsättningar, leasing och normaliserade kundförskott måste avstämmas före riktkurs.')
             if symbol=='GRNG.ST':
                 audit.append('Gränges: negativ historisk FCFF, normaliserat rörelsekapital, leasing, minoritetsintressen och intressebolag måste avstämmas före riktkurs.')
             if symbol=='MIPS.ST':
@@ -6064,6 +6090,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # AcadeMedia lease investment and acquisition-adjusted cash flow not reconciled.
             if symbol=='SECT-B.ST':
                 adjusted_debt=None  # Sectra NCI, leases and nonoperating investments not reconciled.
+            if symbol=='SVIK.ST':
+                adjusted_debt=None  # Studsvik acquisition, decommissioning obligations and lease bridge not reconciled.
             if symbol=='GRNG.ST':
                 adjusted_debt=None  # Granges NCI, leases and nonoperating investments not reconciled.
             if symbol=='GARO.ST':
