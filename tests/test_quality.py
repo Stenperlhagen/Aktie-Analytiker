@@ -523,6 +523,26 @@ class QualityTests(unittest.TestCase):
                 self.assertIn("fyrfältsmatch",error)
                 self.assertEqual(session.get.call_count,1)
                 sleep.assert_not_called()
+                # A verified identity with an incomplete quote is retried once.
+                for incomplete in ({}, {"last":100}, {"updated":payload["quote"]["updated"]}):
+                    session.get.reset_mock(side_effect=True)
+                    sleep.reset_mock()
+                    session.get.side_effect=[response(200,{**payload,"quote":incomplete}),response(200,payload)]
+                    result,error=calc("ABC-B.ST")
+                    self.assertEqual(error,"")
+                    self.assertEqual(result["price"],100)
+                    self.assertEqual(session.get.call_count,2)
+                    sleep.assert_called_once_with(1)
+                for bad in ({**payload,"listing":{**payload["listing"],"tickerSymbol":"ABC A"}},
+                            {**payload,"quote":{"last":100}},
+                            {**payload,"quote":{"last":100,"updated":1}}):
+                    session.get.reset_mock(side_effect=True)
+                    session.get.side_effect=[response(200,{**payload,"quote":{}}),response(200,bad)]
+                    result,error=calc("ABC-B.ST")
+                    self.assertEqual(error,"")
+                    self.assertTrue(result["verified"])
+                    self.assertIsNone(result["price"])
+                    self.assertEqual(session.get.call_count,2)
 
     def test_normalised_profit_reserve_requires_consecutive_current_annual_common_profit(self):
         ns={"pd":pd,"math":math,"re":re}
