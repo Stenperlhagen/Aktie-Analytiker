@@ -3249,6 +3249,29 @@ class QualityTests(unittest.TestCase):
         reason=load_function("overview_ebita_block_reason",ns)
         self.assertIsNotNone(reason("KAR.ST",{}))
 
+    def test_mycronic_r12_filing_fcff_is_historical_not_ebita(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":9297,"net_Sales":9297,
+                "operating_Income":2587,"cash_Flow_From_Operating_Activities":2412}
+        end="2026-09-30"
+        result=calc("MYCR.ST",record,end)
+        self.assertAlmostEqual(result["fcff"],1922.078e6,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertEqual(len(result["sources"]),2)
+        self.assertNotIn("value",result)
+        self.assertNotIn("net_debt",result)
+        for key,value in (("currency","EUR"),("revenues",7938),
+                          ("net_Sales",7938),("operating_Income",2710),
+                          ("cash_Flow_From_Operating_Activities",1407)):
+            self.assertIsNone(calc("MYCR.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("MYCR.ST",record,"2026-06-30"))
+        self.assertIsNone(market_ev("MYCR.ST",40e9,1,-2856e6,2710e6))
+        self.assertIn("adjusted_debt=None  # Mycronic:",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
