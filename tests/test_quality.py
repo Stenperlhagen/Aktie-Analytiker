@@ -17,6 +17,27 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_bank_overview_labels_and_dated_pb(self):
+        ns={"pd":pd,"math":math,"re":re,"fx_rate":lambda source,dest:10 if (source,dest)==("EUR","SEK") else 1}
+        for name in ("numeric","matched_annual_bank_roe"):
+            load_function(name,ns)
+        label=load_function("bank_overview_label",ns)
+        for raw,expected in (("EBITA (MSEK)","EBITA"),("EBITA","EBITA"),("EBITA (rapportperiod)","EBITA"),("Nettoskuld/EBITDA (R12 2026-09-30)","Nettoskuld/EBITDA"),("EV/EBITA (R12)","EV/EBITA"),("Operativt kassaflöde (MEUR)","Operativt kassaflöde"),("Rörelsemarginal","Rörelsemarginal")):
+            self.assertEqual(label(raw),expected)
+        pb=load_function("bank_overview_pb",ns)
+        dates=pd.to_datetime(["2025-12-31","2024-12-31"])
+        fin=pd.DataFrame([[30,20]],index=["Net Income Common Stockholders"],columns=dates)
+        balance=pd.DataFrame([[100,80]],index=["Common Stock Equity"],columns=dates)
+        verified={"_cap_verified":True,"_capital_structure_verified":True}
+        self.assertEqual(pb(fin,balance,2000,"EUR","SEK",verified,"2026-12-05"),(2.0,"2025-12-31"))
+        self.assertEqual(pb(fin,balance,200,"SEK","SEK",verified,"2026-12-05"),(2.0,"2025-12-31"))
+        self.assertEqual(pb(fin,balance,2000,"EUR","SEK",{},"2026-12-05"),(None,None))
+        self.assertEqual(pb(fin,balance,2000,"EUR","SEK",verified,"2027-12-05"),(None,None))
+        self.assertEqual(pb(fin,balance.rename(index={"Common Stock Equity":"Stockholders Equity"}),2000,"EUR","SEK",verified,"2026-12-05"),(None,None))
+        self.assertEqual(pb(fin,balance,2000,None,"SEK",verified,"2026-12-05"),(None,None))
+        self.assertIn("pb,pb_period=bank_overview_pb(fin,balance,market_cap,report_ccy,quote_ccy,info)",SOURCE)
+        self.assertIn("replacements.get(bank_overview_label(label),(label,value))",SOURCE)
+
     def test_overview_leverage_prefers_dated_primary_report_and_rejects_undated_kpi(self):
         ns={"pd":pd,"math":math,"re":re}
         for name in ("numeric","bd_field","overview_current_report"):
