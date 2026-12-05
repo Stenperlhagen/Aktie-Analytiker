@@ -590,11 +590,17 @@ def tests():
     score,items,coverage=investment_score(v,info)
     assert score is None or 0<=score<=100
     assert 0<=coverage<=100
+    now=pd.Timestamp.now(tz='UTC').normalize()
+    eps_current=str((now-pd.Timedelta(days=30)).date())
     for eps,expected in [(5,20),(-5,-20),(0,None)]:
         for eps_currency in ('SEK','EUR',None):
-            result=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials','trailingEps':eps,'_eps_currency':eps_currency},fin,cash,balance,{},pd.DataFrame())
-            assert result.get('pe_ttm')==(expected if eps_currency=='SEK' else None), (eps,eps_currency,result.get('pe_ttm'))
-            assert result.get('pe_zero')==(eps==0 and eps_currency=='SEK')
+            for eps_period in (eps_current,None,'invalid',str((now-pd.Timedelta(days=181)).date()),str((now+pd.Timedelta(days=1)).date())):
+                valid=eps_currency=='SEK' and eps_period==eps_current
+                result=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials','trailingEps':eps,'_eps_currency':eps_currency,'_eps_period':eps_period},fin,cash,balance,{},pd.DataFrame())
+                assert result.get('pe_ttm')==(expected if valid else None), (eps,eps_currency,eps_period,result.get('pe_ttm'))
+                assert result.get('pe_zero')==(eps==0 and valid)
+    rejected_eps=valuation_engine('VOLO-TEST.ST',{**info,'sector':'Industrials','trailingEps':5,'_eps_currency':'SEK','_eps_period':eps_current,'_r12_integrity_rejected':True},fin,cash,balance,{},pd.DataFrame())
+    assert rejected_eps.get('pe_ttm') is None and rejected_eps.get('pe_period') is None
     q=pd.Timestamp('2024-12-31')
     bank_fin=pd.DataFrame({p:[150e6],q:[120e6]},index=['Net Income Common Stockholders'])
     bank_balance=pd.DataFrame({p:[1100e6],q:[900e6]},index=['Common Stock Equity'])
