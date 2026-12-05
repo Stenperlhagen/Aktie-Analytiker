@@ -7310,6 +7310,36 @@ def bank_overview_label(label):
         return 'Nettoskuld/EBITDA'
     return re.sub(r' \(M[A-Z]{3}\)$','',label)
 
+def bank_record_period(record, report_currency, today=None):
+    """Reject undated, future, stale or currency-mismatched bank records."""
+    if not isinstance(record,dict) or not report_currency:
+        return None
+    period=record.get('period_end_date')
+    if not isinstance(period,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',period):
+        return None
+    if not overview_current_report(report_currency,str(record.get('currency') or '').upper(),period,today):
+        return None
+    return period
+
+def bank_q3_2026_snapshot(symbol,report_currency,today=None):
+    """Issuer-sourced Q3 metrics in percent, with explicit quarter and report currency."""
+    data={
+        'AVARDA.ST':('SEK',33.2,12.5,5.1,'https://mb.cision.com/Main/13973/4408388/4316442.pdf'),
+        'SWED-A.ST':('SEK',41,17.2,-0.14,'https://www.swedbank.com/sv/newsroom/press-releases.details.swedbanks-del%C3%A5rsrapport-f%C3%B6r-det-tredje-kvartalet-2026.2474B086DD91E0C6.html'),
+        'SHB-A.ST':('SEK',42.3,17.0,0.00,'https://attachment.news.eu.nasdaq.com/add2c43eefb1e5ce16ac2dbb9f69d0e42'),
+        'SHB-B.ST':('SEK',42.3,17.0,0.00,'https://attachment.news.eu.nasdaq.com/add2c43eefb1e5ce16ac2dbb9f69d0e42'),
+        # SEB: operating expenses / operating income; the press release
+        # confirms CET1 but not the credit-loss ratio denominator.
+        'SEB-A.ST':('SEK',8178/18626*100,17.1,None,'https://sebgroup.com/sv/press/pressmeddelanden/2026/sebs-resultat-for-tredje-kvartalet-2026'),
+        'SEB-C.ST':('SEK',8178/18626*100,17.1,None,'https://sebgroup.com/sv/press/pressmeddelanden/2026/sebs-resultat-for-tredje-kvartalet-2026'),
+        # Nordea including regulatory fees; 7 basis points = 0.07 percent.
+        'NDA-SE.ST':('EUR',45.6,15.8,0.07,'https://www.nordea.com/en/press/2026-10-15/third-quarter-results-2026')
+    }
+    entry=data.get(symbol)
+    if not entry or not overview_current_report(report_currency,entry[0],'2026-09-30',today):
+        return None
+    return {'period':'2026-09-30','ki':entry[1],'cet1':entry[2],'credit_loss':entry[3],'source':entry[4]}
+
 def bank_overview_pb(fin,balance,market_cap,report_currency,trade_currency,info,as_of=None):
     """P/B from matched common-equity balance and verified market cap, not undated KPI."""
     if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
@@ -7397,6 +7427,9 @@ if valuation_result.get('category') in ('Investmentbolag / kapitalförvaltning',
 if valuation_result.get('category')=='Bank / finansiella tjänster':
     bank_periods=sorted(fin.columns,reverse=True)
     bp=bank_periods[0] if bank_periods else None
+    bp_date=pd.to_datetime(bp,errors='coerce',utc=True) if bp is not None else pd.NaT
+    if not report_ccy or pd.isna(bp_date) or not 0<=(pd.Timestamp.now(tz='UTC').normalize()-bp_date.normalize()).days<=455:
+        bp=None
     interest=_annual_balance_value(fin,['Net Interest Income','Net Interest Revenue'],bp)
     bank_income=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],bp)
     expenses=_annual_balance_value(fin,['Non Interest Expense','Noninterest Expense'],bp)
@@ -7407,37 +7440,31 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
     cet1_capital=None
     cet1_rwa=None
     cet1_candidates=[]
+    cet1_period=None
     for period in sorted(balance.columns,reverse=True):
+        if not overview_current_report(report_ccy,report_ccy,str(period)[:10]): continue
         capital=_annual_balance_value(balance,['Common Equity Tier 1 Capital','CET1 Capital'],period)
         rwa=_annual_balance_value(balance,['Risk Weighted Assets','Total Risk Weighted Assets','Total Risk Exposure Amount'],period)
-        if capital is not None and rwa is not None and capital>0 and rwa>0:
-            cet1_candidates.append((str(period)[:10],0,capital/rwa*100,capital,rwa,'Börsdata balansdata'))
+        if capital is not None and rwa is not None and 0<capital<=rwa:
+            cet1_candidates.append((str(period)[:10],0,capital/rwa*100,capital,rwa,'Matchad årsbalans'))
     for record in roic_balance:
-        period=str(record.get('period_end_date') or '')[:10]
+        period=bank_record_period(record,report_ccy)
         if not period: continue
         capital=_record_number(record,('common_equity_tier_1_capital','cet1_capital','bs_common_equity_tier_1_capital'))
         rwa=_record_number(record,('risk_weighted_assets','total_risk_exposure_amount','bs_risk_weighted_assets'))
         ratio=_record_number(record,('cet1_ratio_pct','common_equity_tier_1_ratio_pct'))
         if ratio is not None and 0<ratio<=100:
             cet1_candidates.append((period,2,ratio,None,None,'ROIC rapporterad CET1'))
-        if capital is not None and rwa is not None and capital>0 and rwa>0:
+        if capital is not None and rwa is not None and 0<capital<=rwa:
             cet1_candidates.append((period,1,capital/rwa*100,capital,rwa,'ROIC beräknad CET1'))
     if cet1_candidates:
         period,priority,cet1,cet1_capital,cet1_rwa,source=max(cet1_candidates,key=lambda x:(x[0],x[1]))
         cet1_source=source+' '+period
+        cet1_period=period
     credit_loss=None
-    if _roic_income:
-        bank_record=_roic_income[0]
-        if interest is None: interest=_record_number(bank_record,('is_net_interest_income','net_interest_income'))
-    bank_report_data={
-        'AVARDA.ST':(33.2,12.5,5.1,'https://mb.cision.com/Main/13973/4408388/4316442.pdf'),
-        'SWED-A.ST':(41,17.2,-0.14,'https://attachment.news.eu.nasdaq.com/a7ccb71a59ee3022b10abee8da70da6a3'),
-        'SHB-A.ST':(42.3,17.0,0.00,'https://attachment.news.eu.nasdaq.com/add2c43eefb1e5ce16ac2dbb9f69d0e42'),
-        'SHB-B.ST':(42.3,17.0,0.00,'https://attachment.news.eu.nasdaq.com/add2c43eefb1e5ce16ac2dbb9f69d0e42'),
-        'SEB-A.ST':(44,17.1,0.02,'https://www.realtid.se/bors-finans/bank-fintech/storbankerna-backar-nischbankerna-rusar-sa-gick-bankerna-i-q3/'),
-        'SEB-C.ST':(44,17.1,0.02,'https://www.realtid.se/bors-finans/bank-fintech/storbankerna-backar-nischbankerna-rusar-sa-gick-bankerna-i-q3/'),
-        'NDA-SE.ST':(46,15.8,0.07,'https://www.realtid.se/bors-finans/bank-fintech/storbankerna-backar-nischbankerna-rusar-sa-gick-bankerna-i-q3/')
-    }
+    credit_loss_period=None
+    ki_period=str(bp)[:10] if ki is not None and bp is not None else None
+    ki_label='K/I-tal (helår '+ki_period+')' if ki_period else 'K/I-tal'
     @st.cache_data(ttl=21600,show_spinner=False)
     def live_swedbank_metrics():
         import re
@@ -7461,35 +7488,57 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
             return None
     # Explicit unit-bearing fields only; no inferred credit loss or capital ratios.
     for record in sorted(_roic_income,key=lambda x:str(x.get('period_end_date') or ''),reverse=True):
+        period=bank_record_period(record,report_ccy)
+        if not period: continue
         reported_ki=_record_number(record,('cost_income_ratio_pct','cost_to_income_ratio_pct'))
         reported_loss=_record_number(record,('credit_loss_ratio_pct','net_loan_loss_ratio_pct','net_ecl_level_pct'))
         if reported_loss is None:
             bp_loss=_record_number(record,('loan_loss_ratio_bps','credit_loss_ratio_bps'))
             if bp_loss is not None: reported_loss=bp_loss/100
-        if ki is None and reported_ki is not None and 0<reported_ki<200: ki=reported_ki
-        if credit_loss is None and reported_loss is not None and abs(reported_loss)<100: credit_loss=reported_loss
-        if ki is not None and credit_loss is not None: break
-    ki_label='K/I-tal (helår)'
-    if ticker in bank_report_data and 0<=(pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
-        ki,cet1,credit_loss,bank_url=bank_report_data[ticker]
-        ki_label='K/I-tal (Q3 2026)'
-        cet1_source=None
-        st.caption('Banknyckeltal Q3 2026: [Källa]('+bank_url+'). Kreditförlustnivå enligt rapportens definition.')
+        if (ki_period is None or period>ki_period) and reported_ki is not None and 0<reported_ki<200:
+            ki=reported_ki
+            ki_period=period
+            ki_label='K/I-tal (periodslut '+period+')'
+        if credit_loss is None and reported_loss is not None and abs(reported_loss)<100:
+            credit_loss=reported_loss
+            credit_loss_period=period
+    snapshot=bank_q3_2026_snapshot(ticker,report_ccy)
+    if snapshot:
+        period=snapshot['period']
+        if ki_period is None or period>=ki_period:
+            ki=snapshot['ki']
+            ki_period=period
+            ki_label='K/I-tal (Q3 2026)'
+        if cet1_period is None or period>=cet1_period:
+            cet1=snapshot['cet1']
+            cet1_period=period
+            cet1_source=None
+        if credit_loss_period is None or period>=credit_loss_period:
+            # Do not silently substitute an unverified loss ratio for a missing issuer value.
+            credit_loss=snapshot['credit_loss']
+            credit_loss_period=period if credit_loss is not None else None
+        st.caption('Banknyckeltal Q3 2026: [Källa]('+snapshot['source']+'). Kreditförlustnivå enligt rapportens definition.')
     if ticker=='SWED-A.ST':
         live=live_swedbank_metrics()
         if live:
             live_ki,live_cet1,live_loss,live_period,live_url=live
-            if (int(live_period[-4:]),int(live_period[1])) >= (2026,3):
-                ki,cet1,credit_loss=live_ki,live_cet1,live_loss
-                ki_label='K/I-tal ('+live_period+')'
-                cet1_source=None
+            end=pd.Period(year=int(live_period[-4:]),quarter=int(live_period[1]),freq='Q').end_time.date().isoformat()
+            if end>='2026-09-30' and overview_current_report(report_ccy,'SEK',end):
+                if ki_period is None or end>=ki_period:
+                    ki,ki_period=live_ki,end
+                    ki_label='K/I-tal ('+live_period+')'
+                if cet1_period is None or end>=cet1_period:
+                    cet1,cet1_period=live_cet1,end
+                    cet1_source=None
+                if credit_loss_period is None or end>=credit_loss_period:
+                    credit_loss,credit_loss_period=live_loss,end
                 st.caption('Automatiskt hämtade banknyckeltal '+live_period+' – [Swedbank IR]('+live_url+').')
     replacements={
-        'EBITA':money_metric('Räntenetto (helår)',interest),
+        'EBITA':money_metric('Räntenetto (helår '+str(bp)[:10]+')' if bp is not None else 'Räntenetto',interest),
         'EBITA (värderingsperiod)':('Räntenetto (helår)',show(interest/1e6,' M',0) if interest is not None else 'Saknas'),
         'EV/EBITA':('P/B-tal'+(' ('+pb_period+')' if pb_period else ''),show(pb,'×',2)),
-        'Nettoskuld/EBITDA':('Kärnprimärkapitalrelation (CET1)',show(cet1,' %',1)),
-        'Operativt kassaflöde':('Kreditförlustnivå',show(credit_loss,' %',2)),
+        'Nettoskuld/EBITDA':('CET1'+(' ('+cet1_period+')' if cet1_period else ''),show(cet1,' %',1)),
+        'Operativt kassaflöde':('Kreditförlustnivå'+(' ('+credit_loss_period+')' if credit_loss_period else ''),show(credit_loss,' %',2)),
         'Rörelsemarginal':(ki_label,show(ki,' %',1))
     }
     overview_items=[replacements.get(bank_overview_label(label),(label,value)) for label,value in overview_items]
