@@ -1623,15 +1623,39 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(numeric("0.97"), 0.97)
 
     def test_dividend_yield(self):
-        records=[{'currency':'SEK','dividend':0.11}]
-        calc=load_function("trailing_dividend_yield",{"borsapi_key":lambda:'fixture',"borsapi_r12_records":lambda *args:records,"bd_field":lambda r,k:r.get(k),"fx_rate":lambda source,dest:1 if source==dest else 11 if source=="EUR" and dest=="SEK" else None})
-        self.assertAlmostEqual(calc("STOR-B.ST",11.10),0.11/11.10*100)
+        records=[{'currency':'SEK','dividend':0.11,'report_End_Date':'2026-09-30'}]
+        ns={"pd":pd,"math":math,"borsapi_key":lambda:'fixture',"borsapi_r12_records":lambda *args:records,"bd_field":lambda r,k:r.get(k),"fx_rate":lambda source,dest:1 if source==dest else 11 if source=="EUR" and dest=="SEK" else None}
+        load_function("numeric",ns)
+        load_function("overview_current_report",ns)
+        calc=load_function("trailing_dividend_yield",ns)
+        def run(report="SEK",trade="SEK",price=11.10,ticker="STOR-B.ST"):
+            return calc(ticker,price,report,trade,"2026-12-05")
+        self.assertAlmostEqual(run()[0],0.11/11.10*100)
+        self.assertEqual(run()[1],"2026-09-30")
         records[0]['currency']='EUR'
-        self.assertAlmostEqual(calc("STOR-B.ST",11.10),0.11*11/11.10*100)
+        self.assertAlmostEqual(run("EUR")[0],0.11*11/11.10*100)
+        self.assertEqual(run(),(None,None))
+        self.assertEqual(run("EUR","DKK"),(None,None))
+        self.assertEqual(run("EUR",price=0),(None,None))
+        self.assertEqual(run("EUR",price=-1),(None,None))
+        self.assertEqual(run("EUR",price=float("nan")),(None,None))
+        for date in (None,"2025-12-31","2027-01-01","bad-date"):
+            records[0]['report_End_Date']=date
+            self.assertEqual(run("EUR"),(None,None))
+        records[0]['report_End_Date']="2026-09-30"
+        records[0]['reportEndDate']="2026-06-30"
+        self.assertEqual(run("EUR"),(None,None))
+        records[0].pop('reportEndDate')
+        records[0]['dividend']=0
+        self.assertEqual(run("EUR"),(0.0,"2026-09-30"))
+        records[0]['dividend']=-1
+        self.assertEqual(run("EUR"),(None,None))
+        records[0]['dividend']=0.11
         records[0]['currency']='XXX'
-        self.assertIsNone(calc("STOR-B.ST",11.10))
-        self.assertIsNone(calc("STOR-B.ST", 0))
-        self.assertIsNone(calc("STOR-B.ST", -1))
+        self.assertEqual(run("XXX"),(None,None))
+        self.assertIn("dividend_yield,dividend_period=trailing_dividend_yield(ticker,valuation_price,report_ccy,quote_ccy)",SOURCE)
+        self.assertIn("dy,dy_period=dividend_yield,dividend_period",SOURCE)
+        self.assertNotIn("bd_div*rate/valuation_price",SOURCE)
 
     def test_no_ambiguous_yield_field(self):
         self.assertNotIn("dividend_yield = val(info,'dividendYield')", SOURCE)
