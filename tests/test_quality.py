@@ -17,6 +17,39 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_bank_records_require_current_report_currency_and_issuer_quarter(self):
+        ns={"pd":pd,"math":math,"re":re}
+        load_function("overview_current_report",ns)
+        period=load_function("bank_record_period",ns)
+        snapshot=load_function("bank_q3_2026_snapshot",ns)
+        today="2026-12-05"
+        row={"period_end_date":"2026-09-30","currency":"SEK"}
+        self.assertEqual(period(row,"SEK",today),"2026-09-30")
+        for bad in (None,"invalid","2026-12-31","2026-03-31","2026-09-30T00:00:00",20260930):
+            self.assertIsNone(period({**row,"period_end_date":bad},"SEK",today))
+        self.assertIsNone(period(row,"EUR",today))
+        self.assertIsNone(period({**row,"currency":None},"SEK",today))
+        nordea=snapshot("NDA-SE.ST","EUR",today)
+        self.assertEqual((nordea["ki"],nordea["cet1"],nordea["credit_loss"]),(45.6,15.8,0.07))
+        self.assertTrue(nordea["source"].startswith("https://www.nordea.com/"))
+        self.assertIsNone(snapshot("NDA-SE.ST","SEK",today))
+        self.assertIsNone(snapshot("NDA-SE.ST","EUR","2026-09-29"))
+        self.assertIsNone(snapshot("NDA-SE.ST","EUR","2027-04-01"))
+        self.assertIsNone(snapshot("OTHER.ST","SEK",today))
+        for symbol in ("SEB-A.ST","SEB-C.ST"):
+            seb=snapshot(symbol,"SEK",today)
+            self.assertAlmostEqual(seb["ki"],8178/18626*100)
+            self.assertEqual(seb["cet1"],17.1)
+            self.assertIsNone(seb["credit_loss"])
+            self.assertTrue(seb["source"].startswith("https://sebgroup.com/"))
+        self.assertEqual(snapshot("SHB-A.ST","SEK",today)["credit_loss"],0.0)
+        self.assertIn("period=bank_record_period(record,report_ccy)",SOURCE)
+        self.assertIn("period>=cet1_period",SOURCE)
+        self.assertIn("overview_current_report(report_ccy,'SEK',end)",SOURCE)
+        self.assertNotIn("interest=_record_number(bank_record",SOURCE)
+        self.assertNotIn("bank_report_data=",SOURCE)
+
+
     def test_bank_overview_labels_and_dated_pb(self):
         ns={"pd":pd,"math":math,"re":re,"fx_rate":lambda source,dest:10 if (source,dest)==("EUR","SEK") else 1}
         for name in ("numeric","matched_annual_bank_roe"):
