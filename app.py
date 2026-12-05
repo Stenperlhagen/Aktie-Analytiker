@@ -5385,6 +5385,20 @@ def overview_current_report(report_currency, expected_currency, period, today=No
     now=pd.to_datetime(today if today is not None else pd.Timestamp.now(),errors='coerce',utc=True)
     return bool(not pd.isna(date) and not pd.isna(now) and 0<=(now.normalize()-date.normalize()).days<=180)
 
+def overview_r12_leverage(record, report_currency, today=None):
+    """Same-record reported net debt / positive EBITDA; not the EV debt bridge."""
+    if not isinstance(record,dict): return None
+    currency=str(record.get('currency') or '').upper()
+    dates=[pd.to_datetime(record[k],errors='coerce',utc=True)
+           for k in ('report_End_Date','reportEndDate') if record.get(k) is not None]
+    if not dates or any(pd.isna(d) for d in dates) or len({d.normalize() for d in dates})!=1:
+        return None
+    if not overview_current_report(report_currency,currency,dates[0],today): return None
+    debt,earnings=bd_field(record,'net_Debt'),bd_field(record,'ebitda')
+    if debt is None or earnings is None or earnings<=0: return None
+    result=debt/earnings
+    return (result,dates[0].date().isoformat()) if math.isfinite(result) else None
+
 def overview_matched_r12_ebita(valuation, report_currency, period, today=None):
     """Only show R12 EBITA already reconciled by the shared valuation engine."""
     evidence=valuation.get('r12_ebita_evidence') or {}
@@ -6890,6 +6904,7 @@ equity_reported = statement_value(balance,['Stockholders Equity','Common Stock E
 roe_overview=None
 margin=None
 netdebt_ebitda=None
+leverage_period=None
 sales_growth_pct=None
 if report_ccy and fin is not None and not fin.empty:
     periods=sorted(fin.columns,key=lambda x:pd.Timestamp(x),reverse=True)
@@ -6906,8 +6921,10 @@ if report_ccy and fin is not None and not fin.empty:
         gross=_annual_balance_value(balance,['Total Debt'],p)
         liquid=_annual_balance_value(balance,['Cash And Cash Equivalents'],p)
         if gross is not None and liquid is not None: annual_debt=gross-liquid
-    if annual_ebitda is not None and annual_ebitda>0 and annual_debt is not None:
+    if annual_ebitda is not None and annual_ebitda>0 and annual_debt is not None and 0<=(pd.Timestamp.now().date()-pd.Timestamp(p).date()).days<=550:
         netdebt_ebitda=annual_debt/annual_ebitda
+        if not math.isfinite(netdebt_ebitda): netdebt_ebitda=None
+        else: leverage_period=str(pd.Timestamp(p).date())
     if prev is not None and 330<=(pd.Timestamp(p)-pd.Timestamp(prev)).days<=400:
         prior_rev=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],prev)
         if rev is not None and prior_rev is not None and prior_rev>0: sales_growth_pct=(rev/prior_rev-1)*100
@@ -7060,6 +7077,7 @@ if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and overview_current_report(report_c
     # Market capitalization and P/E remain governed by their shared checks.
     st.caption('Wästbygg: rapporterade R12-värden per 2026-09-30. [Delårsrapport](https://storage.mfn.se/483f4127-3e38-4f38-8898-fd6d6f348c61/delarsrapport-q3-2026-sv.pdf). Aktieantal 175 988 388 och nettoskuld 72 M inkluderar genomförd emission.')
     netdebt_ebitda=None
+    leverage_period=None
 # Börsdata R12 overrides only directly supported, comparable metrics.
 # A rejected R12 must not reappear via an independent overview read.
 bd_overview=[] if valuation_result.get('r12_integrity_block') else borsapi_r12_records(ticker,borsapi_key())
@@ -7108,9 +7126,10 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
         am=_annual_balance_value(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
         if am is None: am=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
         if ea is None and e is not None and am is not None: ea=e+abs(am)
-        if netdebt_ebitda is None and d is not None and ed is not None and ed>0:
+        if netdebt_ebitda is None and period==max(fin.columns) and d is not None and ed is not None and ed>0 and 0<=(pd.Timestamp.now().date()-pd.Timestamp(period).date()).days<=550:
             netdebt_ebitda=d/ed
-            st.caption('Nettoskuld/EBITDA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
+            if not math.isfinite(netdebt_ebitda): netdebt_ebitda=None
+            else: leverage_period=str(pd.Timestamp(period).date())
         annual_ebita_selected=not ebita_block_reason and ebita is None and ea is not None
         if annual_ebita_selected:
             ebita=ea
@@ -7122,16 +7141,21 @@ if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade lä
                 if ev_ebita is not None:
                     ev_ebita_source='Matchad årsrapport '+str(period)[:10]+'; '+report_ccy
         if ebita is not None and ev_ebita is not None and netdebt_ebitda is not None: break
-if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and borsapi_key() and not valuation_result.get('r12_integrity_block') and netdebt_ebitda is None:
-    bd_kpis,bd_kpi_error=borsapi_debt_ebitda_map(borsapi_key())
-    bd_identity,_=borsapi_instrument(ticker,borsapi_key())
-    bd_ratio=bd_kpis.get(str(bd_identity.get('instrument_id')))
-    if bd_ratio is not None:
-        netdebt_ebitda=bd_ratio
-        st.caption('Nettoskuld/EBITDA: Börsdata senaste nyckeltalsvärde; separat leverantörsuppgift utan verifierat rapportdatum.')
-    else:
-        with st.expander('Börsdata – nyckeltalstäckning'):
-            st.caption(bd_kpi_error or 'Nettoskuld/EBITDA saknas för matchat instrument i nyckeltalssvaret.')
+# Prioritize the dated primary R12 report, not the undated KPI endpoint.
+if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
+    # Historical statements are not comparable to the current group after these
+    # specific capital/scope events; do not present a leverage ratio as current.
+    if ticker in ('WBGR-B.ST','SLEEP.ST','CYNCA.ST','KAR.ST','VOLO.ST'):
+        netdebt_ebitda=leverage_period=None
+    elif not valuation_result.get('r12_integrity_block') and bd_overview:
+        leverage=overview_r12_leverage(bd_overview[0],report_ccy)
+        if leverage is not None:
+            netdebt_ebitda,period=leverage
+            leverage_period='R12 '+period
+    if not valuation_result.get('r12_integrity_block') and netdebt_ebitda is None:
+        st.caption('Nettoskuld/EBITDA: jämförbart daterat rapportunderlag saknas.')
+    elif netdebt_ebitda is not None and leverage_period:
+        st.caption('Nettoskuld/EBITDA: '+leverage_period+' · '+report_ccy+' · rapporterad nettoskuld, inte modellens EV-brygga.')
 # Unreconciled PDF layout hits cannot be used for the financial overview.
 st.markdown('### Finansiell översikt')
 # Use the selected model's paired EBITA and net debt whenever they are available.
@@ -7263,7 +7287,7 @@ overview_items = [
     money_metric('Operativt kassaflöde',opcf),
     (pe_label,overview_pe_display(pe,valuation_result.get('pe_zero'),valuation_result.get('pe_nonpositive'),pe_source)),
     (ev_ebita_label,show(ev_ebita,'×',1) if ev_ebita is not None else 'Saknas'),
-    ('Nettoskuld/EBITDA',show(netdebt_ebitda,'×',2) if netdebt_ebitda is not None else 'Saknas'),
+    ('Nettoskuld/EBITDA'+(' ('+leverage_period+')' if leverage_period else ''),show(netdebt_ebitda,'×',2) if netdebt_ebitda is not None and leverage_period else 'Saknas'),
     ('Direktavkastning (12 mån)',show(dividend_yield,' %',1) if dividend_yield is not None else 'Saknas')
 ]
 # Sector-aware overview: do not present operating metrics as applicable to investment holdings.
