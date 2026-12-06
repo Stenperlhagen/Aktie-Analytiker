@@ -3635,6 +3635,24 @@ def official_r12_fcff(symbol, record, period):
                          'skattetvist, leasing och förvärv måste beaktas i prognosen. Separat EBITA ej härledd.')}
 
 def abb_r12_ebita(symbol, record, period):
+    if symbol=='NCC-B.ST':
+        # Q3 2026 pp. 2, 20, 26: IFRS 5 continuing operations, SEK m.
+        # Note 2 is referenced by continuing production/admin expenses.
+        # Exclude separate impairment (note 3) and comparability adjustments.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        if ((sales is None and net_sales is None) or
+            (sales is not None and abs(sales-41613)>1.0) or
+            (net_sales is not None and abs(net_sales-41613)>1.0) or
+            ebit is None or abs(ebit-(-395))>1.0):
+            return None
+        return {'value':(-395+137)*1e6,'ebita_tolerance':1e6,
+                'verified_net_sales':41613e6,
+                'sources':('https://www.ncc.com/siteassets/ir/interim-reports/interim-reports-2026/ncc-interim-report-q3-2026.pdf',),
+                'ebita_note':'NCC R12 kvarvarande verksamhet: EBIT -395 Mkr plus immateriell amortering 137 Mkr = EBITA -258 Mkr (not 2); separat nedskrivning 1 Mkr återläggs inte. Industry redovisas som avvecklad enligt IFRS 5. Koncernens kompletterande resultat och kassaflöde inkluderar Industry och får inte blandas med detta EBITA.'}
     if symbol=='NELLY.ST':
         # Nelly Q3 2026 and year-end 2025, original consolidated SEK m.
         # R12 = Q4 2025 + Jan-Sep 2026; only intangible amortisation.
@@ -5558,6 +5576,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     nci=numeric(minority)
     if minority is not None and nci is None: return None  # Invalid supplied NCI is not zero.
     if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','MYCR.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol=='NCC-B.ST': return None  # IFRS 5 Industry divestment: continuing EBITA and full group EV are different scopes.
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
     if symbol=='STG.CO': return None  # BREAK/Moro divestment closed after the balance date; post-sale EV bridge unresolved.
@@ -5592,6 +5611,8 @@ def overview_ebita_block_reason(symbol, valuation):
     """The overview must not resurrect operating metrics rejected by the current model."""
     if symbol=='CYNCA.ST':
         return 'IFRS 5: separat immateriell amortering för kvarvarande verksamhet ej verifierad.'
+    if symbol=='NCC-B.ST' and not valuation.get('r12_ebita_evidence'):
+        return 'IFRS 5: EBITA för kvarvarande verksamhet ej avstämt.'
     if symbol=='KAR.ST':
         return 'Avyttrad EHS-verksamhet och separat immateriell amortering för kvarvarande verksamhet ej avstämda.'
     if valuation.get('r12_ebita_conflict') is True or any(
@@ -6085,6 +6106,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             else:
                                 rebita=bridge.get('ebita')
                                 yahoo_ebita_used=rebita is not None
+                    if symbol=='NCC-B.ST' and not filing:
+                        # Only the explicitly reconciled continuing-scope EBITA may be shown.
+                        rebita=None
+                        r12_integrity_block=True
                     # PDF layout hits alone do not establish consolidated EBITA or reconcile sales and EBIT.
                     # Preserve matched evidence even if a separate annual model has more complete inputs.
                     if not primary_anchor_conflict and current_date and rccy and rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
@@ -6125,6 +6150,13 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if rfcff is None and symbol!='VOLO.ST' and bridge.get('fcff') is not None:
                         rfcff=bridge['fcff']
                         yahoo_fcff_used=True
+                    if symbol=='NCC-B.ST':
+                        # NCC note 1: the remaining consolidated cash-flow rows include both scopes.
+                        # Neither primary nor reserve flow components may be mixed with continuing EBIT.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
+                        rdebt=None
                     if symbol=='CYNCA.ST':
                         # The continuing-scope veto must run after every FCFF adapter.
                         # A generic filing or vendor bridge cannot restore mixed-scope cash flow.
@@ -6600,6 +6632,12 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
         out['models']={}
         out.pop('reverse_growth',None)
         out.setdefault('audit',[]).append('GARO: Entity avvecklas, Q3 innehåller nedskrivningar på 111,3 Mkr; normaliserad lönsamhet, leasing och FCFF efter omstrukturering måste verifieras före riktkurs.')
+    if symbol=='NCC-B.ST':
+        # Full group equity still includes Industry until closing. No blended
+        # model or annual P/E reserve until a two-scope SOTP is reconciled.
+        out['models']={}
+        out.pop('reverse_growth',None)
+        out.setdefault('audit',[]).append('NCC: Industry redovisas som avvecklad enligt IFRS 5; försäljningen förväntas slutföras andra halvåret 2027, villkorad av godkännande. Avstäm separat värde, nettoskuld, kassaflöden och kvarvarande verksamhet innan riktkurs.')
     if symbol=='SHOT.ST':
         # Also prevent the annual normalized-profit reserve from ignoring the Dalata transaction.
         out['models']={}
