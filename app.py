@@ -7130,52 +7130,62 @@ if free_cash_flow is None:
         free_cash_flow = operating_cash_reported - abs(capital_expenditure)
 net_income_reported = statement_value(fin,['Net Income','Net Income Common Stockholders'])
 equity_reported = statement_value(balance,['Stockholders Equity','Common Stock Equity'])
-# Annual ratios use a single matched fiscal period, not independently selected rows.
-roe_overview=None
-roe_overview_period=None
-margin=None
-netdebt_ebitda=None
-leverage_period=None
-sales_growth_pct=None
-if report_ccy and fin is not None and not fin.empty:
-    periods=sorted(fin.columns,key=lambda x:pd.Timestamp(x),reverse=True)
-    p=periods[0]
-    prev=periods[1] if len(periods)>1 else None
-    rev=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],p)
-    operating=_annual_balance_value(fin,['Operating Income','EBIT'],p)
-    revenue=rev
-    opcf=_annual_balance_value(cash,['Operating Cash Flow','Cash Flow From Continuing Operating Activities'],p)
-    if rev is not None and rev>0 and operating is not None: margin=operating/rev
-    annual_ebitda=_annual_balance_value(fin,['EBITDA'],p)
-    annual_debt=_annual_balance_value(balance,['Net Debt'],p)
-    if annual_debt is None:
-        gross=_annual_balance_value(balance,['Total Debt'],p)
-        liquid=_annual_balance_value(balance,['Cash And Cash Equivalents'],p)
-        if gross is not None and liquid is not None: annual_debt=gross-liquid
-    if annual_ebitda is not None and annual_ebitda>0 and annual_debt is not None and 0<=(pd.Timestamp.now().date()-pd.Timestamp(p).date()).days<=550:
-        netdebt_ebitda=annual_debt/annual_ebitda
-        if not math.isfinite(netdebt_ebitda): netdebt_ebitda=None
-        else: leverage_period=str(pd.Timestamp(p).date())
-    if prev is not None and 330<=(pd.Timestamp(p)-pd.Timestamp(prev)).days<=400:
-        prior_rev=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],prev)
-        if rev is not None and prior_rev is not None and prior_rev>0: sales_growth_pct=(rev/prior_rev-1)*100
-    # The primary total_Equity field describes group equity, not common equity.
-    # Only independently matched common-owner annual profit and equity support ROE.
+def annual_operating_overview(fin,cash,balance,report_currency,as_of=None):
+    """Use only the latest valid annual statements; keep each metric's period."""
+    result=dict(revenue=None,margin=None,opcf=None,growth=None,leverage=None,
+                income_period=None,cash_period=None,leverage_period=None)
+    p=matched_current_annual_period((fin,),report_currency,as_of)
+    c=matched_current_annual_period((cash,),report_currency,as_of)
+    b=matched_current_annual_period((fin,balance),report_currency,as_of)
+    if c is not None:
+        result['opcf']=_annual_balance_value(cash,['Operating Cash Flow','Cash Flow From Continuing Operating Activities'],c)
+        result['cash_period']=str(pd.Timestamp(c).date())
+    if p is None: return result
+    revenue=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],p)
+    ebit=_annual_balance_value(fin,['Operating Income','EBIT'],p)
+    result.update(revenue=revenue,income_period=str(pd.Timestamp(p).date()))
+    if revenue is not None and revenue>0 and ebit is not None:
+        result['margin']=numeric(ebit/revenue)
+    dates=sorted(fin.columns,key=lambda x:pd.to_datetime(x,utc=True),reverse=True)
+    if len(dates)>=2 and 350<=(pd.to_datetime(p,utc=True)-pd.to_datetime(dates[1],utc=True)).days<=380:
+        prior=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],dates[1])
+        if revenue is not None and prior is not None and prior>0:
+            result['growth']=numeric((revenue/prior-1)*100)
+    if b is not None:
+        debt=_annual_balance_value(balance,['Net Debt'],b)
+        if debt is None:
+            gross=_annual_balance_value(balance,['Total Debt'],b)
+            liquid=_annual_balance_value(balance,['Cash And Cash Equivalents'],b)
+            if gross is not None and liquid is not None: debt=gross-liquid
+        earnings=_annual_balance_value(fin,['EBITDA'],b)
+        if earnings is None and matched_current_annual_period((fin,cash),report_currency,as_of) is not None:
+            da=_annual_balance_value(cash,['Depreciation And Amortization'],b)
+            if ebit is not None and da is not None and da>=0: earnings=ebit+da
+        if debt is not None and earnings is not None and earnings>0:
+            result['leverage']=numeric(debt/earnings)
+            if result['leverage'] is not None: result['leverage_period']=str(pd.Timestamp(b).date())
+    return result
+
+# Annual ratios use the newest valid annual statements, not independently selected older rows.
+annual_operating=annual_operating_overview(fin,cash,balance,report_ccy)
+revenue=annual_operating['revenue']
+margin=annual_operating['margin']
+opcf=annual_operating['opcf']
+sales_growth_pct=annual_operating['growth']
+netdebt_ebitda=annual_operating['leverage']
+leverage_period=annual_operating['leverage_period']
+revenue_period=margin_period=growth_period=('Helår '+annual_operating['income_period']) if annual_operating['income_period'] else None
+opcf_period=('Helår '+annual_operating['cash_period']) if annual_operating['cash_period'] else None
+roe_overview=roe_overview_period=None
+if report_ccy:
     roe_basis=matched_annual_bank_roe(fin,balance)
     if roe_basis and roe_basis['equity_label']=='Common Stock Equity':
         roe_overview=100*roe_basis['roe']
         roe_overview_period='Helår '+roe_basis['period']
 # Beräkna historisk direktavkastning från faktiska utdelningar, aldrig från tvetydigt procentfält.
 dividend_yield,dividend_period=None,None
-# ROIC kompletterar endast verifierade, saknade värden.
-if _roic_income:
-    latest=_roic_income[0]
-    roic_currency=latest.get('currency')
-    if sales_growth_pct is None and len(_roic_income)>=2 and latest.get('currency') and latest.get('currency')==_roic_income[1].get('currency') and 330<=(pd.Timestamp(latest.get('period_end_date'))-pd.Timestamp(_roic_income[1].get('period_end_date'))).days<=400:
-        current_rev,prior_rev=latest.get('is_sales_revenue_turnover'),_roic_income[1].get('is_sales_revenue_turnover')
-        if isinstance(current_rev,(int,float)) and isinstance(prior_rev,(int,float)) and prior_rev>0:
-            sales_growth_pct=(current_rev/prior_rev-1)*100
-    # EV/EBITA kräver samma period och valuta; blandning med Yahoo-värden undviks.
+# Annual provider reserves are already reconciled by fetch(); standalone ROIC
+# rows lack a verified primary identity and accounting anchor for these metrics.
 # EV/EBITA visar endast verifierad beräkning; källstatus vid saknad data.
 valuation_result=screener_snapshot(ticker)
 # Selected company already has fetched statements; retry directly rather than relying on a cached failed snapshot.
@@ -7229,18 +7239,6 @@ if valuation_result.get('r12_integrity_block'):
     pe_source='Saknas'
 if not valuation_result.get('r12_integrity_block') and not info.get('_r12_integrity_rejected'):
     dividend_yield,dividend_period=trailing_dividend_yield(ticker,valuation_price,report_ccy,quote_ccy)
- # No unlabelled provider-period fallback for annual ROE or growth.
-if _roic_income and report_ccy and _roic_income[0].get('currency')==report_ccy:
-    latest=_roic_income[0]
-    if revenue is None: revenue=_record_number(latest,('is_sales_revenue_turnover','revenue','total_revenue'))
-    if margin is None:
-        rev=_record_number(latest,('is_sales_revenue_turnover','revenue','total_revenue'))
-        operating=_record_number(latest,('is_operating_income','operating_income','ebit'))
-        if rev and operating is not None: margin=operating/rev
-    if opcf is None:
-        cf=next((x for x in _roic_data.get('cashflow',[]) if x.get('period_end_date')==latest.get('period_end_date') and x.get('currency')==latest.get('currency')),None)
-        opcf=_record_number(cf,('cf_cash_from_operating_activities','cf_net_cash_from_operating_activities','operating_cash_flow'))
-
 # Annual EBITA/EV fallback is consolidated in the shared latest-year block below.
 # Verified report snapshots: use only as fallback, never substitute EBIT or EBITDA.
 _report_ebita={
@@ -7277,6 +7275,7 @@ if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and overview_current_report(report_c
     roe_overview=-20
     roe_overview_period='R12 2026-09-30'
     opcf=-82e6
+    revenue_period=margin_period=opcf_period='R12 2026-09-30'
     netdebt=72e6
     # Market capitalization and P/E remain governed by their shared checks.
     st.caption('Wästbygg: rapporterade R12-värden per 2026-09-30. [Delårsrapport](https://storage.mfn.se/483f4127-3e38-4f38-8898-fd6d6f348c61/delarsrapport-q3-2026-sv.pdf). Aktieantal 175 988 388 och nettoskuld 72 M inkluderar genomförd emission.')
@@ -7298,38 +7297,49 @@ if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,st
     if bd_currency and bd_currency==report_ccy:
         # EBITA and EV/EBITA are selected only from the reconciled valuation
         # evidence below, never from a raw second provider read.
-        if bd_revenue is not None and bd_revenue>0: revenue=bd_revenue*1e6
-        if bd_cf is not None: opcf=bd_cf*1e6
-        if bd_revenue and bd_revenue>0 and bd_ebit is not None: margin=bd_ebit/bd_revenue
+        if bd_revenue is not None and bd_revenue>0:
+            revenue=bd_revenue*1e6
+            revenue_period='R12 '+bd_overview_period
+        if bd_cf is not None:
+            opcf=bd_cf*1e6
+            opcf_period='R12 '+bd_overview_period
+        if bd_revenue and bd_revenue>0 and bd_ebit is not None:
+            margin=bd_ebit/bd_revenue
+            margin_period='R12 '+bd_overview_period
         prior=next((r for r in bd_overview[1:] if str(r.get('currency') or '').upper()==bd_currency and abs((pd.Timestamp(bd_overview_period)-pd.Timestamp(r.get('report_End_Date') or r.get('reportEndDate'))).days-365)<=20),None)
         if prior:
             old_revenue=bd_field(prior,'revenues')
-            if bd_revenue is not None and old_revenue and old_revenue>0: sales_growth_pct=(bd_revenue/old_revenue-1)*100
+            if bd_revenue is not None and old_revenue and old_revenue>0:
+                sales_growth_pct=(bd_revenue/old_revenue-1)*100
+                growth_period='R12 '+bd_overview_period
     st.caption('Börsdata R12: '+bd_overview_period+' · tillgängliga jämförbara nyckeltal prioriteras.')
 # Shared matched-year fallback for every operating company; never substitute EBIT for EBITA.
 if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and report_ccy:
-    for period in sorted(fin.columns,reverse=True):
-        d=_annual_balance_value(balance,['Net Debt'],period)
-        if d is None:
+    latest_income=matched_current_annual_period((fin,),report_ccy)
+    matched_balance=matched_current_annual_period((fin,balance),report_ccy)
+    matched_cash=matched_current_annual_period((fin,cash),report_ccy)
+    for period in ([latest_income] if latest_income is not None else []):
+        d=_annual_balance_value(balance,['Net Debt'],period) if matched_balance is not None else None
+        if d is None and matched_balance is not None:
             gross=_annual_balance_value(balance,['Total Debt'],period)
             liquid=_annual_balance_value(balance,['Cash And Cash Equivalents'],period)
             if gross is not None and liquid is not None: d=gross-liquid
         e=_annual_balance_value(fin,['Operating Income','EBIT'],period)
-        da=_annual_balance_value(cash,['Depreciation And Amortization'],period)
+        da=_annual_balance_value(cash,['Depreciation And Amortization'],period) if matched_cash is not None else None
         ed=_annual_balance_value(fin,['EBITDA'],period)
         if ed is None and e is not None and da is not None and da>=0: ed=e+da
         ea=_annual_balance_value(fin,['EBITA'],period)
         am=_annual_balance_value(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
-        if am is None: am=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
+        if am is None and matched_cash is not None: am=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
         annual_conflict=primary_ebita_components_conflict(e,ea,am)
         if annual_conflict: ea=None
         elif ea is None and e is not None and am is not None: ea=e+abs(am)
-        if netdebt_ebitda is None and period==max(fin.columns) and d is not None and ed is not None and ed>0 and 0<=(pd.Timestamp.now().date()-pd.Timestamp(period).date()).days<=550:
+        if netdebt_ebitda is None and d is not None and ed is not None and ed>0:
             netdebt_ebitda=d/ed
             if not math.isfinite(netdebt_ebitda): netdebt_ebitda=None
             else: leverage_period=str(pd.Timestamp(period).date())
         # Do not silently substitute an older fiscal year for missing or contradictory latest EBITA.
-        annual_ebita_selected=not ebita_block_reason and ebita is None and ea is not None and period==max(fin.columns) and 0<=(pd.Timestamp.now().date()-pd.Timestamp(period).date()).days<=550
+        annual_ebita_selected=not ebita_block_reason and ebita is None and ea is not None and period==latest_income
         if annual_ebita_selected:
             ebita=ea
             st.caption('EBITA: matchad årsperiod '+str(period)[:10]+' · '+report_ccy)
@@ -7619,12 +7629,12 @@ def money_metric(label,value):
 overview_items = [
     ('Börsvärde',show(market_cap/1e9,' mdkr',2) if market_cap is not None and quote_ccy=='SEK' else (show(market_cap/1e9,' md '+(quote_ccy or ''),2) if market_cap is not None else 'Saknas')),
     ('Aktiekurs ('+str(quote_ccy or '–')+')',show(valuation_price,'',2)),
-    money_metric('Omsättning',revenue),
-    ('Omsättningstillväxt',show(sales_growth_pct,' %/år',1) if sales_growth_pct is not None else 'Saknas'),
-    ('Rörelsemarginal',show(margin*100,' %') if margin is not None else 'Saknas'),
+    money_metric('Omsättning'+(' ('+revenue_period+')' if revenue is not None and revenue_period else ''),revenue),
+    ('Omsättningstillväxt'+(' ('+growth_period+')' if sales_growth_pct is not None and growth_period else ''),show(sales_growth_pct,' %/år',1) if sales_growth_pct is not None else 'Saknas'),
+    ('Rörelsemarginal'+(' ('+margin_period+')' if margin is not None and margin_period else ''),show(margin*100,' %') if margin is not None else 'Saknas'),
     money_metric('EBITA',ebita),
     ('ROE'+(' ('+roe_overview_period+')' if roe_overview_period else ''),show(roe_overview,' %',1) if roe_overview is not None else 'Saknas'),
-    money_metric('Operativt kassaflöde',opcf),
+    money_metric('Operativt kassaflöde'+(' ('+opcf_period+')' if opcf is not None and opcf_period else ''),opcf),
     (pe_label,overview_pe_display(pe,valuation_result.get('pe_zero'),valuation_result.get('pe_nonpositive'),pe_source)),
     (ev_ebita_label,show(ev_ebita,'×',1) if ev_ebita is not None else 'Saknas'),
     ('Nettoskuld/EBITDA'+(' ('+leverage_period+')' if leverage_period else ''),show(netdebt_ebitda,'×',2) if netdebt_ebitda is not None and leverage_period else 'Saknas'),
