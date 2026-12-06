@@ -2067,6 +2067,30 @@ class QualityTests(unittest.TestCase):
             self.assertAlmostEqual(result["fcff"],71.4e6)
         self.assertIn("if key=='ebita' and result.get('_ebita_conflict'): continue",SOURCE)
 
+    def test_model_primary_alias_conflicts_are_distinct_from_missing_values(self):
+        ns={"math":math,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        conflict=load_function("bd_alias_conflict",ns)
+        for key,alias in (("ebita","EBITA"),("amortization_Of_Intangibles","amortizationOfIntangibles"),
+                          ("net_Debt","netDebt"),("capital_Expenditure","capitalExpenditure"),
+                          ("operating_Income","operatingIncome"),("net_Sales","netSales")):
+            self.assertFalse(conflict({},key))
+            self.assertFalse(conflict({key:None},key))
+            self.assertFalse(conflict({key:12,alias:"12"},key))
+            self.assertTrue(conflict({key:12,alias:13},key))
+            self.assertTrue(conflict({key:12,alias:None},key))
+            self.assertFalse(conflict({key:12,alias:13},"unrelated"))
+        engine=ast.get_source_segment(SOURCE,next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine"))
+        self.assertIn("ebita_conflict=bd_alias_conflict(rec,'ebita','amortization_Of_Intangibles')",engine)
+        self.assertIn("if ebita_conflict: rebita=None",engine)
+        self.assertIn("filing=None if primary_anchor_conflict or ebita_conflict else",engine)
+        self.assertIn("if debt_alias_conflict: rdebt=None",engine)
+        self.assertIn("current_r12=(not primary_anchor_conflict",engine)
+        self.assertIn("if not primary_anchor_conflict and current_date",engine)
+        self.assertIn("if cash_component_conflict:\n",engine)
+        self.assertIn("rfcff=None\n                        cash_filing=None\n                        yahoo_fcff_used=False",engine)
+
     def test_yahoo_r12_cannot_replace_conflicting_primary_aliases(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
