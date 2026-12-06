@@ -2041,6 +2041,27 @@ class QualityTests(unittest.TestCase):
         self.assertNotIn("ebita",calc(income.drop(index="Amortization Of Intangibles"),cash,record,periods[0]))
         self.assertNotIn("fcff",calc(income,cash.drop(index="Change In Working Capital"),record,periods[0]))
 
+    def test_yahoo_r12_rejects_conflicting_ebita_without_erasing_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("yahoo_r12_bridge",ns)
+        periods=pd.to_datetime(["2026-09-30","2026-06-30","2026-03-31","2025-12-31"])
+        income=pd.DataFrame([[250e6]*4,[25e6]*4,[2e6]*4,[27e6]*4],index=["Total Revenue","Operating Income","Amortization Of Intangibles","EBITA"],columns=periods)
+        cash=pd.DataFrame([[30e6]*4,[5e6]*4,[-6e6]*4,[-1e6]*4],index=["Operating Cash Flow","Depreciation And Amortization","Capital Expenditure","Change In Working Capital"],columns=periods)
+        record={"revenues":1000,"operating_Income":100,"cash_Flow_From_Operating_Activities":120}
+        self.assertAlmostEqual(calc(income,cash,record,periods[0])["ebita"],108e6)
+        bad=income.copy()
+        bad.loc["EBITA"]=[35e6]*4
+        wrong_cash=cash.copy()
+        wrong_cash.loc["Amortization Of Intangibles"]=[4e6]*4
+        for inc,cf,rec in ((bad,cash,record),(income,wrong_cash,record),(income,cash,{**record,"amortization_Of_Intangibles":20})):
+            result=calc(inc,cf,rec,periods[0])
+            self.assertTrue(result["_ebita_conflict"])
+            self.assertNotIn("ebita",result)
+            self.assertAlmostEqual(result["fcff"],71.4e6)
+        self.assertIn("if key=='ebita' and result.get('_ebita_conflict'): continue",SOURCE)
+
     def test_yahoo_cash_bridge_rejects_mixed_signs_without_erasing_ebita(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
