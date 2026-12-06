@@ -5763,16 +5763,14 @@ def matched_annual_bank_roe(fin, balance, as_of=None):
     if not profits or any(not math.isclose(v,profits[0],rel_tol=0.001,abs_tol=1.0) for v in profits[1:]):
         return None
     profit=profits[0]
-    for label in ('Common Stock Equity','Stockholders Equity'):
-        e1,e0=amount(balance,label,p),amount(balance,label,q)
-        if e1 is not None and e0 is not None and min(e1,e0)>0:
-            roe=profit/(e1/2+e0/2)
-            if not math.isfinite(roe): return None
-            return {'period':str(pdate.date()),'equity':e1,'roe':roe,'equity_label':label}
-        # Never conceal incomplete or nonpositive common equity with total equity.
-        if label=='Common Stock Equity' and (e1 is not None or e0 is not None):
-            return None
-    return None
+    # Common-owner profit cannot be divided by broader stockholders' equity:
+    # AT1/preferred claims may be included even when NCI has been excluded.
+    label='Common Stock Equity'
+    e1,e0=amount(balance,label,p),amount(balance,label,q)
+    if e1 is None or e0 is None or min(e1,e0)<=0: return None
+    roe=profit/(e1/2+e0/2)
+    if not math.isfinite(roe): return None
+    return {'period':str(pdate.date()),'equity':e1,'roe':roe,'equity_label':label}
 
 
 def matched_annual_common_profit(fin, as_of=None):
@@ -6462,7 +6460,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             if bank_basis['equity_label']=='Stockholders Equity':
                 out.setdefault('audit',[]).append('P/B: kontrollera att rapporterat eget kapital och resultat avser samma ägarkrets, inklusive eventuellt AT1-kapital och minoritetsintressen.')
         else:
-            out['missing'].append('P/B: två på varandra följande årsbalanser och matchat årsresultat krävs; odaterad leverantörs-ROE används inte i modellen.')
+            out['missing'].append('P/B: två på varandra följande årsbalanser med verifierat eget stamaktiekapital och matchad stamaktievinst krävs; odaterad leverantörs-ROE används inte i modellen.')
         ke=0.10
         growth=0.02
         out['roe']=roe if bank_basis else val(info,'returnOnEquity')
