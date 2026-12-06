@@ -687,6 +687,48 @@ def fill_matching_statement_periods(primary,secondary,periods):
     supplement=secondary.reindex(columns=periods)
     return primary.combine_first(supplement)
 
+def nordea_annual_common_equity(fin,balance,report_currency):
+    """Audited Nordea Group 2025 comparative data, EUR; not parent-company accounts.
+
+    Financial statements 2025, pp. 195–196:
+    https://www.nordea.com/sites/default/files/2026-05/nordea-financial-statements-gmtn-programme-full-year-2025.pdf
+    Reconcile each annual date to Börsdata group assets, equity and profit.
+    Keep the provider profit under its own label before correcting owner scope.
+    """
+    if report_currency!='EUR' or any(not axis.is_unique for frame in (fin,balance) for axis in (frame.index,frame.columns)):
+        return fin,balance,False
+    evidence={'2025-12-31':(654350,32419,0,4840,4814),
+              '2024-12-31':(623355,32436,750,5059,5033)}
+    def amount(frame,label,p):
+        return numeric(frame.at[label,p]) if label in frame.index and p in frame.columns else None
+    def close(value,expected):
+        return value is not None and abs(value-expected*1e6)<=1e6
+    matched=[]
+    for date,(assets,equity,at1,group_profit,owner_profit) in evidence.items():
+        p=pd.Timestamp(date)
+        if p not in fin.columns or p not in balance.columns:
+            return fin,balance,False
+        if not close(amount(balance,'Total Assets',p),assets) or not close(amount(balance,'Total Equity Gross Minority Interest',p),equity):
+            return fin,balance,False
+        primary=amount(fin,'Net Income Common Stockholders',p)
+        alternate=amount(fin,'Net Income Applicable To Common Shares',p)
+        common=amount(balance,'Common Stock Equity',p)
+        if not (close(primary,group_profit) or close(primary,owner_profit)):
+            return fin,balance,False
+        if alternate is not None and not close(alternate,owner_profit):
+            return fin,balance,False
+        if common is not None and not close(common,equity-at1):
+            return fin,balance,False
+        matched.append((p,primary,equity-at1,owner_profit))
+    fin,balance=fin.copy(),balance.copy()
+    for p,primary,common,profit in matched:
+        fin.loc['Borsdata Profit To Equity Holders (Original)',p]=primary
+        fin.loc['Net Income Common Stockholders',p]=profit*1e6
+        fin.loc['Net Income Applicable To Common Shares',p]=profit*1e6
+        balance.loc['Common Stock Equity',p]=common*1e6
+    return fin,balance,True
+
+
 @st.cache_data(ttl=1800,show_spinner=False)
 def fetch(ticker):
     """Hämta varje datatyp oberoende så ett fel inte slår ut hela analysen."""
@@ -836,6 +878,11 @@ def fetch(ticker):
                 if any(not enriched.equals(primary) for enriched,primary in zip(combined,(fin,cash,balance))):
                     fin,cash,balance=combined
                     info['_report_source']='Börsdata Pro+ + Yahoo Finance (matchad årsperiod och valuta)'
+    if ticker=='NDA-SE.ST':
+        fin,balance,filing_verified=nordea_annual_common_equity(fin,balance,info.get('financialCurrency'))
+        if filing_verified:
+            info['_report_source']+=' + Nordea årsrapport 2025 (avstämd stamaktievinst och eget kapital)'
+            info['_common_equity_source']='https://www.nordea.com/sites/default/files/2026-05/nordea-financial-statements-gmtn-programme-full-year-2025.pdf'
     for label,frame in [('Resultaträkning',fin),('Balansräkning',balance),('Kassaflöde',cash),('Kurshistorik',history)]:
         if frame.empty: errors.setdefault(label,'Datakällan returnerade tom tabell.')
     capitalization=verified_capitalization(ticker,info,quick,fin,history)
