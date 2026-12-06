@@ -2008,6 +2008,13 @@ def bd_field(record,key):
     if not values or any(v is None for v in values): return None
     return values[0] if all(v==values[0] for v in values) else None
 
+def bd_alias_conflict(record, *keys):
+    """Distinguish a contradictory duplicate field from an absent observation."""
+    norm=lambda s: re.sub(r'[^a-z0-9]','',str(s).lower())
+    return any(sum(norm(k)==norm(key) for k in record)>1 and bd_field(record,key) is None
+               for key in keys)
+
+
 def primary_ebita_components_conflict(ebit, ebita, amortization):
     """Reject unexplained disagreement between explicit same-period EBITA and amortization.
     Inputs are in original currency units; 1.5m allows three rounded million-unit
@@ -6013,8 +6020,15 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     rdebt=ramount('net_Debt')
                     rsales=ramount('revenues')
                     rebita=ramount('ebita')
-                    filing=abb_r12_ebita(symbol,rec,rdate)
-                    ebita_conflict=False
+                    # Do not silently reconstruct a primary EBITA value whose
+                    # aliases disagree, even if a separate amortization is present.
+                    # Keep independent cash-flow evidence available.
+                    primary_anchor_conflict=bd_alias_conflict(rec,'revenues','net_Sales','operating_Income')
+                    ebita_conflict=bd_alias_conflict(rec,'ebita','amortization_Of_Intangibles')
+                    cash_component_conflict=bd_alias_conflict(rec,'depreciation_And_Amortization','capital_Expenditure','change_In_Working_Capital')
+                    debt_alias_conflict=bd_alias_conflict(rec,'net_Debt')
+                    if ebita_conflict: rebita=None
+                    filing=None if primary_anchor_conflict or ebita_conflict else abb_r12_ebita(symbol,rec,rdate)
                     independent_cash_filing=None
                     restated_scope=bool(filing and filing.get('restated_sales') is not None)
                     if restated_scope:
@@ -6049,6 +6063,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if filing and filing.get('net_debt') is not None:
                         # Use a filing-reconciled, complete debt definition only for this same R12 period.
                         rdebt=filing['net_debt']
+                    if debt_alias_conflict: rdebt=None
                     if not filing and not ebita_conflict and primary_ebita_components_conflict(
                             rebit,rebita,ramount('amortization_Of_Intangibles')):
                         # No reconciled filing explains the contradictory primary definitions.
@@ -6072,7 +6087,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                                 yahoo_ebita_used=rebita is not None
                     # PDF layout hits alone do not establish consolidated EBITA or reconcile sales and EBIT.
                     # Preserve matched evidence even if a separate annual model has more complete inputs.
-                    if current_date and rccy and rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
+                    if not primary_anchor_conflict and current_date and rccy and rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
                         out['r12_ebita_evidence']={'value':rebita,'period':str(rdate.date()),'currency':rccy,
                                                    'net_debt':rdebt,'minority_book_value':filing.get('minority_book_value') if filing else None,'source':'Bolagsrapport (omräknad kvarvarande verksamhet)' if restated_scope else 'Bolagsrapport (avstämd)' if filing else 'Yahoo Finance (avstämd R12)' if yahoo_ebita_used else 'Börsdata Pro+',
                                                    'sources':filing['sources'] if filing else ()}
@@ -6087,7 +6102,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         if rfcff is None:
                             rfcff=primary_model_tax_fcff(rebit,rda,rcapex,rwc)
                     # Cash references must share the same validated report window as the model.
-                    current_r12=(current_date and bool(rccy) and rccy==report and
+                    current_r12=(not primary_anchor_conflict and current_date and bool(rccy) and rccy==report and
                                  rebit is not None and rsales is not None and rsales>0)
                     cash_reference=None
                     # Cynca's divestment makes mixed pre-/post-disposal R12 flows unsafe.
@@ -6165,6 +6180,12 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         systemair_cash=systemair_r12_cash_reference(rec,rdate)
                         if systemair_cash:
                             cash_reference=(systemair_cash['cash_reference'],systemair_cash['note'],(systemair_cash['source'],))
+                    if cash_component_conflict:
+                        # Conflicting primary flow fields are not missing fields
+                        # that a reserve or filing may silently replace.
+                        rfcff=None
+                        cash_filing=None
+                        yahoo_fcff_used=False
                     # A newer currency-matched R12 with reconciled revenue and EBIT
                     # takes precedence even if an input is missing. An older annual
                     # EBITA/FCFF/debt must not mask missing or adverse current data.
@@ -6190,11 +6211,11 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             out['source']+=' + Yahoo Finance (avstämd R12)'
                         if filing:
                             out['ebita_sources']=filing['sources']
-                            if filing.get('fcff_note'): out['fcff_note']=filing['fcff_note']
+                            if filing.get('fcff_note') and not cash_component_conflict: out['fcff_note']=filing['fcff_note']
                             if filing.get('ebita_note'): out['ebita_note']=filing['ebita_note']
                             if filing.get('debt_note'): out['debt_note']=filing['debt_note']
                             if filing.get('minority_book_value') is not None: out['minority_book_value']=filing['minority_book_value']
-                            if filing.get('fcff_tax_rate') is not None: out['fcff_tax_rate']=filing['fcff_tax_rate']
+                            if filing.get('fcff_tax_rate') is not None and not cash_component_conflict: out['fcff_tax_rate']=filing['fcff_tax_rate']
                             if not restated_scope: out['source']+=' + bolagsrapport (avstämd EBITA)'
                         if cash_filing:
                             out['fcff_sources']=cash_filing['sources']
@@ -6206,8 +6227,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             out.pop('r12_ebita_evidence',None)
                             out['missing'].append('R12: motsägande EBITA-underlag utan avstämd definition; EBITA spärrad.')
                         elif rebita is None: out['missing'].append('R12: separat EBITA saknas.')
-                        if rfcff is None: out['missing'].append('R12: FCFF saknar komplett underlag.')
-                        if rdebt is None: out['missing'].append('R12: nettoskuld saknar komplett underlag.')
+                        if cash_component_conflict: out['missing'].append('R12: motsägande primära kassaflödesfält; FCFF spärrat.')
+                        elif rfcff is None: out['missing'].append('R12: FCFF saknar komplett underlag.')
+                        if debt_alias_conflict: out['missing'].append('R12: motsägande primära nettoskuldsvärden; nettoskuld spärrad.')
+                        elif rdebt is None: out['missing'].append('R12: nettoskuld saknar komplett underlag.')
             if annual_ebita_conflict and not r12_used:
                 out['annual_ebita_conflict']=True
                 out['missing'].append('Årsrapport: motsägande EBITA och separat immateriell amortering; EBITA spärrad.')
