@@ -7520,18 +7520,10 @@ def investment_overview_basis(fin,balance,record,report_currency,trade_currency,
                 result.update(profit=profit*1e6,profit_period=period)
     return result
 
-def bank_overview_pb(fin,balance,market_cap,report_currency,trade_currency,info,as_of=None):
-    """P/B from matched common-equity balance and verified market cap, not undated KPI."""
-    if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
-        return None,None
-    basis=matched_annual_bank_roe(fin,balance,as_of)
-    cap=numeric(market_cap)
-    if not basis or basis['equity_label']!='Common Stock Equity' or cap is None or cap<=0 or not report_currency or not trade_currency:
-        return None,None
-    rate=numeric(fx_rate(report_currency,trade_currency))
-    if rate is None or rate<=0:
-        return None,None
-    return cap/(basis['equity']*rate),basis['period']
+def bank_overview_pb(fin,balance,report_currency,trade_currency,info,as_of=None):
+    """Observed P/B needs current common equity and common market cap, not ROE."""
+    basis=investment_overview_basis(fin,balance,None,report_currency,trade_currency,info,as_of)
+    return basis['pb'],basis['pb_period'][6:] if basis['pb_period'] else None
 
 def reported_operating_metrics(record, report_currency, trade_currency, market_cap, info, symbol):
     if not record or str(record.get('currency') or '').upper()!=report_currency:
@@ -7600,7 +7592,7 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
     bank_income=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],bp)
     expenses=_annual_balance_value(fin,['Non Interest Expense','Noninterest Expense'],bp)
     ki=abs(expenses)/bank_income*100 if expenses is not None and bank_income is not None and bank_income>0 else None
-    pb,pb_period=bank_overview_pb(fin,balance,market_cap,report_ccy,quote_ccy,info)
+    pb,pb_period=bank_overview_pb(fin,balance,report_ccy,quote_ccy,info)
     cet1=None
     cet1_source=None
     cet1_capital=None
