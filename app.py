@@ -6106,10 +6106,13 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                             else:
                                 rebita=bridge.get('ebita')
                                 yahoo_ebita_used=rebita is not None
-                    if symbol=='NCC-B.ST' and not filing:
-                        # Only the explicitly reconciled continuing-scope EBITA may be shown.
-                        rebita=None
-                        r12_integrity_block=True
+                    if symbol=='NCC-B.ST':
+                        # Full group debt cannot accompany continuing-scope earnings evidence.
+                        rdebt=None
+                        if not filing:
+                            # Only the explicitly reconciled continuing-scope EBITA may be shown.
+                            rebita=None
+                            r12_integrity_block=True
                     # PDF layout hits alone do not establish consolidated EBITA or reconcile sales and EBIT.
                     # Preserve matched evidence even if a separate annual model has more complete inputs.
                     if not primary_anchor_conflict and current_date and rccy and rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
