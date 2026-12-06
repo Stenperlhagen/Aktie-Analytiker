@@ -2748,6 +2748,37 @@ def karnov_r12_cash_reference(record, period):
 
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
+    if symbol=='STG.CO':
+        # STG consolidated DKK m: Q4 2025 + 9M2026 (non-overlapping periods).
+        # Q4 2025 report pp. 15,19; Q3 2026 report pp. 13,17.
+        if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='DKK':
+            return None
+        sales=bd_field(record,'revenues')
+        net_sales=bd_field(record,'net_Sales')
+        ebit=bd_field(record,'operating_Income')
+        ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+        net_sales_expected=2343.3+6627.4
+        other_income=20.4+115.9
+        expected_ebit=286.3+885.7
+        expected_ocf=204.9+907.3
+        if ((sales is None and net_sales is None) or
+            (sales is not None and min(abs(sales-v) for v in (net_sales_expected,net_sales_expected+other_income))>1.0) or
+            (net_sales is not None and abs(net_sales-net_sales_expected)>1.0) or
+            ebit is None or abs(ebit-expected_ebit)>1.0 or
+            ocf is None or abs(ocf-expected_ocf)>1.0):
+            return None
+        # The reported operating cash subtotal explicitly excludes financial
+        # items and tax. Apply the existing model tax to IFRS EBIT, not CFO.
+        # Do not use reported FCF (which includes financial flows and disposals).
+        tax=0.206
+        cash_before_finance_tax=392.4+1320.0
+        gross_capex=10.6+50.6+22.4+74.0
+        return {'fcff':(cash_before_finance_tax-expected_ebit*tax-gross_capex)*1e6,
+                'fcff_tax_rate':tax,
+                'sources':('https://www.st-group.com/media/rccamwoa/interim-report-q3-2026.pdf',
+                           'https://www.st-group.com/media/1vdj1vtd/interim-report-q4-2025.pdf'),
+                'fcff_note':'STG R12: historisk FCFF-indikation i DKK från rapporterat operativt kassaflöde före finansposter och skatt, minus modellskatt 20,6 % på EBIT samt kontanta bruttoinvesteringar i materiella och immateriella tillgångar. Modellskatten är ett gemensamt antagande, inte dansk faktisk skatt. Före leasingamortering, förvärv och försäljning av tillgångar; avyttringen av BREAK och Moro efter periodslutet, tullåterbetalningar, rörelsekapital och nya nyttjanderättsinvesteringar kräver normalisering före värdering. EBITA före jämförelsestörande poster eller inklusive nedskrivningar används inte som ren EBITA.'}
+
     if symbol=='MYCR.ST':
         # Q3 2026 pp. 3, 12, 20 and FY2025 p. 3; consolidated SEK m.
         # Cash capex = FY2025 + 9M2026 - 9M2025, separately for PPE and development.
@@ -5387,6 +5418,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','MYCR.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
+    if symbol=='STG.CO': return None  # BREAK/Moro divestment closed after the balance date; post-sale EV bridge unresolved.
     if symbol=='NELLY.ST': return None  # Tax payment deferrals and lease-adjusted enterprise value not reconciled.
     if symbol=='SECT-B.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
     if symbol=='GRNG.ST': return None  # NCI, lease and nonoperating investment bridge unresolved.
@@ -6277,6 +6309,9 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Entity wind-down and normalized cash-flow basis unresolved.
             if symbol=='SHOT.ST':
                 adjusted_debt=None  # Dalata post-period acquisition and IFRS 16 bridge not reconciled.
+            if symbol=='STG.CO':
+                adjusted_debt=None  # Post-period disposal, financial debt and normalized FCFF bridge unresolved.
+                out['audit'].append('STG: avyttringen av BREAK och Moro efter Q3, leasing, nettoskuld och normaliserat kassaflöde måste avstämmas före riktkurs.')
             if symbol=='DUNI.ST':
                 adjusted_debt=None  # Duni: minority interests and new lease commitments not reconciled.
             if symbol=='SCST.ST':
