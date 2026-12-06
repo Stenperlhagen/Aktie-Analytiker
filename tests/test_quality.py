@@ -3429,6 +3429,31 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("MYCR.ST",40e9,1,-2856e6,2710e6))
         self.assertIn("adjusted_debt=None  # Mycronic:",SOURCE)
 
+    def test_stg_filing_fcff_is_historical_and_requires_dkk_anchors(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("official_r12_fcff",ns)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"DKK","revenues":8970.7,"net_Sales":8970.7,
+                "operating_Income":1172.0,"cash_Flow_From_Operating_Activities":1112.2}
+        end="2026-09-30"
+        result=calc("STG.CO",record,end)
+        self.assertAlmostEqual(result["fcff"],1313.368e6,delta=0.01)
+        self.assertEqual(result["fcff_tax_rate"],0.206)
+        self.assertEqual(len(result["sources"]),2)
+        self.assertNotIn("value",result)
+        self.assertNotIn("net_debt",result)
+        self.assertIsNotNone(calc("STG.CO",dict(record,revenues=9107.0),end))
+        for key,value in (("currency","SEK"),("revenues",6627.4),
+                          ("net_Sales",6627.4),("operating_Income",1064.1),
+                          ("cash_Flow_From_Operating_Activities",907.3),
+                          ("cash_Flow_From_Operating_Activities",None)):
+            self.assertIsNone(calc("STG.CO",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("STG.CO",record,"2026-06-30"))
+        self.assertIsNone(market_ev("STG.CO",6e9,1,5065e6,1300e6))
+        self.assertIn("adjusted_debt=None  # Post-period disposal, financial debt and normalized FCFF bridge unresolved.",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
