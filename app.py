@@ -5884,16 +5884,23 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     out['cost_of_equity_pct']=10.0
     out['roic']=None
     if category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
-        periods=sorted(set(fin.columns)&set(balance.columns),reverse=True)
-        if (len(periods)>=2 and pd.Timestamp(periods[0])<=pd.Timestamp.today().normalize()
-                and 350<=(pd.Timestamp(periods[0])-pd.Timestamp(periods[1])).days<=380):
-            p,q=periods[:2]
-            operating_profit=row(fin,['Operating Income','EBIT'],p)
-            tax=row(fin,['Tax Provision'],p)
-            pretax=row(fin,['Pretax Income'],p)
-            capitals=[row(balance,['Invested Capital'],d) for d in (p,q)]
-            if operating_profit is not None and tax is not None and pretax and pretax>0 and 0<=tax/pretax<=1 and all(c is not None and c>0 for c in capitals):
-                out['roic']=operating_profit*(1-tax/pretax)/(sum(capitals)/2)*100
+        p=matched_current_annual_period((fin,balance),report)
+        if p is not None:
+            # Prior capital must be the immediately preceding balance sheet,
+            # not an older intersection or an unrelated quarterly observation.
+            periods=sorted(balance.columns,key=lambda d:pd.to_datetime(d,utc=True),reverse=True)
+            if len(periods)>=2:
+                q=periods[1]
+                if 350<=(pd.to_datetime(p,utc=True)-pd.to_datetime(q,utc=True)).days<=380:
+                    operating_profit=row(fin,['Operating Income','EBIT'],p)
+                    tax=row(fin,['Tax Provision'],p)
+                    pretax=row(fin,['Pretax Income'],p)
+                    capitals=[row(balance,['Invested Capital'],d) for d in (p,q)]
+                    if operating_profit is not None and tax is not None and pretax and pretax>0 and 0<=tax/pretax<=1 and all(c is not None and c>0 for c in capitals):
+                        result=operating_profit*(1-tax/pretax)/(sum(capitals)/2)*100
+                        if math.isfinite(result):
+                            out['roic']=result
+                            out['roic_period']=str(p)[:10]
     if category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
         if not params: out['missing'].append('Branschprofil')
         else:
