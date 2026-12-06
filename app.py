@@ -7469,6 +7469,22 @@ def matched_balance_ratio(frame, numerator_labels, denominator_labels):
         return None
     return 100*numerator/denominator
 
+def bank_annual_overview(fin,balance,report_currency,as_of=None):
+    """Annual income and regulatory capital use their own latest validated dates.
+    Missing latest fields must not resurrect older ratios; no balance/income mixing.
+    """
+    income_period=matched_current_annual_period((fin,),report_currency,as_of)
+    balance_period=matched_current_annual_period((balance,),report_currency,as_of)
+    interest=_annual_balance_value(fin,['Net Interest Income','Net Interest Revenue'],income_period) if income_period is not None else None
+    income=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],income_period) if income_period is not None else None
+    expenses=_annual_balance_value(fin,['Non Interest Expense','Noninterest Expense'],income_period) if income_period is not None else None
+    ki=abs(expenses)/income*100 if expenses is not None and income is not None and income>0 else None
+    capital=_annual_balance_value(balance,['Common Equity Tier 1 Capital','CET1 Capital'],balance_period) if balance_period is not None else None
+    rwa=_annual_balance_value(balance,['Risk Weighted Assets','Total Risk Weighted Assets','Total Risk Exposure Amount'],balance_period) if balance_period is not None else None
+    cet1=capital/rwa*100 if capital is not None and rwa is not None and 0<capital<=rwa else None
+    return {'income_period':income_period,'balance_period':balance_period,'interest':interest,
+            'ki':ki,'capital':capital,'rwa':rwa,'cet1':cet1}
+
 def bank_overview_label(label):
     """Match bank display slots regardless of appended report currency or period."""
     if label.startswith('EBITA (') or label=='EBITA':
@@ -7634,15 +7650,10 @@ if valuation_result.get('category')=='Investmentbolag / kapitalförvaltning':
     if basis['pb_period']: st.caption('P/B: verifierat börsvärde för stamaktier dividerat med rapporterat eget stamaktiekapital; '+basis['pb_period']+'.')
     if nav: st.caption('Rapporterat substansvärde: '+nav_record['date']+' · [Källa]('+nav_record['source']+')')
 if valuation_result.get('category')=='Bank / finansiella tjänster':
-    bank_periods=sorted(fin.columns,reverse=True)
-    bp=bank_periods[0] if bank_periods else None
-    bp_date=pd.to_datetime(bp,errors='coerce',utc=True) if bp is not None else pd.NaT
-    if not report_ccy or pd.isna(bp_date) or not 0<=(pd.Timestamp.now(tz='UTC').normalize()-bp_date.normalize()).days<=455:
-        bp=None
-    interest=_annual_balance_value(fin,['Net Interest Income','Net Interest Revenue'],bp)
-    bank_income=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],bp)
-    expenses=_annual_balance_value(fin,['Non Interest Expense','Noninterest Expense'],bp)
-    ki=abs(expenses)/bank_income*100 if expenses is not None and bank_income is not None and bank_income>0 else None
+    annual_bank=bank_annual_overview(fin,balance,report_ccy)
+    bp=annual_bank['income_period']
+    interest=annual_bank['interest']
+    ki=annual_bank['ki']
     pb,pb_period=bank_overview_pb(fin,balance,report_ccy,quote_ccy,info)
     cet1=None
     cet1_source=None
@@ -7650,12 +7661,9 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
     cet1_rwa=None
     cet1_candidates=[]
     cet1_period=None
-    for period in sorted(balance.columns,reverse=True):
-        if not overview_current_report(report_ccy,report_ccy,str(period)[:10]): continue
-        capital=_annual_balance_value(balance,['Common Equity Tier 1 Capital','CET1 Capital'],period)
-        rwa=_annual_balance_value(balance,['Risk Weighted Assets','Total Risk Weighted Assets','Total Risk Exposure Amount'],period)
-        if capital is not None and rwa is not None and 0<capital<=rwa:
-            cet1_candidates.append((str(period)[:10],0,capital/rwa*100,capital,rwa,'Matchad årsbalans'))
+    if annual_bank['cet1'] is not None:
+        cet1_candidates.append((str(annual_bank['balance_period'])[:10],0,annual_bank['cet1'],
+                                annual_bank['capital'],annual_bank['rwa'],'Matchad årsbalans'))
     for record in roic_balance:
         period=bank_record_period(record,report_ccy)
         if not period: continue
