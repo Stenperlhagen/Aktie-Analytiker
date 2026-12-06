@@ -523,19 +523,39 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
             matches(matched_ebit,'operating_Income')): return {}
     result={}
     explicit=total(income,['EBITA'])
-    amort=total(income,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'])
-    if explicit is not None:
-        result['ebita']=explicit
-    elif amort is not None:
-        result['ebita']=bd_field(record,'operating_Income')*1e6+abs(amort)
+    amort_labels=['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets']
+    amort=total(income,amort_labels)
+    primary_amort=bd_field(record,'amortization_Of_Intangibles')
+    primary_ebit=bd_field(record,'operating_Income')*1e6
+    def validate_ebita_amortization(amount):
+        # Yahoo's standardized EBITA can use a different earnings definition.
+        # Compare independently reported amortization with both the Yahoo
+        # reported EBIT anchor and any available primary amortization.
+        if amount is None: return
+        magnitude=abs(amount)
+        if ((explicit is not None and abs(explicit-(matched_ebit+magnitude))>1.5e6) or
+            (primary_amort is not None and abs(magnitude-abs(primary_amort)*1e6)>1.5e6)):
+            result['_ebita_conflict']=True
+            result.pop('ebita',None)
+    validate_ebita_amortization(amort)
+    if explicit is not None and primary_amort is not None and abs(explicit-(primary_ebit+abs(primary_amort)*1e6))>1.5e6:
+        result['_ebita_conflict']=True
+    if not result.get('_ebita_conflict'):
+        if explicit is not None:
+            result['ebita']=explicit
+        elif amort is not None:
+            result['ebita']=primary_ebit+abs(amort)
     if not cash.index.is_unique or not cash.columns.is_unique: return result
     ocf=total(cash,['Operating Cash Flow','Cash Flow From Continuing Operating Activities'])
     if not matches(ocf,'cash_Flow_From_Operating_Activities'): return result
-    if 'ebita' not in result:
-        amort=total(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'])
-        if amort is not None:
-            result['ebita']=bd_field(record,'operating_Income')*1e6+abs(amort)
-    if 'ebita' not in result:
+    cash_amort=total(cash,amort_labels)
+    validate_ebita_amortization(cash_amort)
+    if cash_amort is not None and amort is not None and abs(abs(cash_amort)-abs(amort))>1.5e6:
+        result['_ebita_conflict']=True
+        result.pop('ebita',None)
+    if 'ebita' not in result and not result.get('_ebita_conflict') and cash_amort is not None:
+        result['ebita']=primary_ebit+abs(cash_amort)
+    if 'ebita' not in result and not result.get('_ebita_conflict'):
         # Derive intangible amortization only from a coherent D&A split on
         # the same reconciled cash-flow statement. Never equate total D&A
         # with amortization, or treat a missing depreciation row as zero.
@@ -640,7 +660,13 @@ def matched_yahoo_r12(symbol, trade_currency, report_currency, record, period):
             # complete trailing flows independently; never sum a TTM column
             # with quarterly observations or accept an undated TTM label.
             ttm=yahoo_r12_bridge(*frames(('ttm_income_stmt','ttm_cashflow')),record,period,trailing=True)
+            # Missing is not the same as contradictory: a separately
+            # dated TTM statement must not erase a verified quarterly conflict.
+            if result.get('_ebita_conflict') or ttm.get('_ebita_conflict'):
+                result['_ebita_conflict']=True
+                result.pop('ebita',None)
             for key,value in ttm.items():
+                if key=='ebita' and result.get('_ebita_conflict'): continue
                 result.setdefault(key,value)
         return result
     except Exception:
@@ -6028,8 +6054,11 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     if not restated_scope and rccy==report and rebit is not None and (rebita is None or primary_model_tax_fcff(rebit,ramount('depreciation_And_Amortization'),ramount('capital_Expenditure'),ramount('change_In_Working_Capital')) is None):
                         bridge=matched_yahoo_r12(symbol,currency,report,rec,str(rdate.date()))
                         if rebita is None and not ebita_conflict:
-                            rebita=bridge.get('ebita')
-                            yahoo_ebita_used=rebita is not None
+                            if bridge.get('_ebita_conflict'):
+                                ebita_conflict=True
+                            else:
+                                rebita=bridge.get('ebita')
+                                yahoo_ebita_used=rebita is not None
                     # PDF layout hits alone do not establish consolidated EBITA or reconcile sales and EBIT.
                     # Preserve matched evidence even if a separate annual model has more complete inputs.
                     if current_date and rccy and rccy==report and rebit is not None and rsales is not None and rsales>0 and rebita is not None:
