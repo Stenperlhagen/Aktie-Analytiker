@@ -666,6 +666,21 @@ def comparable_yahoo_periods(primary,secondary):
             accepted.append(period)
     return pd.DatetimeIndex(accepted)
 
+def comparable_yahoo_balance_periods(primary,secondary,income_periods):
+    """Match consolidated assets and group equity; never compare owner equity with group equity."""
+    if any(not axis.is_unique for frame in (primary,secondary) for axis in (frame.index,frame.columns)):
+        return pd.DatetimeIndex([])
+    labels=('Total Assets','Total Equity Gross Minority Interest')
+    if any(label not in frame.index for frame in (primary,secondary) for label in labels):
+        return pd.DatetimeIndex([])
+    accepted=[]
+    for period in income_periods.intersection(primary.columns).intersection(secondary.columns):
+        pairs=[(numeric(primary.at[label,period]),numeric(secondary.at[label,period])) for label in labels]
+        if all(a is not None and b is not None and abs(a-b)<=max(0.5e6,0.02*max(abs(a),abs(b))) for a,b in pairs):
+            accepted.append(period)
+    return pd.DatetimeIndex(accepted)
+
+
 def fill_matching_statement_periods(primary,secondary,periods):
     periods=periods.intersection(secondary.columns)
     if periods.empty: return primary
@@ -778,7 +793,11 @@ def fetch(ticker):
                       for row in ('EBITA','Amortization Of Intangibles','Amortization Of Intangibles Income Statement'))
         has_fcff_inputs=all(row in cash.index and newest in cash.columns and numeric(cash.at[row,newest]) is not None
                             for row in ('Capital Expenditure','Depreciation And Amortization','Change In Working Capital'))
-        if not (has_ebita and has_fcff_inputs):
+        # A complete operating statement does not imply common-owner equity is available.
+        recent_balance=sorted(balance.columns,reverse=True)[:2]
+        has_common_equity=(len(recent_balance)==2 and 'Common Stock Equity' in balance.index and
+                           all(numeric(balance.at['Common Stock Equity',p]) is not None for p in recent_balance))
+        if not (has_ebita and has_fcff_inputs and has_common_equity):
             supplemental=yahoo_annual_statements(ticker,info.get('currency'),info.get('financialCurrency'))
             if supplemental:
                 periods=comparable_yahoo_periods(fin,supplemental[0])
@@ -796,8 +815,21 @@ def fetch(ticker):
                     return pd.DatetimeIndex(accepted)
                 cash_periods=statement_periods(cash,supplemental[1],[
                     ('Operating Cash Flow','Operating Cash Flow')])
-                balance_periods=statement_periods(balance,supplemental[2],[
-                    ('Total Assets','Total Assets'),('Stockholders Equity','Stockholders Equity')])
+                balance_periods=comparable_yahoo_balance_periods(balance,supplemental[2],periods)
+                # A primary owner's profit must not silently be treated as common profit
+                # where Yahoo's explicit common-profit line contradicts it.
+                safe_balance_periods=[]
+                for period in balance_periods:
+                    p=(numeric(fin.at['Net Income Common Stockholders',period])
+                       if 'Net Income Common Stockholders' in fin.index else None)
+                    candidates=[numeric(supplemental[0].at[label,period])
+                                for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares')
+                                if label in supplemental[0].index]
+                    candidates=[x for x in candidates if x is not None]
+                    if p is not None and any(not math.isclose(p,x,rel_tol=0.001,abs_tol=1.0) for x in candidates):
+                        continue
+                    safe_balance_periods.append(period)
+                balance_periods=pd.DatetimeIndex(safe_balance_periods)
                 combined=tuple(fill_matching_statement_periods(primary,secondary,matched)
                                for primary,secondary,matched in zip((fin,cash,balance),supplemental,
                                                                     (periods,cash_periods,balance_periods)))
