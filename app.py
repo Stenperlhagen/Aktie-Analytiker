@@ -5813,6 +5813,30 @@ def matched_annual_common_profit(fin, as_of=None):
         return {'profit':sum(profits)/len(profits),'period':str(dates[0][0].date()),'years':len(profits),'label':label}
     return None
 
+def matched_current_annual_period(frames, report_currency, as_of=None):
+    """Require the newest annual period of every input, never an older intersection."""
+    if not report_currency or not frames:
+        return None
+    now=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.today(),errors='coerce',utc=True)
+    if pd.isna(now): return None
+    latest=[]
+    for frame in frames:
+        if frame is None or frame.empty or not frame.columns.is_unique or not frame.index.is_unique:
+            return None
+        dates=[]
+        for column in frame.columns:
+            if isinstance(column,(int,float,bool)): return None
+            date=pd.to_datetime(column,errors='coerce',utc=True)
+            if pd.isna(date): return None
+            dates.append((date.normalize(),column))
+        if len({date for date,_ in dates})!=len(dates): return None
+        latest.append(max(dates,key=lambda item:item[0]))
+    date,column=latest[0]
+    if not 0<=(now.normalize()-date).days<=455: return None
+    if any(d!=date or c!=column for d,c in latest[1:]): return None
+    return column
+
+
 def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     # fetch() is the sole annual-statement adapter. Its Börsdata-first frames
     # already contain only date/currency/financial-anchor matched Yahoo supplements.
@@ -5878,13 +5902,15 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             earnings=debt=fcff=None
             earnings_label='EBITA'
             annual_ebita_conflict=False
-            common=sorted(set(fin.columns)&set(balance.columns),reverse=True)
+            annual_period=matched_current_annual_period((fin,balance),report)
+            common=[annual_period] if annual_period is not None else []
             if common:
-                period=common[0]
+                period=annual_period
                 earnings=row(fin,['EBITA'],period)
                 ebit=row(fin,['Operating Income','EBIT'],period)
                 amort=row(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
-                if amort is None and period in cash.columns:
+                cash_period=matched_current_annual_period((fin,balance,cash),report)
+                if amort is None and cash_period is not None:
                     amort=row(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
                 annual_ebita_conflict=primary_ebita_components_conflict(ebit,earnings,amort)
                 if annual_ebita_conflict:
@@ -5899,7 +5925,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     liquid=row(balance,['Cash And Cash Equivalents'],period)
                     if gross is not None and liquid is not None: debt=gross-liquid
                 out['period']=str(period)[:10]
-                if period in cash.columns:
+                if cash_period is not None:
                     # FCFF via EBIT efter skatt + avskrivningar - investeringar - ökning i rörelsekapital.
                     ebit=row(fin,['Operating Income','EBIT'],period)
                     da=row(cash,['Depreciation And Amortization','Depreciation Amortization Depletion'],period)
