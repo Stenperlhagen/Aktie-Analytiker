@@ -358,7 +358,9 @@ class QualityTests(unittest.TestCase):
         self.assertIn("if annual_ebita_conflict and not r12_used:",SOURCE)
         self.assertIn("allow_report_fallback=(not out.get('annual_ebita_conflict')",SOURCE)
         self.assertIn("if annual_conflict: ea=None",SOURCE)
-        self.assertIn("ea is not None and period==max(fin.columns)",SOURCE)
+        self.assertIn("ea is not None and period==latest_income",SOURCE)
+        self.assertIn("latest_income=matched_current_annual_period((fin,),report_ccy)",SOURCE)
+        self.assertIn("for period in ([latest_income] if latest_income is not None else []):",SOURCE)
         self.assertIn("da is not None and da>=0: ed=e+da",SOURCE)
 
     def test_primary_ebita_components_reject_unexplained_definition_conflict(self):
@@ -2870,7 +2872,11 @@ class QualityTests(unittest.TestCase):
         self.assertNotIn("elif not ebita_block_reason and ebita is None and fin is not None",section)
         self.assertNotIn("Independent annual-report fallback",section)
         self.assertIn("annual_ebita_selected=not ebita_block_reason",section)
-        self.assertIn("period==max(fin.columns)",section)
+        self.assertIn("period==latest_income",section)
+        self.assertIn("latest_income=matched_current_annual_period((fin,),report_ccy)",section)
+        self.assertIn("matched_balance=matched_current_annual_period((fin,balance),report_ccy)",section)
+        self.assertIn("matched_cash=matched_current_annual_period((fin,cash),report_ccy)",section)
+        self.assertIn("for period in ([latest_income] if latest_income is not None else []):",section)
 
     def test_hexpol_r12_reported_ebita_and_historical_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
