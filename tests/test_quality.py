@@ -2067,6 +2067,38 @@ class QualityTests(unittest.TestCase):
             self.assertAlmostEqual(result["fcff"],71.4e6)
         self.assertIn("if key=='ebita' and result.get('_ebita_conflict'): continue",SOURCE)
 
+    def test_yahoo_r12_cannot_replace_conflicting_primary_aliases(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("yahoo_r12_bridge",ns)
+        periods=pd.to_datetime(["2026-09-30","2026-06-30","2026-03-31","2025-12-31"])
+        income=pd.DataFrame([[250e6]*4,[25e6]*4,[2e6]*4],index=["Total Revenue","Operating Income","Amortization Of Intangibles"],columns=periods)
+        cash=pd.DataFrame([[30e6]*4,[5e6]*4,[-6e6]*4,[-1e6]*4],index=["Operating Cash Flow","Depreciation And Amortization","Capital Expenditure","Change In Working Capital"],columns=periods)
+        record={"revenues":1000,"net_Sales":1000,"operating_Income":100,"cash_Flow_From_Operating_Activities":120}
+        for fields in ({"revenues":1000,"Revenues":900},{"net_Sales":1000,"netSales":900},{"operating_Income":100,"operatingIncome":80}):
+            self.assertEqual(calc(income,cash,{**record,**fields},periods[0]),{})
+        for fields in ({"ebita":108,"EBITA":112},{"amortization_Of_Intangibles":8,"amortizationOfIntangibles":9}):
+            result=calc(income,cash,{**record,**fields},periods[0])
+            self.assertTrue(result["_ebita_conflict"])
+            self.assertNotIn("ebita",result)
+            self.assertAlmostEqual(result["fcff"],71.4e6)
+        for fields in ({"capital_Expenditure":-24,"capitalExpenditure":-20},{"depreciation_And_Amortization":20,"depreciationAndAmortization":21},{"change_In_Working_Capital":-4,"changeInWorkingCapital":4}):
+            result=calc(income,cash,{**record,**fields},periods[0])
+            self.assertEqual(result["ebita"],108e6)
+            self.assertNotIn("fcff",result)
+        agreed=calc(income,cash,{**record,"capital_Expenditure":-24,"capitalExpenditure":"-24"},periods[0])
+        self.assertAlmostEqual(agreed["fcff"],71.4e6)
+        # A reconciled cash D&A split must agree with primary intangible amortization.
+        split=cash.copy()
+        split.loc["Depreciation"]=[3e6]*4
+        no_amort=income.drop(index="Amortization Of Intangibles")
+        self.assertEqual(calc(no_amort,split,record,periods[0])["ebita"],108e6)
+        bad=calc(no_amort,split,{**record,"amortization_Of_Intangibles":20},periods[0])
+        self.assertTrue(bad["_ebita_conflict"])
+        self.assertNotIn("ebita",bad)
+        self.assertAlmostEqual(bad["fcff"],71.4e6)
+
     def test_yahoo_cash_bridge_rejects_mixed_signs_without_erasing_ebita(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
