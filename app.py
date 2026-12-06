@@ -6740,6 +6740,16 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
         out['pending_acquisition']['EPS-scenario vid 8 procent ökning (SEK)']=50.25*1.08
         out['pending_acquisition_note']='Nexa: apportemission godkänd av stämman 23 november 2026, ännu villkorad av myndighetsgodkännanden. Förväntat slutförande Q1 2027. Ingen kontant emissionslikvid. Kontantbudets belopp är endast illustrativt vid annonserat aktievärde; faktisk kurs bestäms vid slutförandet. EPS-scenariot applicerar illustrativt 8 % på historiskt R12-EPS, inte en prognos. Konsoliderad EBITA, FCFF, förvärvsanalys och minoritetsvärden krävs för en pro forma-riktkurs.'
         out['emission_note']='Historisk riktad emission mars 2025 för gruvförvärv. Emissionslikvid och förvärv ingår i senare rapporter; ingen ytterligare mekanisk skuldjustering. TERP är approximativt från rapporterad avrundad rabatt. Kontrollera aktuellt aktieantal mot 283 962 452 per Q3 2026; nettoskuld och framtida kassaflöden måste vara efter förvärven.'
+    # Final validation must run after corporate-action adjustments, not only
+    # when each original model is created. An invalid constituent cannot be
+    # averaged away by another positive model.
+    if out['models'] and (any(numeric(value) is None or numeric(value)<=0 for value in out['models'].values())
+                          or numeric(out.get('target')) is None or numeric(out.get('target'))<=0):
+        out['models']={}
+        out['target']=None
+        out.pop('reverse_growth',None)
+        out.pop('unreviewed_target',None)
+        out.setdefault('audit',[]).append('Ogiltigt modellvärde efter värdering eller kapitaljustering; riktkurs spärrad.')
     # Never present a single operating-company model as the combined valuation.
     if category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and not {'EV/EBITA','DCF'}.issubset(out['models']):
         out.setdefault('audit',[]).append('Ofullständig huvudmodell: EV/EBITA + DCF kräver båda beräkningarna.')
