@@ -500,6 +500,11 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
             values=[numeric(frame.at[label,d]) for d in dates]
             if all(x is not None for x in values): return sum(values)
         return None
+    # A primary alias collision is not missing data that Yahoo may replace.
+    norm=lambda key: re.sub(r'[^a-z0-9]','',str(key).lower())
+    def ambiguous_primary(key):
+        return sum(norm(k)==norm(key) for k in record)>1 and bd_field(record,key) is None
+    if any(ambiguous_primary(key) for key in ('revenues','net_Sales','operating_Income')): return {}
     def matches(value,key):
         reference=bd_field(record,key)
         if value is None or reference is None: return False
@@ -522,6 +527,8 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
              matches(operating_revenue,'net_Sales')) and
             matches(matched_ebit,'operating_Income')): return {}
     result={}
+    if any(ambiguous_primary(key) for key in ('ebita','amortization_Of_Intangibles')):
+        result['_ebita_conflict']=True
     explicit=total(income,['EBITA'])
     amort_labels=['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets']
     amort=total(income,amort_labels)
@@ -573,6 +580,7 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
             amort=sum(a-b for a,b in pairs)
             # Where the primary source supplies EBITDA, reconcile aggregate
             # D&A as well; otherwise do not accept inconsistent definitions.
+            if ambiguous_primary('ebitda'): continue
             provider_ebitda=bd_field(record,'ebitda')
             provider_ebit=bd_field(record,'operating_Income')
             if provider_ebitda is not None:
@@ -580,7 +588,9 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
                 aggregate=sum(a for a,b in pairs)
                 if reference<0 or abs(aggregate-reference)>max(0.5e6,0.02*max(abs(reference),aggregate)):
                     continue
-            result['ebita']=provider_ebit*1e6+amort
+            validate_ebita_amortization(amort)
+            if not result.get('_ebita_conflict'):
+                result['ebita']=provider_ebit*1e6+amort
             break
     # A signed aggregate can hide an asset disposal or a negative D&A
     # observation in one quarter. Do not repair such a contradiction by
@@ -615,6 +625,7 @@ def yahoo_r12_bridge(income, cash, record, period, trailing=False):
     # Fill only missing components from explicit primary values; do not
     # combine contradictory values or derive D&A from an EBITDA proxy.
     def reconcile_component(secondary,key,magnitude=False,nonnegative=False):
+        if ambiguous_primary(key): return None
         primary=bd_field(record,key)
         primary=primary*1e6 if primary is not None else None
         if magnitude:
