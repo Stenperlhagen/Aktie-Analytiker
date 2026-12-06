@@ -3790,6 +3790,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(market_ev("STG.CO",6e9,1,5065e6,1300e6))
         self.assertIn("adjusted_debt=None  # Post-period disposal, financial debt and normalized FCFF bridge unresolved.",SOURCE)
 
+    def test_r12_unit_checks_do_not_require_annual_statements(self):
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        block=next(n for n in ast.walk(engine) if isinstance(n,ast.If) and
+                   isinstance(n.test,ast.BoolOp) and
+                   any(isinstance(c,ast.Constant) and c.value=="EBITA överstiger omsättning; kontrollera enheter"
+                       for c in ast.walk(n)) and
+                   any(isinstance(c,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="sales" for t in c.targets)
+                       for c in n.body if isinstance(c,ast.Assign)))
+        code=compile(ast.Module(body=[block],type_ignores=[]),"app.py","exec")
+        def run(symbol="TEST.ST",earnings=120,fcff=150,sales=100,r12=True):
+            scope={"symbol":symbol,"earnings":earnings,"fcff":fcff,"r12_sales":sales,
+                   "r12_used":r12,"common":[],"audit":[]}
+            exec(code,scope)
+            return scope["audit"]
+        self.assertEqual(len(run()),2)
+        self.assertEqual(len(run(symbol="VOLO.ST")),2)
+        self.assertEqual(len(run(earnings=50,fcff=30)),0)
+        self.assertEqual(len(run(sales=None)),1)
+        self.assertEqual(len(run(r12=False)),0)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
