@@ -17,6 +17,34 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_bank_annual_overview_uses_latest_valid_fields_without_period_mixing(self):
+        ns={"pd":pd,"math":math}
+        for name in ("numeric","_annual_balance_value","matched_current_annual_period","bank_annual_overview"):
+            load_function(name,ns)
+        calc=ns["bank_annual_overview"]
+        p,q=pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31")
+        f=pd.DataFrame({p:[50,100,-45],q:[40,80,-30]},index=["Net Interest Income","Total Revenue","Non Interest Expense"])
+        b=pd.DataFrame({p:[17,100],q:[16,100]},index=["CET1 Capital","Risk Weighted Assets"])
+        def run(fin=f,balance=b,ccy="SEK",today="2026-12-06"):
+            return calc(fin,balance,ccy,today)
+        self.assertAlmostEqual(run()["ki"],45)
+        self.assertAlmostEqual(run()["cet1"],17)
+        self.assertEqual(run()["interest"],50)
+        self.assertEqual(run()["income_period"],p)
+        self.assertEqual(run()["balance_period"],p)
+        missing=b.copy()
+        missing.loc["CET1 Capital",p]=float("nan")
+        self.assertIsNone(run(balance=missing)["cet1"])
+        missing=f.copy()
+        missing.loc["Non Interest Expense",p]=float("nan")
+        self.assertIsNone(run(fin=missing)["ki"])
+        self.assertIsNone(run(balance=b.rename(columns={q:p}))["cet1"])
+        self.assertIsNone(run(fin=f.rename(columns={q:"invalid"}))["ki"])
+        self.assertIsNone(run(ccy=None)["interest"])
+        self.assertIsNone(run(today="2027-12-06")["cet1"])
+        self.assertIn("annual_bank=bank_annual_overview(fin,balance,report_ccy)",SOURCE)
+
+
     def test_roic_requires_current_matched_currency_and_consecutive_balance_periods(self):
         ns={"pd":pd,"math":math}
         load_function("numeric",ns)
