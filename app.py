@@ -2777,7 +2777,7 @@ def official_r12_fcff(symbol, record, period):
                 'fcff_tax_rate':tax,
                 'sources':('https://www.st-group.com/media/rccamwoa/interim-report-q3-2026.pdf',
                            'https://www.st-group.com/media/1vdj1vtd/interim-report-q4-2025.pdf'),
-                'fcff_note':'STG R12: historisk FCFF-indikation i DKK från rapporterat operativt kassaflöde före finansposter och skatt, minus modellskatt 20,6 % på EBIT samt kontanta bruttoinvesteringar i materiella och immateriella tillgångar. Modellskatten är ett gemensamt antagande, inte dansk faktisk skatt. Före leasingamortering, förvärv och försäljning av tillgångar; avyttringen av BREAK och Moro efter periodslutet, tullåterbetalningar, rörelsekapital och nya nyttjanderättsinvesteringar kräver normalisering före värdering. EBITA före jämförelsestörande poster eller inklusive nedskrivningar används inte som ren EBITA.'}
+                'fcff_note':'STG R12: historisk FCFF-indikation i DKK från rapporterat operativt kassaflöde före finansposter och skatt, minus modellskatt 20,6 % på EBIT samt kontanta bruttoinvesteringar i materiella och immateriella tillgångar. Modellskatten är ett gemensamt antagande, inte dansk faktisk skatt. Före leasingamortering, förvärv och försäljning av tillgångar; avyttringen av BREAK och Moro efter periodslutet, tullåterbetalningar, rörelsekapital och nya nyttjanderättsinvesteringar kräver normalisering före värdering. Bolagets separat redovisade EBITA före särskilda poster var 1 641,9 MDKK R12 (389,8 + 1 252,1); endast historisk referens, inte ren EBITA eller modellinput eftersom definitionen exkluderar särskilda poster och inkluderar av-/nedskrivningsklassificering.'}
 
     if symbol=='MYCR.ST':
         # Q3 2026 pp. 3, 12, 20 and FY2025 p. 3; consolidated SEK m.
@@ -6945,7 +6945,7 @@ _signal_title,_signal_color,_assessment_rows,_assessment_score,_signal_detail = 
 # Den äldre historiska poängmodellen visas enbart som jämförelse under Analys om bolaget.
 
 # Finansiell översikt: jämförbara nyckeltal utan konstruerade EBITA-värden.
-ebita = statement_value(fin, ['EBITA'])
+ebita = None  # Only the shared dated model or reconciled latest-year fallback may populate EBITA.
 sales_history = _annual_series(fin, ['Total Revenue', 'Operating Revenue']) if '_annual_series' in globals() else pd.Series(dtype='float64')
 sales_growth_pct = _annual_growth(sales_history)*100 if len(sales_history)>=2 and _annual_growth(sales_history) is not None else None
 netdebt_ebitda = netdebt/ebitda if netdebt is not None and ebitda is not None and ebitda>0 else None
@@ -6965,7 +6965,7 @@ pe=None
 pe_source='Saknas'
 eps_source_currency=None
 eps_report_period=None
-# EV/EBITA: ROIC som huvudkälla, Yahoo årsbalans som verifierad reserv.
+# EV/EBITA: Börsdata/avstämd värderingsmodell först; matchad senaste årsperiod som reserv.
 # EBITA, nettoskuld och valutakurs måste vara jämförbara; saknat värde är inte noll.
 ev_ebita = None
 ev_ebita_source = 'Jämförbar EBITA, nettoskuld eller valuta saknas'
@@ -6987,28 +6987,7 @@ def _annual_balance_value(frame, labels, period):
                 value=numeric(frame.loc[label,column])
                 if value is not None: return value
     return None
-if _roic_income and market_cap is not None and market_cap>0 and quote_ccy:
-    inc=_roic_income[0]
-    report_date=str(inc.get('period_end_date') or '')[:10]
-    report_currency=inc.get('currency')
-    ebita_annual=_record_number(inc,('is_ebita','ebita'))
-    if report_date and report_currency and report_currency==report_ccy and ebita_annual is not None and ebita_annual>0:
-        balance_match=next((x for x in roic_balance if str(x.get('period_end_date') or '')[:10]==report_date and x.get('currency')==report_currency),None)
-        debt_annual=_record_number(balance_match,(
-            'bs_total_debt','total_debt','totalDebt','bs_short_long_term_debt_total',
-            'bs_total_borrowings'))
-        cash_annual=_record_number(balance_match,(
-            'bs_cash_and_cash_equivalents','cash_and_cash_equivalents',
-            'cash_and_short_term_investments','bs_cash_cash_equivalents_and_short_term_investments',
-            'bs_cash_and_short_term_investments','cash_and_cash_equivalents_and_short_term_investments'))
-        # Never combine partial debt and cash from different providers. The
-        # primary matched annual fallback below can supply its own complete pair.
-        rate=fx_rate(quote_ccy,report_currency)
-        if debt_annual is not None and cash_annual is not None and rate is not None and rate>0:
-            ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,debt_annual-cash_annual,ebita_annual)
-            if ev_ebita is not None:
-                ebita=ebita_annual
-                ev_ebita_source='ROIC årsbalans '+report_date+'; '+quote_ccy+' omräknat till '+report_currency
+# ROIC EBITA/EV is not a matched independent reserve; do not combine its unverified debt definition with current capitalization.
 # Tre kompletterande nyckeltal: kassagenerering, kapitalavkastning och utdelning.
 free_cash_flow = statement_value(cash,['Free Cash Flow'])
 if free_cash_flow is None:
@@ -7057,8 +7036,6 @@ dividend_yield,dividend_period=None,None
 if _roic_income:
     latest=_roic_income[0]
     roic_currency=latest.get('currency')
-    if ebita is None and roic_currency==report_ccy and numeric(latest.get('ebita')) is not None:
-        ebita=latest['ebita']
     if sales_growth_pct is None and len(_roic_income)>=2 and latest.get('currency') and latest.get('currency')==_roic_income[1].get('currency') and 330<=(pd.Timestamp(latest.get('period_end_date'))-pd.Timestamp(_roic_income[1].get('period_end_date'))).days<=400:
         current_rev,prior_rev=latest.get('is_sales_revenue_turnover'),_roic_income[1].get('is_sales_revenue_turnover')
         if isinstance(current_rev,(int,float)) and isinstance(prior_rev,(int,float)) and prior_rev>0:
@@ -7093,13 +7070,6 @@ if valuation_earnings is not None and not ebita_block_reason:
     ev_ebita_source='Värderingsmodell '+str(valuation_operating_period)
     ebita=valuation_earnings
     st.caption('EBITA: värderingsunderlag '+str(valuation_operating_period or 'okänd period')+' · '+str(valuation_result.get('source') or 'okänd källa'))
-elif not ebita_block_reason and ebita is None and fin is not None and not fin.empty:
-    for period in fin.columns:
-        operating=_annual_balance_value(fin,['Operating Income','EBIT'],period)
-        amort=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
-        if operating is not None and amort is not None:
-            ebita=operating+abs(amort)
-            break
 if valuation_result.get('pe_ttm') is not None or valuation_result.get('pe_nonpositive') or valuation_result.get('pe_zero'):
     pe=valuation_result.get('pe_ttm')
     pe_source='Värderingsmotor'
@@ -7132,32 +7102,11 @@ if _roic_income and report_ccy and _roic_income[0].get('currency')==report_ccy:
         rev=_record_number(latest,('is_sales_revenue_turnover','revenue','total_revenue'))
         operating=_record_number(latest,('is_operating_income','operating_income','ebit'))
         if rev and operating is not None: margin=operating/rev
-    if ebita is None: ebita=_record_number(latest,('is_ebita','ebita'))
     if opcf is None:
         cf=next((x for x in _roic_data.get('cashflow',[]) if x.get('period_end_date')==latest.get('period_end_date') and x.get('currency')==latest.get('currency')),None)
         opcf=_record_number(cf,('cf_cash_from_operating_activities','cf_net_cash_from_operating_activities','operating_cash_flow'))
 
-# Independent annual-report fallback, requiring a single matched period and currency.
-if not ebita_block_reason and ev_ebita is None and ebita is None and report_ccy and quote_ccy and market_cap is not None and fin is not None and not fin.empty:
-    for period in sorted(fin.columns,reverse=True):
-        annual_ebita=_annual_balance_value(fin,['EBITA'],period)
-        if annual_ebita is None:
-            operating=_annual_balance_value(fin,['Operating Income','EBIT'],period)
-            amort=_annual_balance_value(fin,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
-            if amort is None: amort=_annual_balance_value(cash,['Amortization Of Intangibles','Amortization Of Intangibles Income Statement','Amortization Of Intangible Assets'],period)
-            # Only explicit intangible amortization is accepted in annual overview.
-            if operating is not None and amort is not None: annual_ebita=operating+abs(amort)
-        annual_debt=_annual_balance_value(balance,['Net Debt'],period)
-        if annual_debt is None:
-            gross=_annual_balance_value(balance,['Total Debt'],period)
-            liquid=_annual_balance_value(balance,['Cash And Cash Equivalents'],period)
-            if gross is not None and liquid is not None: annual_debt=gross-liquid
-        rate=fx_rate(quote_ccy,report_ccy)
-        if annual_ebita is not None and annual_ebita>0 and annual_debt is not None and rate is not None and rate>0:
-            ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate,annual_debt,annual_ebita)
-            ebita=annual_ebita
-            ev_ebita_source='Börsdata årsrapport '+str(period)[:10]+'; '+report_ccy
-            break
+# Annual EBITA/EV fallback is consolidated in the shared latest-year block below.
 # Verified report snapshots: use only as fallback, never substitute EBIT or EBITDA.
 _report_ebita={
     'BRAV.ST':(1996e6,'2026-09-30','https://www.bravida.se/4aa4cd/contentassets/9f029b25d6b5454f975af1a2bbb580f6/en-bravidainterimreportjulyseptember2026.pdf'),
