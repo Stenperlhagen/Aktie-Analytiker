@@ -1945,6 +1945,27 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(trailing(wrong,cash,record,end,trailing=True),{})
         self.assertEqual(trailing(income,cash,{**record,"net_Sales":900},end,trailing=True),{})
 
+    def test_yahoo_balance_anchor_matches_group_equity_not_owner_equity(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        match=load_function("comparable_yahoo_balance_periods",ns)
+        fill=load_function("fill_matching_statement_periods",ns)
+        end=pd.Timestamp("2025-12-31")
+        dates=pd.DatetimeIndex([end])
+        primary=pd.DataFrame({end:[1000e6,150e6]},index=["Total Assets","Total Equity Gross Minority Interest"])
+        secondary=pd.DataFrame({end:[1000e6,150e6,130e6,110e6]},index=["Total Assets","Total Equity Gross Minority Interest","Stockholders Equity","Common Stock Equity"])
+        self.assertEqual(list(match(primary,secondary,dates)),[end])
+        merged=fill(primary,secondary,match(primary,secondary,dates))
+        self.assertEqual(merged.at["Total Equity Gross Minority Interest",end],150e6)
+        self.assertEqual(merged.at["Common Stock Equity",end],110e6)
+        wrong=secondary.copy()
+        wrong.at["Total Equity Gross Minority Interest",end]=130e6
+        wrong.at["Stockholders Equity",end]=150e6
+        self.assertTrue(match(primary,wrong,dates).empty)
+        self.assertTrue(match(primary,secondary.drop(index="Total Equity Gross Minority Interest"),dates).empty)
+        self.assertTrue(match(primary,secondary,pd.DatetimeIndex([])).empty)
+        self.assertTrue(match(primary,pd.concat([secondary,secondary]),dates).empty)
+
     def test_yahoo_matches_reported_ebit_not_adjusted_ebit(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
