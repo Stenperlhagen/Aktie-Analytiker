@@ -2636,17 +2636,21 @@ class QualityTests(unittest.TestCase):
         for symbol in ("SDIP-B.ST","ELUX-B.ST","RVRC.ST","DUNI.ST","SCST.ST","OEM-B.ST"):
             self.assertIsNone(overview(info,symbol,10000e6,1,2500e6,1000e6))
         self.assertAlmostEqual(overview(info,"OEM-B.ST",10000e6,1,2500e6,1000e6,100e6),12.6)
-        section=SOURCE.split("# EV/EBITA: ROIC som huvudkälla",1)[1].split("def reported_operating_metrics",1)[0]
+        section=SOURCE.split("# EV/EBITA: Börsdata/avstämd värderingsmodell först",1)[1].split("def reported_operating_metrics",1)[0]
         assignments=[line.strip() for line in section.splitlines() if re.match(r"^\s*ev_ebita\s*=",line)]
-        self.assertGreater(len(assignments),5)
+        self.assertGreater(len(assignments),3)
         for line in assignments:
             self.assertTrue("overview_verified_market_ev_ebita(" in line or re.match(r"^ev_ebita\s*=\s*None(?:\s|$)",line),line)
         self.assertIn("ebita=ev_ebita=None",section)
-        roic=section.split("if _roic_income and market_cap",1)[1].split("# Tre kompletterande nyckeltal",1)[0]
-        self.assertIn("debt_annual-cash_annual,ebita_annual",roic)
-        self.assertIn("if ev_ebita is not None:\n                ebita=ebita_annual",roic)
-        self.assertNotIn("_annual_balance_value",roic)
-        self.assertIn("ebita = statement_value(fin, ['EBITA'])",SOURCE)
+        self.assertIn("ebita = None  # Only the shared dated model",SOURCE)
+        self.assertNotIn("ebita = statement_value(fin, ['EBITA'])",SOURCE)
+        self.assertNotIn("debt_annual-cash_annual,ebita_annual",section)
+        self.assertNotIn("ebita=latest['ebita']",section)
+        self.assertNotIn("ebita=_record_number(latest,('is_ebita','ebita'))",section)
+        self.assertNotIn("elif not ebita_block_reason and ebita is None and fin is not None",section)
+        self.assertNotIn("Independent annual-report fallback",section)
+        self.assertIn("annual_ebita_selected=not ebita_block_reason",section)
+        self.assertIn("period==max(fin.columns)",section)
 
     def test_hexpol_r12_reported_ebita_and_historical_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
@@ -3444,6 +3448,8 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(len(result["sources"]),2)
         self.assertNotIn("value",result)
         self.assertNotIn("net_debt",result)
+        self.assertIn("1 641,9 MDKK R12",result["fcff_note"])
+        self.assertIn("inte ren EBITA eller modellinput",result["fcff_note"])
         self.assertIsNotNone(calc("STG.CO",dict(record,revenues=9107.0),end))
         for key,value in (("currency","SEK"),("revenues",6627.4),
                           ("net_Sales",6627.4),("operating_Income",1064.1),
