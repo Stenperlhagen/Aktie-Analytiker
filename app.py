@@ -5627,12 +5627,21 @@ def matched_annual_bank_roe(fin, balance, as_of=None):
     def amount(frame,label,period):
         if label not in frame.index: return None
         return numeric(frame.at[label,period])
-    profit=next((v for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares')
-                 if (v:=amount(fin,label,income_dates[0][1])) is not None),None)
+    profits=[v for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares')
+             if (v:=amount(fin,label,income_dates[0][1])) is not None]
+    # Do not silently select conflicting common-owner profit definitions.
+    if not profits or any(not math.isclose(v,profits[0],rel_tol=0.001,abs_tol=1.0) for v in profits[1:]):
+        return None
+    profit=profits[0]
     for label in ('Common Stock Equity','Stockholders Equity'):
         e1,e0=amount(balance,label,p),amount(balance,label,q)
-        if e1 is not None and e0 is not None and min(e1,e0)>0 and profit is not None:
-            return {'period':str(pdate.date()),'equity':e1,'roe':profit/((e1+e0)/2),'equity_label':label}
+        if e1 is not None and e0 is not None and min(e1,e0)>0:
+            roe=profit/(e1/2+e0/2)
+            if not math.isfinite(roe): return None
+            return {'period':str(pdate.date()),'equity':e1,'roe':roe,'equity_label':label}
+        # Never conceal incomplete or nonpositive common equity with total equity.
+        if label=='Common Stock Equity' and (e1 is not None or e0 is not None):
+            return None
     return None
 
 
@@ -5655,7 +5664,17 @@ def matched_annual_common_profit(fin, as_of=None):
     if not 350<=(dates[0][0]-dates[1][0]).days<=380: return None
     # Prefer one consistent common-owner profit definition over the entire series.
     # Never skip a missing newest or intervening period, or a reported loss.
-    for label in ('Net Income Common Stockholders','Net Income Applicable To Common Shares'):
+    labels=('Net Income Common Stockholders','Net Income Applicable To Common Shares')
+    relevant_dates=dates[:2]
+    if len(dates)>=3 and 350<=(dates[1][0]-dates[2][0]).days<=380:
+        relevant_dates=dates[:3]
+    for _,col in relevant_dates:
+        candidates=[v for label in labels if label in fin.index
+                    if (v:=numeric(fin.at[label,col])) is not None]
+        if len(candidates)>1 and not math.isclose(candidates[0],candidates[1],rel_tol=0.001,abs_tol=1.0):
+            return None
+        if any(v<=0 for v in candidates): return None
+    for label in labels:
         if label not in fin.index: continue
         profits=[numeric(fin.at[label,col]) for _,col in dates[:2]]
         if any(v is None for v in profits): continue
