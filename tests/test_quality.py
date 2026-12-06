@@ -17,6 +17,28 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_operating_annual_period_requires_latest_matched_current_statements(self):
+        calc=load_function("matched_current_annual_period",{"pd":pd})
+        p,q,r=pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31"),pd.Timestamp("2026-03-31")
+        a=pd.DataFrame({p:[100],q:[80]},index=["Operating Income"])
+        b=pd.DataFrame({p:[200],q:[160]},index=["Net Debt"])
+        c=pd.DataFrame({p:[50],q:[40]},index=["Capital Expenditure"])
+        def run(*frames,currency="SEK",today="2026-12-06"):
+            return calc(frames,currency,today)
+        self.assertEqual(run(a,b,c),p)
+        self.assertIsNone(run(a,b.rename(columns={p:r})))
+        self.assertIsNone(run(a,b,c.rename(columns={p:r})))
+        self.assertIsNone(run(a,b,c[[q]]))
+        self.assertIsNone(run(a,b,c,currency=None))
+        self.assertIsNone(run(a,b,c,today="2027-12-06"))
+        self.assertIsNone(run(a,b,c,today="2025-12-30"))
+        self.assertIsNone(run(a,b.rename(columns={q:"unknown"})))
+        self.assertIsNone(run(a,b.rename(columns={q:p})))
+        self.assertIn("annual_period=matched_current_annual_period((fin,balance),report)",SOURCE)
+        self.assertIn("cash_period=matched_current_annual_period((fin,balance,cash),report)",SOURCE)
+
+
+
     def test_sector_overview_annual_fields_never_fall_back_to_older_year(self):
         ns={"pd":pd,"math":math}
         load_function("numeric",ns)
