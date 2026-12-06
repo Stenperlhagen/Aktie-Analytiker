@@ -3810,6 +3810,28 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(len(run(sales=None)),1)
         self.assertEqual(len(run(r12=False)),0)
 
+    def test_ncc_ifrs5_ebita_requires_continuing_scope(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("abb_r12_ebita",ns)
+        ev=load_function("verified_market_ev_ebita",ns)
+        record={"currency":"SEK","revenues":41613,"net_Sales":41613,
+                "operating_Income":-395}
+        end="2026-09-30"
+        result=calc("NCC-B.ST",record,end)
+        self.assertEqual(result["value"],-258e6)
+        self.assertNotIn("fcff",result)
+        self.assertNotIn("net_debt",result)
+        for key,value in (("currency","EUR"),("revenues",54139),
+                          ("net_Sales",54139),("operating_Income",553),
+                          ("operating_Income",973)):
+            self.assertIsNone(calc("NCC-B.ST",dict(record,**{key:value}),end))
+        self.assertIsNone(calc("NCC-B.ST",record,"2026-06-30"))
+        self.assertIsNone(ev("NCC-B.ST",20e9,1,1552e6,1000e6))
+        self.assertIn("Neither primary nor reserve flow components may be mixed with continuing EBIT.",SOURCE)
+        self.assertIn("No blended",SOURCE)
+
     def test_emission(self):
         calc = load_function("emission_adjustment", {})
         result = calc(100, 200, 10, 20, 500, 1000)
