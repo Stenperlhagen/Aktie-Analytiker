@@ -17,6 +17,28 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_final_model_guard_rejects_nonpositive_or_nonfinite_constituents(self):
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        guard=next(n for n in engine.body if isinstance(n,ast.If)
+                   and "Ogiltigt modellvärde efter värdering eller kapitaljustering" in ast.unparse(n))
+        ns={"math":math}
+        load_function("numeric",ns)
+        code=compile(ast.Module(body=[guard],type_ignores=[]),"app.py","exec")
+        def run(models,target):
+            out={"models":models,"target":target,"reverse_growth":0.1,"unreviewed_target":target}
+            exec(code,ns,{"out":out})
+            return out
+        self.assertEqual(run({"EV/EBITA":100,"DCF":200},150)["target"],150)
+        for value in (0,-1,float("nan"),float("inf"),True,None):
+            result=run({"EV/EBITA":100,"DCF":value},50)
+            self.assertIsNone(result["target"])
+            self.assertEqual(result["models"],{})
+            self.assertNotIn("reverse_growth",result)
+            self.assertNotIn("unreviewed_target",result)
+        self.assertIsNone(run({"EV/EBITA":100,"DCF":200},float("inf"))["target"])
+        self.assertIsNone(run({"EV/EBITA":100,"DCF":200},None)["target"])
+
+
     def test_operating_overview_preserves_current_periods_and_rejects_mixing(self):
         ns={"pd":pd,"math":math}
         for name in ("numeric","_annual_balance_value","matched_current_annual_period","annual_operating_overview"):
