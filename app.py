@@ -7407,6 +7407,24 @@ def overview_pe_display(pe, zero, nonpositive, source):
     if value is not None and value<0: return 'Ej meningsfullt (förlust)'
     return 'Saknas'
 
+def current_sector_annual_metric(frame, labels, report_currency, as_of=None):
+    """Use only the latest valid annual period; do not resurrect an older field."""
+    if not report_currency or frame is None or frame.empty or not frame.columns.is_unique or not frame.index.is_unique:
+        return None,None
+    now=pd.to_datetime(as_of if as_of is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if pd.isna(now): return None,None
+    dates=[]
+    for column in frame.columns:
+        if isinstance(column,(int,float,bool)): return None,None
+        date=pd.to_datetime(column,errors='coerce',utc=True)
+        if pd.isna(date): return None,None
+        dates.append((date.normalize(),column))
+    if len({date for date,_ in dates})!=len(dates): return None,None
+    date,column=max(dates,key=lambda item:item[0])
+    if not 0<=(now.normalize()-date).days<=455: return None,None
+    value=_annual_balance_value(frame,labels,column)
+    return (value,date.date().isoformat()) if value is not None else (None,None)
+
 def matched_balance_ratio(frame, numerator_labels, denominator_labels):
     """Use only the latest balance date; never combine rows from different periods."""
     if frame.empty or not len(frame.columns):
@@ -7707,35 +7725,33 @@ if valuation_result.get('category')=='Bank / finansiella tjänster':
 # Explicit metric sets by business model, using only available reported inputs.
 overview_category=valuation_result.get('category')
 if overview_category in ('Fastigheter','Försäkring','Forskningsbolag','Läkemedel – royalty och pipeline','Kapitalförvaltare','Energi – prospektering och produktion'):
-    def sector_metric(frame,labels):
-        for period in sorted(frame.columns,reverse=True):
-            value=_annual_balance_value(frame,labels,period)
-            if value is not None: return value
-        return None
+    def sector_money(label,frame,labels):
+        amount,period=current_sector_annual_metric(frame,labels,report_ccy)
+        return money_metric(label+(' (helår '+period+')' if period else ''),amount)
     def ratio_metric(label,value,suffix=' %'):
         return (label,show(value,suffix,1))
-    eq=sector_metric(balance,['Common Stock Equity','Stockholders Equity'])
-    net_income=sector_metric(fin,['Net Income Common Stockholders','Net Income'])
-    liquid=sector_metric(balance,['Cash And Cash Equivalents'])
+    eq=sector_money('Eget kapital hänförligt till ägare',balance,['Stockholders Equity'])
+    net_income=sector_money('Nettoresultat hänförligt till ägare',fin,['Net Income Common Stockholders','Net Income Applicable To Common Shares'])
+    liquid=sector_money('Kassa',balance,['Cash And Cash Equivalents'])
     common=[overview_items[0],overview_items[1]]
+    dated_roe='ROE'+(' ('+roe_overview_period+')' if roe_overview_period else '')
     if overview_category=='Fastigheter':
-        rental=sector_metric(fin,['Rental Revenue','Rental Income'])
-        noi=sector_metric(fin,['Net Operating Income','Property Net Operating Income'])
-        property_value=sector_metric(balance,['Investment Properties','Investment Property'])
-        debt=sector_metric(balance,['Net Debt'])
-        overview_items=common+[money_metric('Hyresintäkter',rental),money_metric('Driftnetto',noi),money_metric('Fastighetsvärde',property_value),money_metric('Nettoskuld',debt),ratio_metric('Nettobelåningsgrad',matched_balance_ratio(balance,['Net Debt'],['Investment Properties','Investment Property'])),money_metric('Förvaltningsresultat',sector_metric(fin,['Income From Property Management','Property Management Income'])),money_metric('Eget kapital',eq),overview_items[-1]]
+        debt,debt_period=current_sector_annual_metric(balance,['Net Debt'],report_ccy)
+        prop,prop_period=current_sector_annual_metric(balance,['Investment Properties','Investment Property'],report_ccy)
+        ltv=100*debt/prop if debt is not None and prop is not None and prop>0 and debt_period==prop_period else None
+        overview_items=common+[sector_money('Hyresintäkter',fin,['Rental Revenue','Rental Income']),sector_money('Driftnetto',fin,['Net Operating Income','Property Net Operating Income']),sector_money('Fastighetsvärde',balance,['Investment Properties','Investment Property']),sector_money('Nettoskuld',balance,['Net Debt']),ratio_metric('Nettobelåningsgrad'+(' (helår '+debt_period+')' if ltv is not None else ''),ltv),sector_money('Förvaltningsresultat',fin,['Income From Property Management','Property Management Income']),eq,overview_items[-1]]
     elif overview_category=='Försäkring':
-        overview_items=common+[money_metric('Premieintäkter',sector_metric(fin,['Net Premiums Earned','Insurance Revenue'])),money_metric('Försäkringsresultat',sector_metric(fin,['Insurance Service Result','Underwriting Income'])),ratio_metric('Totalkostnadsprocent',val(info,'combinedRatio')*100 if val(info,'combinedRatio') is not None and 0<val(info,'combinedRatio')<2 else None),money_metric('Nettoresultat',net_income),money_metric('Eget kapital',eq),ratio_metric('ROE',roe_overview),overview_items[8],overview_items[-1]]
+        # The undated combinedRatio quote does not establish a report period.
+        overview_items=common+[sector_money('Premieintäkter',fin,['Net Premiums Earned','Insurance Revenue']),sector_money('Försäkringsresultat',fin,['Insurance Service Result','Underwriting Income']),ratio_metric('Totalkostnadsprocent',None),net_income,eq,ratio_metric(dated_roe,roe_overview if roe_overview_period else None),overview_items[8],overview_items[-1]]
     elif overview_category in ('Forskningsbolag','Läkemedel – royalty och pipeline'):
-        research=sector_metric(fin,['Research And Development','Research And Development Expense'])
-        overview_items=common+[money_metric('Kassa',liquid),money_metric('Nettoskuld',sector_metric(balance,['Net Debt'])),money_metric('FoU-kostnader',research),money_metric('Operativt kassaflöde',opcf),money_metric('Nettoresultat',net_income),money_metric('Eget kapital',eq)]
+        overview_items=common+[liquid,sector_money('Nettoskuld',balance,['Net Debt']),sector_money('FoU-kostnader',fin,['Research And Development','Research And Development Expense']),money_metric('Operativt kassaflöde',opcf),net_income,eq]
         if overview_category=='Läkemedel – royalty och pipeline':
-            overview_items.extend([money_metric('Royaltyintäkter',sector_metric(fin,['Royalty Revenue','Royalty Income'])),money_metric('Omsättning',revenue)])
+            overview_items.extend([sector_money('Royaltyintäkter',fin,['Royalty Revenue','Royalty Income']),money_metric('Omsättning',revenue)])
     elif overview_category=='Kapitalförvaltare':
-        overview_items=common+[money_metric('Förvaltat kapital (AUM)',sector_metric(balance,['Assets Under Management'])),money_metric('Förvaltningsavgifter',sector_metric(fin,['Management Fee Revenue','Management Fees'])),money_metric('Nettoresultat',net_income),money_metric('Eget kapital',eq),ratio_metric('ROE',roe_overview),overview_items[-1]]
+        overview_items=common+[sector_money('Förvaltat kapital (AUM)',balance,['Assets Under Management']),sector_money('Förvaltningsavgifter',fin,['Management Fee Revenue','Management Fees']),net_income,eq,ratio_metric(dated_roe,roe_overview if roe_overview_period else None),overview_items[-1]]
     else:
-        overview_items=common+[money_metric('Omsättning',revenue),money_metric('Operativt kassaflöde',opcf),money_metric('Investeringar',sector_metric(cash,['Capital Expenditure'])),money_metric('Nettoskuld',sector_metric(balance,['Net Debt'])),money_metric('Nettoresultat',net_income),money_metric('Kassa',liquid),overview_items[-1]]
-    st.caption('Sektoranpassade nyckeltal. Specialiserade rapportfält visas endast när de finns; belopp kan avse olika rapportperioder.')
+        overview_items=common+[money_metric('Omsättning',revenue),money_metric('Operativt kassaflöde',opcf),sector_money('Investeringar',cash,['Capital Expenditure']),sector_money('Nettoskuld',balance,['Net Debt']),net_income,liquid,overview_items[-1]]
+    st.caption('Sektoranpassade nyckeltal. Specialiserade årsrapportfält kräver aktuell rapportperiod och visas med periodslut. R12-belopp och årsbelopp kan avse olika perioder.')
 
 if overview_category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
     if bd_overview and bd_overview_period:
