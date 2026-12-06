@@ -17,6 +17,43 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_operating_overview_preserves_current_periods_and_rejects_mixing(self):
+        ns={"pd":pd,"math":math}
+        for name in ("numeric","_annual_balance_value","matched_current_annual_period","annual_operating_overview"):
+            load_function(name,ns)
+        calc=ns["annual_operating_overview"]
+        p,q=pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31")
+        f=pd.DataFrame({p:[120,24,30],q:[100,20,25]},index=["Total Revenue","Operating Income","EBITDA"])
+        c=pd.DataFrame({p:[21,6],q:[20,5]},index=["Operating Cash Flow","Depreciation And Amortization"])
+        b=pd.DataFrame({p:[60],q:[50]},index=["Net Debt"])
+        def run(fin=f,cash=c,balance=b,ccy="SEK",today="2026-12-06"):
+            return calc(fin,cash,balance,ccy,today)
+        self.assertAlmostEqual(run()["growth"],20)
+        self.assertAlmostEqual(run()["margin"],0.2)
+        self.assertEqual(run()["opcf"],21)
+        self.assertEqual(run()["leverage"],2)
+        self.assertEqual(run()["income_period"],"2025-12-31")
+        self.assertEqual(run()["cash_period"],"2025-12-31")
+        other=b.rename(columns={p:pd.Timestamp("2026-03-31")})
+        self.assertIsNone(run(balance=other)["leverage"])
+        self.assertIsNone(run(balance=b[[q]])["leverage"])
+        cash_new=c.rename(columns={p:pd.Timestamp("2026-03-31")})
+        self.assertEqual(run(cash=cash_new)["cash_period"],"2026-03-31")
+        no_ebitda=f.drop("EBITDA")
+        self.assertEqual(run(fin=no_ebitda)["leverage"],2)
+        self.assertIsNone(run(fin=no_ebitda,cash=cash_new)["leverage"])
+        missing=f.copy()
+        missing.loc["Total Revenue",p]=float("nan")
+        self.assertIsNone(run(fin=missing)["growth"])
+        self.assertIsNone(run(fin=missing)["revenue"])
+        self.assertIsNone(run(fin=f.rename(columns={q:p}))["revenue"])
+        self.assertIsNone(run(ccy=None)["opcf"])
+        self.assertIsNone(run(today="2027-12-06")["margin"])
+        self.assertIn("annual_operating=annual_operating_overview(fin,cash,balance,report_ccy)",SOURCE)
+        self.assertNotIn("if revenue is None: revenue=_record_number(latest",SOURCE)
+        self.assertNotIn("sales_growth_pct=(current_rev/prior_rev-1)*100",SOURCE)
+
+
     def test_bank_annual_overview_uses_latest_valid_fields_without_period_mixing(self):
         ns={"pd":pd,"math":math}
         for name in ("numeric","_annual_balance_value","matched_current_annual_period","bank_annual_overview"):
