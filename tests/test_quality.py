@@ -17,6 +17,29 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_sector_overview_annual_fields_never_fall_back_to_older_year(self):
+        ns={"pd":pd,"math":math}
+        load_function("numeric",ns)
+        load_function("_annual_balance_value",ns)
+        calc=load_function("current_sector_annual_metric",ns)
+        p,q=pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31")
+        frame=pd.DataFrame({p:[100,None,0],q:[80,30,1]},index=["Net Debt","Rental Revenue","Cash And Cash Equivalents"])
+        def run(labels, data=frame, currency="SEK", date="2026-12-06"):
+            return calc(data,labels,currency,date)
+        self.assertEqual(run(["Net Debt"]),(100,"2025-12-31"))
+        self.assertEqual(run(["Rental Revenue"]),(None,None))
+        self.assertEqual(run(["Cash And Cash Equivalents"]),(0,"2025-12-31"))
+        self.assertEqual(run(["Net Debt"],currency=None),(None,None))
+        self.assertEqual(run(["Net Debt"],date="2027-12-06"),(None,None))
+        self.assertEqual(run(["Net Debt"],date="2025-12-30"),(None,None))
+        self.assertEqual(run(["Net Debt"],data=frame.rename(columns={q:"unknown"})),(None,None))
+        self.assertEqual(run(["Net Debt"],data=frame.rename(columns={q:p})),(None,None))
+        self.assertEqual(run(["Net Debt"],data=frame.rename(columns={q:"2025-12-31"})),(None,None))
+        self.assertEqual(run(["Net Debt"],data=frame.rename(index={"Rental Revenue":"Net Debt"})),(None,None))
+        self.assertIn("amount,period=current_sector_annual_metric(frame,labels,report_ccy)",SOURCE)
+        self.assertNotIn("val(info,'combinedRatio')",SOURCE)
+
+
     def test_nordea_audited_common_equity_requires_two_reconciled_group_periods(self):
         ns={"pd":pd,"math":math}
         load_function("numeric",ns)
