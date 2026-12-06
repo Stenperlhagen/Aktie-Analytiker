@@ -1595,7 +1595,8 @@ class QualityTests(unittest.TestCase):
         # guards; the test suite extracts functions without importing Streamlit.
         self.assertIn("ebita_conflict=True\n                                rebita=None",SOURCE)
         self.assertIn("if rebita is None and rebit is not None and not ebita_conflict:",SOURCE)
-        self.assertIn("if rebita is None and not ebita_conflict:\n                            rebita=bridge.get('ebita')",SOURCE)
+        self.assertIn("if rebita is None and not ebita_conflict:\n                            if bridge.get('_ebita_conflict'):",SOURCE)
+        self.assertIn("else:\n                                rebita=bridge.get('ebita')",SOURCE)
         self.assertIn("EBITA i Börsdata och avstämd bolagsrapport motsäger varandra",SOURCE)
 
 
@@ -1606,25 +1607,29 @@ class QualityTests(unittest.TestCase):
         engine=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
         guard=next(n for n in ast.walk(engine) if isinstance(n,ast.If) and
                    isinstance(n.test,ast.BoolOp) and
-                   any(isinstance(x,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="yahoo_ebita_used" for t in x.targets) for x in n.body))
+                   ast.unparse(n.test)=="rebita is None and (not ebita_conflict)" and
+                   any(isinstance(x,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="yahoo_ebita_used" for t in x.targets) for x in ast.walk(n)))
         evidence=next(n for n in ast.walk(engine) if isinstance(n,ast.Dict) and
                       any(isinstance(k,ast.Constant) and k.value=="source" for k in n.keys) and
                       any(isinstance(k,ast.Constant) and k.value=="minority_book_value" for k in n.keys))
         source_expr=next(v for k,v in zip(evidence.keys,evidence.values) if isinstance(k,ast.Constant) and k.value=="source")
         selection=compile(ast.Module(body=[guard],type_ignores=[]),"<selection>","exec")
         provenance=compile(ast.Expression(body=source_expr),"<source>","eval")
-        for primary,secondary,conflict,expected,used,label in (
-            (120,130,False,120,False,"Börsdata Pro+"),
-            (120,120,False,120,False,"Börsdata Pro+"),
-            (None,130,False,130,True,"Yahoo Finance (avstämd R12)"),
-            (None,130,True,None,False,"Börsdata Pro+"),
-            (None,None,False,None,False,"Börsdata Pro+"),
+        for primary,secondary,conflict,secondary_conflict,expected,used,label in (
+            (120,130,False,False,120,False,"Börsdata Pro+"),
+            (120,120,False,False,120,False,"Börsdata Pro+"),
+            (None,130,False,False,130,True,"Yahoo Finance (avstämd R12)"),
+            (None,130,True,False,None,False,"Börsdata Pro+"),
+            (None,None,False,False,None,False,"Börsdata Pro+"),
+            (None,130,False,True,None,False,"Börsdata Pro+"),
+            (120,130,False,True,120,False,"Börsdata Pro+"),
         ):
-            ns={"rebita":primary,"bridge":{"ebita":secondary},"ebita_conflict":conflict,
+            ns={"rebita":primary,"bridge":{"ebita":secondary,"_ebita_conflict":secondary_conflict},"ebita_conflict":conflict,
                 "yahoo_ebita_used":False,"filing":None,"restated_scope":False}
             exec(selection,ns)
             self.assertEqual(ns["rebita"],expected)
             self.assertEqual(ns["yahoo_ebita_used"],used)
+            self.assertEqual(ns["ebita_conflict"],conflict or (primary is None and secondary_conflict))
             if expected is not None:
                 self.assertEqual(eval(provenance,ns),label)
         self.assertIn("if yahoo_fcff_used or (yahoo_ebita_used and rebita is not None):",SOURCE)
