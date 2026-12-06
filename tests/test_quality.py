@@ -17,6 +17,38 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_roic_requires_current_matched_currency_and_consecutive_balance_periods(self):
+        ns={"pd":pd,"math":math}
+        load_function("numeric",ns)
+        load_function("matched_current_annual_period",ns)
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        row=next(n for n in engine.body if isinstance(n,ast.FunctionDef) and n.name=="row")
+        block=next(n for n in engine.body if isinstance(n,ast.If) and any(
+            isinstance(child,ast.Assign) and any(isinstance(t,ast.Subscript) and
+                isinstance(t.slice,ast.Constant) and t.slice.value=="roic" for t in child.targets)
+            for child in ast.walk(n)))
+        code=compile(ast.Module(body=[row,block],type_ignores=[]),"app.py","exec")
+        p=pd.Timestamp.today().normalize()-pd.Timedelta(days=340)
+        q=p-pd.Timedelta(days=365)
+        f=pd.DataFrame({p:[100,20,100],q:[80,16,80]},index=["Operating Income","Tax Provision","Pretax Income"])
+        b=pd.DataFrame({p:[500],q:[300]},index=["Invested Capital"])
+        def run(fin=f,balance=b,report="SEK"):
+            scope={**ns,"fin":fin,"balance":balance,"report":report,
+                   "category":"Rörelsedrivande bolag","out":{"roic":None}}
+            exec(code,scope)
+            return scope["out"]
+        self.assertAlmostEqual(run()["roic"],20.0)
+        self.assertEqual(run()["roic_period"],str(p.date()))
+        self.assertIsNone(run(report=None)["roic"])
+        self.assertIsNone(run(fin=f.rename(columns={p:p+pd.Timedelta(days=30)}))["roic"])
+        self.assertIsNone(run(balance=b.rename(columns={q:q-pd.Timedelta(days=90)}))["roic"])
+        self.assertIsNone(run(balance=b.assign(**{}).rename(columns={q:p}))["roic"])
+        self.assertIsNone(run(fin=f.rename(columns={p:p-pd.Timedelta(days=730),q:q-pd.Timedelta(days=730)}),
+                              balance=b.rename(columns={p:p-pd.Timedelta(days=730),q:q-pd.Timedelta(days=730)}))["roic"])
+        intervening=b.copy()
+        intervening[p-pd.Timedelta(days=90)]=450
+        self.assertIsNone(run(balance=intervening)["roic"])
+
     def test_operating_annual_period_requires_latest_matched_current_statements(self):
         calc=load_function("matched_current_annual_period",{"pd":pd})
         p,q,r=pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31"),pd.Timestamp("2026-03-31")
