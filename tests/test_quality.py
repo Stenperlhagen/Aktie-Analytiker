@@ -572,6 +572,16 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc(mixed,"2026-12-02"))
         self.assertIsNone(calc(pd.concat([frame,frame[[p]]],axis=1),"2026-12-02"))
         self.assertIsNone(calc(frame.rename(columns={p:"invalid-date"}),"2026-12-02"))
+        both=pd.concat([frame,frame.rename(index={label:alternate})])
+        self.assertEqual(calc(both,"2026-12-02"),result)
+        for period in (p,q,r):
+            conflicting=both.copy()
+            conflicting.loc[alternate,period]+=30.
+            self.assertIsNone(calc(conflicting,"2026-12-02"))
+        hidden_loss=both.copy()
+        hidden_loss.loc[label,p]=None
+        hidden_loss.loc[alternate,q]=-1.
+        self.assertIsNone(calc(hidden_loss,"2026-12-02"))
         self.assertIn("profit_basis=matched_annual_common_profit(fin)",SOURCE)
 
 
@@ -1502,6 +1512,15 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc(income,duplicate_date,"2026-11-28"))
         self.assertIsNone(calc(income,balance.rename(columns={p:2025}),"2026-11-28"))
         self.assertIsNone(calc(income,pd.concat([balance,balance]),"2026-11-28"))
+        both_profit=pd.concat([income,income.rename(index={"Net Income Common Stockholders":"Net Income Applicable To Common Shares"})])
+        self.assertEqual(calc(both_profit,balance,"2026-11-28"),actual)
+        both_profit.loc["Net Income Applicable To Common Shares",p]=30.
+        self.assertIsNone(calc(both_profit,balance,"2026-11-28"))
+        both_equity=pd.concat([balance,balance.rename(index={"Common Stock Equity":"Stockholders Equity"})])
+        for bad in (None,0.,-50.):
+            incomplete=both_equity.copy()
+            incomplete.loc["Common Stock Equity",q]=bad
+            self.assertIsNone(calc(income,incomplete,"2026-11-28"))
 
 
     def test_dometic_reported_ebita_and_cash_flow_exclude_double_interest_and_impairment_addback(self):
