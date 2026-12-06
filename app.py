@@ -922,7 +922,7 @@ def verified_quarter_frames(records, expected_currency, as_of=None):
     today=today.normalize()
     maps={'quarterly_income':{'Total Revenue':'revenues','Operating Income':'operating_Income','Net Income Common Stockholders':'profit_To_Equity_Holders','Basic EPS':'earnings_Per_Share','EBITA':'ebita'},
           'quarterly_cash':{'Operating Cash Flow':'cash_Flow_From_Operating_Activities','Free Cash Flow':'free_Cash_Flow'},
-          'quarterly_balance':{'Net Debt':'net_Debt','Stockholders Equity':'total_Equity','Cash And Cash Equivalents':'cash_And_Equivalents','Total Debt':'total_Debt'}}
+          'quarterly_balance':{'Net Debt':'net_Debt','Total Equity Gross Minority Interest':'total_Equity','Cash And Cash Equivalents':'cash_And_Equivalents','Total Debt':'total_Debt'}}
     by_date={}
     rejected=set()
     observed=set()
@@ -1871,7 +1871,7 @@ def borsapi_annual_frames(symbol,api_key):
     currency=str(records[0][1]['currency']).upper()
     maps=[
         {'EBITDA':'ebitda','Tax Provision':'tax_Provision','EBITA':'ebita','Amortization Of Intangibles':'amortization_Of_Intangibles','Total Revenue':'revenues','Net Sales':'net_Sales','Gross Profit':'gross_Income','Operating Income':'operating_Income','Pretax Income':'profit_Before_Tax','Interest Expense':'interest_Expense','Net Income Common Stockholders':'profit_To_Equity_Holders','Basic EPS':'earnings_Per_Share'},
-        {'Invested Capital':'invested_Capital','Total Debt':'total_Debt','Net Debt':'net_Debt','Cash And Cash Equivalents':'cash_And_Equivalents','Stockholders Equity':'total_Equity','Total Assets':'total_Assets','Current Assets':'current_Assets','Current Liabilities':'current_Liabilities','Ordinary Shares Number':'number_Of_Shares'},
+        {'Invested Capital':'invested_Capital','Total Debt':'total_Debt','Net Debt':'net_Debt','Cash And Cash Equivalents':'cash_And_Equivalents','Total Equity Gross Minority Interest':'total_Equity','Total Assets':'total_Assets','Current Assets':'current_Assets','Current Liabilities':'current_Liabilities','Ordinary Shares Number':'number_Of_Shares'},
         {'Operating Cash Flow':'cash_Flow_From_Operating_Activities','Investing Cash Flow':'cash_Flow_From_Investing_Activities','Financing Cash Flow':'cash_Flow_From_Financing_Activities','Free Cash Flow':'free_Cash_Flow','Capital Expenditure':'capital_Expenditure','Depreciation And Amortization':'depreciation_And_Amortization','Change In Working Capital':'change_In_Working_Capital'}]
     frames=[{} for _ in maps]
     for date,record in records:
@@ -7022,6 +7022,7 @@ net_income_reported = statement_value(fin,['Net Income','Net Income Common Stock
 equity_reported = statement_value(balance,['Stockholders Equity','Common Stock Equity'])
 # Annual ratios use a single matched fiscal period, not independently selected rows.
 roe_overview=None
+roe_overview_period=None
 margin=None
 netdebt_ebitda=None
 leverage_period=None
@@ -7048,11 +7049,12 @@ if report_ccy and fin is not None and not fin.empty:
     if prev is not None and 330<=(pd.Timestamp(p)-pd.Timestamp(prev)).days<=400:
         prior_rev=_annual_balance_value(fin,['Total Revenue','Operating Revenue'],prev)
         if rev is not None and prior_rev is not None and prior_rev>0: sales_growth_pct=(rev/prior_rev-1)*100
-        income=_annual_balance_value(fin,['Net Income Common Stockholders','Net Income'],p)
-        eq0=_annual_balance_value(balance,['Stockholders Equity','Common Stock Equity'],prev)
-        eq1=_annual_balance_value(balance,['Stockholders Equity','Common Stock Equity'],p)
-        if income is not None and eq0 is not None and eq1 is not None and eq0>0 and eq1>0:
-            roe_overview=100*income/((eq0+eq1)/2)
+    # The primary total_Equity field describes group equity, not common equity.
+    # Only independently matched common-owner annual profit and equity support ROE.
+    roe_basis=matched_annual_bank_roe(fin,balance)
+    if roe_basis and roe_basis['equity_label']=='Common Stock Equity':
+        roe_overview=100*roe_basis['roe']
+        roe_overview_period='Helår '+roe_basis['period']
 # Beräkna historisk direktavkastning från faktiska utdelningar, aldrig från tvetydigt procentfält.
 dividend_yield,dividend_period=None,None
 # ROIC kompletterar endast verifierade, saknade värden.
@@ -7163,6 +7165,7 @@ if ticker=='WBGR-B.ST' and quote_ccy=='SEK' and overview_current_report(report_c
     revenue=2858e6
     margin=-101/2858
     roe_overview=-20
+    roe_overview_period='R12 2026-09-30'
     opcf=-82e6
     netdebt=72e6
     # Market capitalization and P/E remain governed by their shared checks.
@@ -7182,8 +7185,6 @@ if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,st
     bd_revenue=bd_field(record,'revenues')
     bd_ebit=bd_field(record,'operating_Income')
     bd_cf=bd_field(record,'cash_Flow_From_Operating_Activities')
-    bd_profit=bd_field(record,'profit_To_Equity_Holders')
-    bd_equity=bd_field(record,'total_Equity')
     if bd_currency and bd_currency==report_ccy:
         # EBITA and EV/EBITA are selected only from the reconciled valuation
         # evidence below, never from a raw second provider read.
@@ -7193,9 +7194,7 @@ if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,st
         prior=next((r for r in bd_overview[1:] if str(r.get('currency') or '').upper()==bd_currency and abs((pd.Timestamp(bd_overview_period)-pd.Timestamp(r.get('report_End_Date') or r.get('reportEndDate'))).days-365)<=20),None)
         if prior:
             old_revenue=bd_field(prior,'revenues')
-            old_equity=bd_field(prior,'total_Equity')
             if bd_revenue is not None and old_revenue and old_revenue>0: sales_growth_pct=(bd_revenue/old_revenue-1)*100
-            if bd_profit is not None and bd_equity is not None and old_equity is not None and min(bd_equity,old_equity)>0: roe_overview=100*bd_profit/((bd_equity+old_equity)/2)
     st.caption('Börsdata R12: '+bd_overview_period+' · tillgängliga jämförbara nyckeltal prioriteras.')
 # Shared matched-year fallback for every operating company; never substitute EBIT for EBITA.
 if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and report_ccy:
@@ -7488,7 +7487,7 @@ overview_items = [
     ('Omsättningstillväxt',show(sales_growth_pct,' %/år',1) if sales_growth_pct is not None else 'Saknas'),
     ('Rörelsemarginal',show(margin*100,' %') if margin is not None else 'Saknas'),
     money_metric('EBITA',ebita),
-    ('ROE',show(roe_overview,' %',1) if roe_overview is not None else 'Saknas'),
+    ('ROE'+(' ('+roe_overview_period+')' if roe_overview_period else ''),show(roe_overview,' %',1) if roe_overview is not None else 'Saknas'),
     money_metric('Operativt kassaflöde',opcf),
     (pe_label,overview_pe_display(pe,valuation_result.get('pe_zero'),valuation_result.get('pe_nonpositive'),pe_source)),
     (ev_ebita_label,show(ev_ebita,'×',1) if ev_ebita is not None else 'Saknas'),

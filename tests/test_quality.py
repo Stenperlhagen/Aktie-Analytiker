@@ -620,7 +620,7 @@ class QualityTests(unittest.TestCase):
         load_function("numeric",ns)
         load_function("bd_field",ns)
         frames=load_function("verified_quarter_frames",ns)
-        q={"period":3,"currency":"SEK","report_End_Date":"2026-09-30","revenues":100,"earnings_Per_Share":2,"net_Debt":30,"total_Debt":50}
+        q={"period":3,"currency":"SEK","report_End_Date":"2026-09-30","revenues":100,"earnings_Per_Share":2,"net_Debt":30,"total_Debt":50,"total_Equity":40}
         old=dict(q,period=2,report_End_Date="2026-06-30",revenues=80)
         future=dict(q,period=4,report_End_Date="2026-12-31",revenues=999)
         annual=dict(q,period=5,revenues=999)
@@ -631,6 +631,8 @@ class QualityTests(unittest.TestCase):
             self.assertEqual(income.loc["Basic EPS"].tolist(),[2,2])
             self.assertEqual(income.attrs["fiscal_periods"][pd.Timestamp("2026-09-30")],3)
             self.assertEqual(result["quarterly_balance"].iloc[:,0]["Total Debt"],50e6)
+            self.assertEqual(result["quarterly_balance"].iloc[:,0]["Total Equity Gross Minority Interest"],40e6)
+            self.assertNotIn("Stockholders Equity",result["quarterly_balance"].index)
         for conflict in (dict(q,revenues=101),dict(q,period=2),dict(q,currency="EUR"),dict(q,reportEndDate="2026-10-01")):
             result=frames([old,q,conflict],"SEK","2026-11-30")
             self.assertTrue(result["quarterly_income"].empty)
@@ -1312,11 +1314,28 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(result[0],"SEK")
         self.assertEqual(list(result[1].columns),[pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31")])
         self.assertEqual(result[1].at["Total Revenue",pd.Timestamp("2025-12-31")],100e6)
+        self.assertEqual(result[2].at["Total Equity Gross Minority Interest",pd.Timestamp("2025-12-31")],40e6)
+        self.assertNotIn("Stockholders Equity",result[2].index)
+        self.assertNotIn("Common Stock Equity",result[2].index)
         for rows in ([valid,dict(valid,revenues=999),prior],[dict(valid,currency="USD"),valid,prior]):
             ns["borsapi_reports"]=lambda *_, rows=rows: ({"periods":rows},"")
             self.assertIsNone(annual("TEST.ST","test")[0])
         ns["borsapi_reports"]=lambda *_: ({"periods":[future]},"")
         self.assertIsNone(annual("TEST.ST","test")[0])
+
+    def test_group_equity_never_used_as_common_equity_roe(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        calc=load_function("matched_annual_bank_roe",ns)
+        dates=[pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31")]
+        income=pd.DataFrame([[30e6,20e6]],index=["Net Income Common Stockholders"],columns=dates)
+        balance=pd.DataFrame([[150e6,120e6]],index=["Total Equity Gross Minority Interest"],columns=dates)
+        self.assertIsNone(calc(income,balance,"2026-12-06"))
+        balance.loc["Common Stock Equity"]=[100e6,80e6]
+        self.assertAlmostEqual(calc(income,balance,"2026-12-06")["roe"],1/3)
+        self.assertNotIn("'Stockholders Equity':'total_Equity'",SOURCE)
+        self.assertNotIn("roe_overview=100*bd_profit",SOURCE)
+        self.assertIn("roe_overview_period='Helår '+roe_basis['period']",SOURCE)
 
     def test_overview_operating_basis_preserves_partial_r12_after_pe_reserve(self):
         basis=load_function("overview_operating_basis",{})
