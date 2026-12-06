@@ -17,6 +17,37 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_nordea_audited_common_equity_requires_two_reconciled_group_periods(self):
+        ns={"pd":pd,"math":math}
+        load_function("numeric",ns)
+        supplement=load_function("nordea_annual_common_equity",ns)
+        roe=load_function("matched_annual_bank_roe",ns)
+        p,q=pd.Timestamp("2025-12-31"),pd.Timestamp("2024-12-31")
+        fin=pd.DataFrame({p:[4840e6],q:[5059e6]},index=["Net Income Common Stockholders"])
+        bal=pd.DataFrame({p:[654350e6,32419e6],q:[623355e6,32436e6]},index=["Total Assets","Total Equity Gross Minority Interest"])
+        f,b,ok=supplement(fin,bal,"EUR")
+        self.assertTrue(ok)
+        self.assertEqual(f.at["Net Income Common Stockholders",p],4814e6)
+        self.assertEqual(f.at["Borsdata Profit To Equity Holders (Original)",p],4840e6)
+        self.assertEqual(b.at["Common Stock Equity",q],31686e6)
+        self.assertEqual(b.at["Common Stock Equity",p],32419e6)
+        self.assertAlmostEqual(roe(f,b,"2026-12-06")["roe"],4814/((32419+31686)/2))
+        self.assertNotIn("Common Stock Equity",bal.index)
+        for currency in ("SEK",None):
+            self.assertFalse(supplement(fin,bal,currency)[2])
+        self.assertFalse(supplement(fin,bal.drop(columns=q),"EUR")[2])
+        wrong=bal.copy()
+        wrong.at["Total Assets",p]=442189e6  # parent company, not consolidated
+        self.assertFalse(supplement(fin,wrong,"EUR")[2])
+        wrong=fin.copy()
+        wrong.at["Net Income Common Stockholders",p]=4700e6
+        self.assertFalse(supplement(wrong,bal,"EUR")[2])
+        wrong=fin.copy()
+        wrong.loc["Net Income Applicable To Common Shares",p]=4800e6
+        self.assertFalse(supplement(wrong,bal,"EUR")[2])
+        self.assertIn("nordea_annual_common_equity(fin,balance,info.get('financialCurrency'))",SOURCE)
+
+
     def test_investment_overview_separates_common_equity_pb_from_group_r12_equity(self):
         ns={"pd":pd,"math":math,"re":re,"fx_rate":lambda source,dest:10 if (source,dest)==("EUR","SEK") else None}
         for name in ("numeric","bd_field","overview_current_report","_annual_balance_value","matched_annual_bank_roe"):
