@@ -2746,6 +2746,25 @@ def karnov_r12_cash_reference(record, period):
             'source':'https://www.karnovgroup.com/en/wp-content/uploads/sites/2/2025/05/wkr0006-20.pdf',
             'note':'Karnov R12 september 2026: rapporterat CFO 414,2 Mkr minus kontanta bruttoinvesteringar 207,9 Mkr = 206,3 Mkr före leasingamortering. Inkluderar betald skatt och nettoränta; inte FCFF. Historisk koncernomfattning inkluderar avyttrad EHS-verksamhet. Rapporterat EBIT påverkas av avyttringen, bolagets EBITA exkluderar endast PPA-amortering och justerat EBITA är ett annat mått. Avstäm kvarvarande verksamhet, förvärv, leasing och kapitalstruktur före riktkurs.'}
 
+def nolato_r12_cash_reference(record, period):
+    """Report-based net investment cash reference, never an FCFF input."""
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-9583)>1.5) or
+        (net_sales is not None and abs(net_sales-9583)>1.5) or
+        ebit is None or abs(ebit-954)>1.5 or
+        ocf is None or abs(ocf-1154)>1.5):
+        return None
+    # Q3 2026 pp. 2, 13: R12 CFO less net cash investments excluding acquisitions/disposals.
+    return {'cash_reference':(1154-663)*1e6,
+            'source':'https://www.nolato.com/files/mfn/8d2fc370-61f9-46a1-8885-0d1e697f374f/nolato-q3-2026-interim-report.pdf',
+            'note':'Nolato R12: rapporterat CFO 1 154 Mkr minus nettoinvesteringar exklusive företagsförvärv och avyttringar 663 Mkr = 491 Mkr. Historisk kassaflödesreferens, inte FCFF eller brutto-capex. Kassaflödesränta, skatt, leasing och förvärvens helårseffekt måste avstämmas före värdering.'}
+
 def official_r12_fcff(symbol, record, period):
     """Independent filing-backed cash-flow supplements; never infer EBITA from total D&A."""
     if symbol=='STG.CO':
@@ -5988,6 +6007,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         fenix_cash=fenix_r12_cash_reference(rec,rdate)
                         if fenix_cash:
                             cash_reference=(fenix_cash['cash_reference'],fenix_cash['note'],(fenix_cash['source'],))
+                    if symbol=='NOLA-B.ST' and rfcff is None:
+                        nolato_cash=nolato_r12_cash_reference(rec,rdate)
+                        if nolato_cash:
+                            cash_reference=(nolato_cash['cash_reference'],nolato_cash['note'],(nolato_cash['source'],))
                     if symbol=='SYSR.ST' and rfcff is None:
                         systemair_cash=systemair_r12_cash_reference(rec,rdate)
                         if systemair_cash:

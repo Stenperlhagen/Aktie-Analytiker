@@ -3410,6 +3410,28 @@ class QualityTests(unittest.TestCase):
         reason=load_function("overview_ebita_block_reason",ns)
         self.assertIsNotNone(reason("KAR.ST",{}))
 
+    def test_nolato_r12_net_investment_reference_not_fcff(self):
+        ns={"math":math,"pd":pd,"re":re}
+        load_function("numeric",ns)
+        load_function("bd_field",ns)
+        calc=load_function("nolato_r12_cash_reference",ns)
+        fcff=load_function("official_r12_fcff",ns)
+        record={"currency":"SEK","revenues":9583,"net_Sales":9583,
+                "operating_Income":954,"cash_Flow_From_Operating_Activities":1154}
+        end="2026-09-30"
+        result=calc(record,end)
+        self.assertEqual(result["cash_reference"],491e6)
+        self.assertNotIn("fcff",result)
+        self.assertIsNone(fcff("NOLA-B.ST",record,end))
+        for key,value in (("currency","EUR"),("revenues",9462),
+                          ("net_Sales",7311),("operating_Income",997),
+                          ("cash_Flow_From_Operating_Activities",844),
+                          ("cash_Flow_From_Operating_Activities",1253)):
+            self.assertIsNone(calc(dict(record,**{key:value}),end))
+        self.assertIsNone(calc(record,"2026-06-30"))
+        self.assertIsNone(calc(dict(record,revenues=None,net_Sales=None),end))
+        self.assertIn("if symbol=='NOLA-B.ST' and rfcff is None:",SOURCE)
+
     def test_mycronic_r12_filing_fcff_is_historical_not_ebita(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
