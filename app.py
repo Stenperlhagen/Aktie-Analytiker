@@ -6297,7 +6297,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                     audit.append('Aktieantal × kurs avviker från börsvärdet; kontrollera aktieslag och enheter')
             else:
                 audit.append('Aktieantal och börsvärde kan inte dubbelkontrolleras')
-            if symbol not in ('AAK.ST','VOLO.ST') and common:
+            # R12 has its own matched revenue anchor even when annual frames are absent.
+            if r12_used or (symbol not in ('AAK.ST','VOLO.ST') and common):
                 sales=r12_sales if r12_used else row(fin,['Total Revenue','Operating Revenue'],period)
                 if sales is not None and sales>0:
                     if earnings is not None and abs(earnings)>sales:
