@@ -1289,6 +1289,9 @@ if __name__=='__main__':
                 assert not v.get('r12_ebita_evidence'), 'Rejected EBITA evidence restored'
                 assert numeric(inputs.get('EBITA')) is None and numeric(inputs.get('EBITA (beräknad)')) is None, 'Rejected EBITA restored to model inputs'
                 assert 'EV/EBITA' not in v.get('models',{}), 'Rejected EBITA restored to valuation'
+            assert all(numeric(value) is not None and numeric(value)>0 for value in v.get('models',{}).values()), 'Invalid constituent valuation'
+            if v.get('target') is None or numeric(v.get('price')) is None or v['price']<=0:
+                assert v.get('upside') is None and v.get('buy_limit') is None, 'Upside or buy limit without target and valid price'
             if v.get('target') is not None:
                 assert info.get('_capital_structure_verified') is True, 'Target with unverified share structure'
                 assert math.isfinite(v['target']) and v['target']>0, 'Invalid target'
