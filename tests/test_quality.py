@@ -1550,7 +1550,9 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc(income,mixed,"2026-11-28"))
         self.assertIsNone(calc(income,balance.rename(index={"Common Stock Equity":"Total Assets"}),"2026-11-28"))
         total=calc(income,balance.rename(index={"Common Stock Equity":"Stockholders Equity"}),"2026-11-28")
-        self.assertEqual(total["equity_label"],"Stockholders Equity")
+        self.assertIsNone(total)
+        no_common=pd.concat([balance*float("nan"),balance.rename(index={"Common Stock Equity":"Stockholders Equity"})])
+        self.assertIsNone(calc(income,no_common,"2026-11-28"))
         self.assertIsNone(calc(income.rename(index={"Net Income Common Stockholders":"Operating Income"}),balance,"2026-11-28"))
         # Opening balance is required, not the opening year's income statement.
         self.assertEqual(calc(income[[p]],balance,"2026-11-28"),actual)
