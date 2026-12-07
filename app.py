@@ -3299,14 +3299,19 @@ def official_r12_fcff(symbol, record, period):
         # financial asset purchases and financing transactions from capex.
         tax=0.206
         net_cash_interest=2+14-7
-        gross_cash_capex=(16+21)+(3+83)-(13+15)
-        return {'fcff':(expected_ocf+net_cash_interest*(1-tax)-gross_cash_capex)*1e6,
+        # Both issuer reports (p. 5) explicitly include intangible, tangible
+        # and right-of-use additions in the same gross investment measure.
+        # R12 investment = FY2025 63 + 9M2026 88 - 9M2025 52 = 99 SEK m.
+        # This replaces, not supplements, the cash-only 95m capex.
+        gross_investments=63+88-52
+        return {'fcff':(expected_ocf+net_cash_interest*(1-tax)-gross_investments)*1e6,
                 'fcff_tax_rate':tax,
-                'sources':('https://storage.mfn.se/174cd9bc-9f79-4bf2-b41d-8c35eb367c3f/engcon-interim-report-q3-2026.pdf',),
+                'sources':('https://storage.mfn.se/174cd9bc-9f79-4bf2-b41d-8c35eb367c3f/engcon-interim-report-q3-2026.pdf',
+                           'https://storage.mfn.se/e0aa8653-44b1-4b23-9511-98a3739fc91f/engcon-interim-report-q4-2025.pdf'),
                 'fcff_note':('Engcon R12: historisk FCFF-indikation från operativt kassaflöde, '
-                             'netto betald/räntemottagen ränta efter modellskatt och kontanta bruttoinvesteringar. '
-                             'Före nya nyttjanderättsinvesteringar; normalisera rörelsekapital, skatt och '
-                             'kapacitetsinvesteringar innan DCF. Ingen EBITA härleds från kombinerad avskrivning.')}
+                             'nettoränta efter modellskatt och rapporterade bruttoinvesteringar inklusive nyttjanderätter (99 Mkr). '
+                             'Normalisera rörelsekapital, skatt och kapacitetsinvesteringar innan DCF. '
+                             'Ingen EBITA härleds från kombinerad avskrivning.')}
 
     if symbol=='HM-B.ST':
         # H&M consolidated original SEK m: Q3 2026 pp. 14, 17 and FY2025 p. 22.
@@ -5588,6 +5593,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     nci=numeric(minority)
     if minority is not None and nci is None: return None  # Invalid supplied NCI is not zero.
     if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','MYCR.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol=='ENGCON-B.ST': return None  # Post-period financing and debt definition not reconciled for current EV.
     if symbol=='NCC-B.ST': return None  # IFRS 5 Industry divestment: continuing EBITA and full group EV are different scopes.
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
     if symbol=='SHOT.ST': return None  # Dalata closed after the balance date; historical debt excludes acquisition funding.
@@ -6440,8 +6446,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 audit.append('Addnode: pensionsåtaganden ej separat kvantifierade i delårsrapporten; riktkurs spärrad tills komplett EV-brygga verifierats.')
             if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
                 audit.append('H&M: verifiera nya nyttjanderättsinvesteringar, leasingskulder och minoritetsintressen före värdering av historiskt FCFF.')
-            if symbol=='ENGCON-B.ST' and r12_used and out.get('fcff_note'):
-                audit.append('Engcon: historiskt FCFF före nya nyttjanderättsinvesteringar; normaliserat rörelsekapital, skatt och investeringsbehov ej avstämda.')
+            if symbol=='ENGCON-B.ST':
+                audit.append('Engcon Q3 2026: rapporterad nettoskuld 88 Mkr inklusive leasing 75 Mkr; minoritetsintresse 0 Mkr. Nya låneavtal om 37 Mkr den 22 oktober är inte automatiskt en ökning av nettoskulden. Avstäm aktuell finansiering och normaliserat FCFF före riktkurs.')
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 audit.append('Hemnet: nya leasinginvesteringar, aktuell aktiestock efter återköp och normaliserad lönsamhet efter strategiomläggning ej avstämda; riktkurs spärrad.')
             if symbol=='HUSQ-B.ST':
@@ -6525,8 +6531,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 adjusted_debt=None  # Do not value the shares on an incomplete debt definition.
             if symbol=='HM-B.ST' and r12_used and out.get('fcff_note'):
                 adjusted_debt=None  # Historical FCFF excludes new right-of-use investment.
-            if symbol=='ENGCON-B.ST' and r12_used and out.get('fcff_note'):
-                adjusted_debt=None  # Engcon historical FCFF excludes new right-of-use investment.
+            if symbol=='ENGCON-B.ST':
+                adjusted_debt=None  # Engcon post-period financing and normalized investment/cash-flow basis unresolved.
             if symbol=='HEM.ST' and r12_used and out.get('fcff_note'):
                 adjusted_debt=None  # Hemnet lease investment and post-buyback capital structure unverified.
             if symbol=='ELUX-B.ST':
