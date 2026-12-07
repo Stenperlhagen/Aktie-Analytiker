@@ -5617,8 +5617,9 @@ def overview_verified_market_ev_ebita(info, symbol, market_cap, report_fx, debt,
     """Every overview path must use the same capitalization and EV bridge gate as the audit."""
     if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
         return None
-    # An explicitly rejected operating bridge must not be bypassed by an overview fallback.
-    if info.get('_operating_ev_bridge_status')=='unavailable':
+    # A missing or rejected operating bridge is not a verified bridge. A fallback
+    # must not silently infer enterprise value from reported net debt alone.
+    if info.get('_operating_ev_bridge_status')!='available':
         return None
     return verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minority)
 
