@@ -17,7 +17,7 @@ from functools import lru_cache
 
 # Load exact production definitions without executing Streamlit UI.
 tree=ast.parse(pathlib.Path('app.py').read_text(encoding='utf-8'))
-names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','primary_model_tax_fcff','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','bd_alias_conflict','primary_ebita_components_conflict','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','comparable_yahoo_balance_periods','nordea_annual_common_equity','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','garo_r12_cash_reference','xano_r12_cash_reference','yubico_r12_cash_reference','nibe_r12_cash_reference','systemair_r12_cash_reference','fenix_r12_cash_reference','karnov_r12_cash_reference','nolato_r12_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','overview_current_report','overview_xano_issuer_cfo','overview_fenix_issuer_cfo','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','matched_current_annual_period','reverse_dcf_market_ev','finite_dcf_enterprise','valuation_engine'}
+names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','primary_model_tax_fcff','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','bd_alias_conflict','primary_ebita_components_conflict','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','comparable_yahoo_balance_periods','nordea_annual_common_equity','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','garo_r12_cash_reference','xano_r12_cash_reference','yubico_r12_cash_reference','nibe_r12_cash_reference','systemair_r12_cash_reference','fenix_r12_cash_reference','storytel_r12_cash_reference','karnov_r12_cash_reference','nolato_r12_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','overview_current_report','overview_xano_issuer_cfo','overview_fenix_issuer_cfo','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','matched_current_annual_period','reverse_dcf_market_ev','finite_dcf_enterprise','valuation_engine'}
 nodes=[]
 for node in tree.body:
     if isinstance(node,ast.FunctionDef) and node.name in names:
@@ -192,6 +192,7 @@ def historical_cash_reference_diagnostics(symbol, record, period):
         'NIBE-B.ST':(42731,4884,6426,1.5,nibe_r12_cash_reference),
         'SYSR.ST':(12690,1177,1128,1.5,systemair_r12_cash_reference),
         'FOI-B.ST':(708.7,31.6,64.0,0.3,fenix_r12_cash_reference),
+        'STORY-B.ST':(4326.8,516.0,800.5,0.3,storytel_r12_cash_reference),
         'KAR.ST':(2549.0,1161.1,414.2,0.3,karnov_r12_cash_reference),
         'NOLA-B.ST':(9583,954,1154,1.5,nolato_r12_cash_reference),
     }
@@ -210,6 +211,8 @@ def historical_cash_reference_diagnostics(symbol, record, period):
     if symbol=='SYSR.ST' and revenue_check=='mismatch' and check('net_Sales',sales)=='match' and check('revenues',12925)=='match':
         revenue_check='documented operating-income alias'
     if symbol=='FOI-B.ST' and revenue_check=='mismatch' and check('net_Sales',sales)=='match' and check('revenues',719.8)=='match':
+        revenue_check='documented operating-income alias'
+    if symbol=='STORY-B.ST' and revenue_check=='mismatch' and check('net_Sales',sales)=='match' and check('revenues',4361.5)=='match':
         revenue_check='documented operating-income alias'
     # Diagnostic only: a match to another public subtotal or time window is
     # not a reconciled R12 CFO. Never accept it as FCFF or replace the input.
@@ -1395,7 +1398,7 @@ if __name__=='__main__':
             # Verify actual model output for report-backed historical cash references,
             # independently of the unit tests for the filing parsers.
             has_cash_reference=v.get('reported_fcf_reference') is not None
-            if symbol in ('GARO.ST','XANO-B.ST','CYNCA.ST','YUBICO.ST','NIBE-B.ST','SYSR.ST','FOI-B.ST','KAR.ST','NOLA-B.ST'):
+            if symbol in ('GARO.ST','XANO-B.ST','CYNCA.ST','YUBICO.ST','NIBE-B.ST','SYSR.ST','FOI-B.ST','KAR.ST','NOLA-B.ST','STORY-B.ST'):
                 records=borsapi_r12_records(symbol,borsapi_key())
                 record=records[0] if records else {}
                 period=record.get('report_End_Date') or record.get('reportEndDate')
