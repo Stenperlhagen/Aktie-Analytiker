@@ -88,6 +88,27 @@ class QualityTests(unittest.TestCase):
             self.assertIsNone(run({k:v for k,v in flags.items() if k!=key})["out"]["target"])
 
 
+    def test_cross_source_price_conflict_blocks_actionable_valuation(self):
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        guard=next(n for n in engine.body if isinstance(n,ast.If)
+                   and "_price_cross_source_conflict" in ast.unparse(n.test))
+        code=compile(ast.Module(body=[guard],type_ignores=[]),"app.py","exec")
+        def run(conflict):
+            out={"models":{"EV/EBITA":100,"DCF":200},"target":150,
+                 "reverse_growth":0.1,"unreviewed_target":150,"missing":[]}
+            scope={"info":{"_price_cross_source_conflict":conflict},"out":out,"target":150}
+            exec(code,scope)
+            return scope
+        self.assertEqual(run(False)["out"]["target"],150)
+        result=run(True)
+        self.assertIsNone(result["target"])
+        self.assertIsNone(result["out"]["target"])
+        self.assertEqual(result["out"]["models"],{})
+        self.assertNotIn("reverse_growth",result["out"])
+        self.assertNotIn("unreviewed_target",result["out"])
+        self.assertIn("kurspotential spärrade",result["out"]["missing"][0])
+        self.assertIn("info['_price_cross_source_conflict']=bool(",SOURCE)
+
     def test_final_model_guard_rejects_nonpositive_or_nonfinite_constituents(self):
         engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
         guard=next(n for n in engine.body if isinstance(n,ast.If)
