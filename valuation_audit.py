@@ -1011,7 +1011,7 @@ if __name__=='__main__':
     globals()['ecb_exchange_rates']=lru_cache(maxsize=1)(ecb_exchange_rates)
     ALL_COMPANIES={name:sym for name,sym in ALL_COMPANIES.items() if sym not in {'FNOX.ST','COALA.ST','ADDV-B.ST','ADDV-A.ST'}}
     if '--probe' in sys.argv:
-        for symbol in ('HMS.ST','LATO-B.ST','ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'):
+        for symbol in ('HMS.ST','LATO-B.ST','ELUX-B.ST','HM-B.ST','VIT-B.ST','OEM-B.ST','ALLEI.ST','ARJO-B.ST','RUSTA.ST','BEIJ-B.ST','AFRY.ST','ABB.ST','VOLO.ST','AAK.ST','BOL.ST','ATCO-B.ST','TRUE-B.ST','BOKUS.ST','BRAV.ST','ADDT-B.ST','INSTAL.ST','ALIF-B.ST','LAGR-B.ST','LIFCO-B.ST','SAND.ST','ASSA-B.ST','EPI-A.ST','INDT.ST','ALFA.ST','SCST.ST','MIPS.ST','HPOL-B.ST','ACAD.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','DUNI.ST','SALIX.ST','AQ.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST','NCC-B.ST'):
             key=borsapi_key()
             info,hist,fin,cash,balance,quick,errors=fetch(symbol)
             annual,_=borsapi_reports(symbol,key)
@@ -1038,6 +1038,26 @@ if __name__=='__main__':
                     'provider_count_matches_public_filing':count is not None and min(abs(count-v) for v in candidates)<=0.005+1e-9,
                     'capital_structure_verified':bool(info.get('_capital_structure_verified')),
                 },flush=True)
+            if symbol=='NCC-B.ST':
+                record=trailing[0] if trailing else {}
+                report_period=str(record.get('report_End_Date') or record.get('reportEndDate') or '')[:10]
+                def scope_checks(expected):
+                    return {field: ('missing' if bd_field(record,field) is None else
+                                    'match' if abs(bd_field(record,field)-value)<=1.0 else 'mismatch')
+                            for field,value in expected.items()}
+                continuing=scope_checks({'revenues':41613,'net_Sales':41613,'operating_Income':-395})
+                full_group=scope_checks({'revenues':54139,'net_Sales':54139,'operating_Income':553,
+                                         'cash_Flow_From_Operating_Activities':2395})
+                filing=abb_r12_ebita(symbol,record,report_period)
+                print(symbol,'IFRS 5 filing reconciliation',
+                      {'period_match':report_period=='2026-09-30',
+                       'currency_match':str(record.get('currency') or '').upper()=='SEK',
+                       'continuing_anchors':continuing,'full_group_anchors':full_group,
+                       'primary_anchor_conflict':bd_alias_conflict(record,'revenues','net_Sales','operating_Income'),
+                       'primary_ebita_conflict':bd_alias_conflict(record,'ebita','amortization_Of_Intangibles'),
+                       'filing_matched':bool(filing),
+                       'model_evidence':bool(model.get('r12_ebita_evidence')),
+                       'integrity_block':bool(model.get('r12_integrity_block'))},flush=True)
             # Diagnose reserve coverage without printing restricted financial values.
             if trailing:
                 record=trailing[0]
