@@ -5621,6 +5621,8 @@ def overview_verified_market_ev_ebita(info, symbol, market_cap, report_fx, debt,
     # must not silently infer enterprise value from reported net debt alone.
     if info.get('_operating_ev_bridge_status')!='available':
         return None
+    if info.get('_price_cross_source_conflict') is True:
+        return None  # Do not publish a market multiple on a disputed price basis.
     return verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minority)
 
 def overview_operating_basis(valuation):
@@ -6848,6 +6850,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
         out['models']={}
         out.pop('reverse_growth',None)
         out.pop('unreviewed_target',None)
+        out['pe_ttm']=None  # Price-dependent P/E is also unreconciled.
         reason='Kursavvikelse mellan Börsdata och Avanza över 5 %; riktkurs och kurspotential spärrade tills kursdatum och aktieslag avstämts.'
         out.setdefault('audit',[]).append(reason)
         out['missing'].append(reason)
@@ -7433,8 +7436,13 @@ elif pe is None and ticker not in ('WBGR-B.ST','SLEEP.ST') and not valuation_res
 if valuation_result.get('r12_integrity_block'):
     pe=None
     pe_source='Saknas'
-if not valuation_result.get('r12_integrity_block') and not info.get('_r12_integrity_rejected'):
+if not valuation_result.get('r12_integrity_block') and not info.get('_r12_integrity_rejected') and info.get('_price_cross_source_conflict') is not True:
     dividend_yield,dividend_period=trailing_dividend_yield(ticker,valuation_price,report_ccy,quote_ccy)
+if info.get('_price_cross_source_conflict') is True:
+    # Retain the raw price for comparison, but do not restore P/E from the EPS fallback.
+    pe=None
+    pe_source='Saknas'
+    st.caption('Kursbaserade multiplar och direktavkastning spärrade: kursavvikelsen mellan källorna är inte avstämd.')
 # Annual EBITA/EV fallback is consolidated in the shared latest-year block below.
 # Verified report snapshots: use only as fallback, never substitute EBIT or EBITDA.
 _report_ebita={
@@ -7779,7 +7787,8 @@ def investment_overview_basis(fin,balance,record,report_currency,trade_currency,
         if equity is not None:
             result.update(equity=equity,equity_label=label,equity_period='Helår '+period)
         if (common is not None and common>0 and trade_currency and
-                info.get('_cap_verified') is True and info.get('_capital_structure_verified') is True):
+                info.get('_cap_verified') is True and info.get('_capital_structure_verified') is True
+                and info.get('_price_cross_source_conflict') is not True):
             cap=numeric(info.get('_common_cap'))
             fx=numeric(fx_rate(report_currency,trade_currency))
             if cap is not None and cap>0 and fx is not None and fx>0:
