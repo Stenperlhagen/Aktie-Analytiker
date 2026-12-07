@@ -17,6 +17,35 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_fenix_issuer_cfo_respects_report_currency_and_verified_listing(self):
+        ns={"pd":pd,"math":math}
+        for name in ("numeric","overview_current_report","overview_fenix_issuer_cfo"):
+            load_function(name,ns)
+        f=ns["overview_fenix_issuer_cfo"]
+        snapshot={"verified":True,"isin":"CH0242214887","id":"488741","ticker":"FOI B","market":"XSTO","currency":"SEK"}
+        info={"financialCurrency":"EUR","_avanza_snapshot":snapshot}
+        def run(p="2026-09-30",v=80,today="2026-12-07",meta=info,symbol="FOI-B.ST"):
+            return f(symbol,meta,p,v,today)
+        ref=run()
+        self.assertEqual(ref["value"],64e6)
+        self.assertEqual(ref["currency"],"EUR")
+        self.assertEqual(ref["period"],"2026-09-30")
+        self.assertTrue(ref["source"].startswith("https://attachment.news.eu.nasdaq.com/"))
+        self.assertNotIn("fcff",ref)
+        self.assertEqual(run(None,None)["value"],64e6)
+        self.assertIsNone(run(v=64.1))
+        self.assertIsNone(run(p="2026-12-31"))
+        self.assertIsNone(run(p="invalid"))
+        self.assertIsNone(run(today="2026-10-27"))
+        self.assertIsNone(run(today="2027-04-01"))
+        self.assertIsNone(run(symbol="FOI-A.ST"))
+        self.assertIsNone(run(meta=dict(info,financialCurrency="SEK")))
+        for key in snapshot:
+            self.assertIsNone(run(meta=dict(info,_avanza_snapshot={**snapshot,key:None})))
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        self.assertNotIn("overview_fenix_issuer_cfo",ast.unparse(engine))
+        self.assertIn("for ref in (xano_cfo_reference,fenix_cfo_reference)",SOURCE)
+
     def test_xano_issuer_cfo_fallback_is_dated_and_separate_from_valuation(self):
         ns={"pd":pd,"math":math}
         for name in ("numeric","overview_current_report","overview_xano_issuer_cfo"):
