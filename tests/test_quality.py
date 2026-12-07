@@ -17,6 +17,23 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_legacy_filing_fallbacks_preserve_verified_share_count_and_eps(self):
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        fallbacks=[n for n in ast.walk(engine) if isinstance(n,ast.If)
+                   and "allow_report_fallback" in ast.unparse(n.test)]
+        self.assertEqual(len(fallbacks),3)
+        for block in fallbacks:
+            # Exercise each branch with intentionally different current shares/EPS.
+            # A historical issuer snapshot is not the current capital denominator.
+            ns={"shares":987654321,"price":100,"currency":"SEK","out":{"pe_ttm":17,"missing":[]},
+                "VOLATI_Q3_2026":{"ebita_ltm":100,"net_debt":20,"ordinary_shares":123,
+                                  "as_of":"2026-09-30","source":"issuer"},
+                "fx_rate":lambda a,b:1}
+            exec(compile(ast.Module(body=block.body,type_ignores=[]),"app.py","exec"),ns)
+            self.assertEqual(ns["shares"],987654321)
+            self.assertEqual(ns["out"]["pe_ttm"],17)
+            self.assertEqual(ns["out"]["period"],"2026-09-30")
+
     def test_final_target_requires_explicit_capital_and_share_structure_verification(self):
         engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
         guard=next(n for n in engine.body if isinstance(n,ast.If)
