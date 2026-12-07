@@ -945,7 +945,8 @@ def fetch(ticker):
     if avanza_error: errors['Avanza']=avanza_error
     av_price=avanza.get('price')
     primary_price=val(info,'currentPrice','regularMarketPrice') or val(quick,'last_price')
-    if av_price is not None and av_price>0 and primary_price and primary_price>0 and abs(av_price/primary_price-1)>0.05:
+    info['_price_cross_source_conflict']=bool(av_price is not None and av_price>0 and primary_price and primary_price>0 and abs(av_price/primary_price-1)>0.05)
+    if info['_price_cross_source_conflict']:
         capitalization['warnings'].append('Avanza-kursen avviker över 5 %; kontrollera kursdatum och aktieslag.')
     av_cap=avanza.get('market_cap')
     bd_cap=capitalization.get('market_cap')
@@ -6826,6 +6827,17 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
         out['models']={}
         out.pop('reverse_growth',None)
         out.pop('unreviewed_target',None)
+    if info.get('_price_cross_source_conflict') is True:
+        # A divergent live quote may reflect a different session or corporate action.
+        # Preserve raw quotes for review but do not publish an actionable valuation.
+        out['target']=None
+        target=None
+        out['models']={}
+        out.pop('reverse_growth',None)
+        out.pop('unreviewed_target',None)
+        reason='Kursavvikelse mellan Börsdata och Avanza över 5 %; riktkurs och kurspotential spärrade tills kursdatum och aktieslag avstämts.'
+        out.setdefault('audit',[]).append(reason)
+        out['missing'].append(reason)
     if target is not None and price is not None and price>0:
         out['upside']=(target/price-1)*100
         out['buy_limit']=target*0.8
