@@ -5679,6 +5679,32 @@ def overview_ncc_issuer_reference(symbol, info, today=None):
             'source':'https://www.ncc.com/siteassets/ir/interim-reports/interim-reports-2026/ncc-interim-report-q3-2026.pdf',
             'scope':'Kvarvarande verksamhet (IFRS 5)'}
 
+def overview_xano_issuer_cfo(symbol, info, provider_period=None, provider_cfo=None, today=None):
+    """Issuer-only CFO fallback; never supply FCFF, capex or a valuation model input."""
+    if symbol!='XANO-B.ST' or info.get('financialCurrency')!='SEK':
+        return None
+    snapshot=info.get('_avanza_snapshot') or {}
+    if (snapshot.get('verified') is not True or snapshot.get('isin')!='SE0018014151'
+        or snapshot.get('id')!='5415' or snapshot.get('ticker')!='XANO B'
+        or snapshot.get('market')!='XSTO' or snapshot.get('currency')!='SEK'):
+        return None
+    period='2026-09-30'
+    now=pd.to_datetime(today if today is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if pd.isna(now) or now.normalize()<pd.Timestamp('2026-10-29',tz='UTC'):
+        return None
+    if not overview_current_report('SEK','SEK',period,today):
+        return None
+    if provider_period is not None:
+        p=pd.to_datetime(provider_period,errors='coerce',utc=True)
+        if pd.isna(p) or p.normalize()>pd.Timestamp(period,tz='UTC'):
+            return None
+        amount=numeric(provider_cfo)
+        if p.normalize()==pd.Timestamp(period,tz='UTC') and amount is not None and abs(amount-201)<=1.5:
+            return None  # Matched Börsdata remains primary.
+    return {'value':201e6,'period':period,'currency':'SEK',
+            'source':'https://mb.cision.com/Main/48/4416538/4346037.pdf'}
+
+
 def overview_matched_r12_ebita(valuation, report_currency, period, today=None):
     """Only show R12 EBITA already reconciled by the shared valuation engine."""
     evidence=valuation.get('r12_ebita_evidence') or {}
@@ -7456,6 +7482,14 @@ if bd_overview and ticker!='WBGR-B.ST' and overview_current_report(report_ccy,st
                 sales_growth_pct=(bd_revenue/old_revenue-1)*100
                 growth_period='R12 '+bd_overview_period
     st.caption('Börsdata R12: '+bd_overview_period+' · tillgängliga jämförbara nyckeltal prioriteras.')
+# XANO's audited consolidated R12 CFO differs from the primary provider in
+# the live audit. Keep the report-only fallback outside the valuation engine.
+xano_cfo_reference=overview_xano_issuer_cfo(
+    ticker,info,bd_overview_period,bd_field(bd_overview[0],'cash_Flow_From_Operating_Activities') if bd_overview_period else None)
+if xano_cfo_reference:
+    opcf=xano_cfo_reference['value']
+    opcf_period='R12 '+xano_cfo_reference['period']+' · bolagsrapport'
+    st.caption('XANO: operativt kassaflöde 201 Mkr enligt konsoliderad R12-kassaflödesrapport. Börsdata saknas eller är ej avstämt för detta mått. Inte FCFF. [Delårsrapport Q3 2026, s. 9]('+xano_cfo_reference['source']+').')
 # Shared matched-year fallback for every operating company; never substitute EBIT for EBITA.
 if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and report_ccy:
     latest_income=matched_current_annual_period((fin,),report_ccy)
@@ -7957,6 +7991,9 @@ if overview_category in ('Fastigheter','Försäkring','Forskningsbolag','Läkeme
 if overview_category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
     if bd_overview and bd_overview_period:
         reported=reported_operating_metrics(bd_overview[0],report_ccy,quote_ccy,market_cap,info,ticker)
+        if xano_cfo_reference and bd_overview_period==xano_cfo_reference['period']:
+            # The provider CFO anchor was not reconciled; do not present its FCF as comparable.
+            reported.pop('free_cash_flow',None)
         actual_ebit=reported.get('ebit')
         actual_multiple=reported.get('ev_ebit')
         if ebita is None and actual_ebit is not None:
