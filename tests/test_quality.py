@@ -892,6 +892,10 @@ class QualityTests(unittest.TestCase):
             self.assertEqual(result["ebit"],100e6)
             self.assertEqual(result["free_cash_flow"],50e6)
         info={"_cap_verified":True,"_capital_structure_verified":True}
+        for status in (None,"unavailable","not-assessed","unknown",True):
+            self.assertIsNone(metrics(record,"EUR","SEK",400e6,dict(info,_operating_ev_bridge_status=status),"AAK.ST")["ev_ebit"])
+        self.assertIsNone(metrics(record,"EUR","SEK",400e6,info,"AAK.ST")["ev_ebit"])
+        info["_operating_ev_bridge_status"]="available"
         self.assertAlmostEqual(metrics(record,"EUR","SEK",400e6,info,"AAK.ST")["ev_ebit"],2.3)
         self.assertEqual(metrics(record,"SEK","SEK",400e6,info,"AAK.ST"),{})
 
@@ -3052,8 +3056,11 @@ class QualityTests(unittest.TestCase):
         load_function("numeric",ns)
         load_function("verified_market_ev_ebita",ns)
         overview=load_function("overview_verified_market_ev_ebita",ns)
-        info={"_cap_verified":True,"_capital_structure_verified":True}
+        info={"_cap_verified":True,"_capital_structure_verified":True,"_operating_ev_bridge_status":"available"}
         self.assertIsNone(overview({},"AAK.ST",10000e6,1,2500e6,1000e6))
+        self.assertIsNone(overview({"_cap_verified":True,"_capital_structure_verified":True},"AAK.ST",10000e6,1,2500e6,1000e6))
+        for status in (None,"unavailable","not-assessed","unknown",True):
+            self.assertIsNone(overview(dict(info,_operating_ev_bridge_status=status),"AAK.ST",10000e6,1,2500e6,1000e6))
         for key in info:
             for invalid in (None,False,1,"true"):
                 self.assertIsNone(overview(dict(info,**{key:invalid}),"AAK.ST",10000e6,1,2500e6,1000e6))
