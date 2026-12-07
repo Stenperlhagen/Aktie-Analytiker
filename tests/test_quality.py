@@ -17,6 +17,31 @@ def load_function(name, namespace):
 
 class QualityTests(unittest.TestCase):
 
+    def test_final_target_requires_explicit_capital_and_share_structure_verification(self):
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        guard=next(n for n in engine.body if isinstance(n,ast.If)
+                   and "_cap_verified" in ast.unparse(n.test)
+                   and "_capital_structure_verified" in ast.unparse(n.test))
+        code=compile(ast.Module(body=[guard],type_ignores=[]),"app.py","exec")
+        def run(info):
+            out={"models":{"EV/EBITA":100,"DCF":200},"target":150,
+                 "reverse_growth":0.1,"unreviewed_target":150}
+            scope={"info":info,"out":out,"target":150}
+            exec(code,scope)
+            return scope
+        flags={"_cap_verified":True,"_capital_structure_verified":True}
+        self.assertEqual(run(flags)["out"]["target"],150)
+        for key in flags:
+            for value in (None,False,1,"true"):
+                result=run(dict(flags,**{key:value}))
+                self.assertIsNone(result["target"])
+                self.assertIsNone(result["out"]["target"])
+                self.assertEqual(result["out"]["models"],{})
+                self.assertNotIn("reverse_growth",result["out"])
+                self.assertNotIn("unreviewed_target",result["out"])
+            self.assertIsNone(run({k:v for k,v in flags.items() if k!=key})["out"]["target"])
+
+
     def test_final_model_guard_rejects_nonpositive_or_nonfinite_constituents(self):
         engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
         guard=next(n for n in engine.body if isinstance(n,ast.If)
