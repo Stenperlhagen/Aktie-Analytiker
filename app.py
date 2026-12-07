@@ -6312,13 +6312,14 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                                    report=='SEK' and currency=='SEK' and
                                    0<=(pd.Timestamp.today().normalize()-fallback_date).days<=180 and
                                    (pd.isna(model_date) or model_date<=fallback_date))
+            # Legacy filing fallbacks supply historical financial inputs only.
+            # Keep current shares and R12 EPS from the shared verified adapters.
             if allow_report_fallback and symbol=='VOLO.ST':
                 currency=currency or 'SEK'
                 out['currency']=currency
                 earnings=VOLATI_Q3_2026['ebita_ltm']
                 earnings_label='EBITA'
                 debt=VOLATI_Q3_2026['net_debt']
-                shares=VOLATI_Q3_2026['ordinary_shares']
                 fx=fx_rate('SEK',currency)
                 out['report_currency']='SEK'
                 fcff=None
@@ -6331,7 +6332,6 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 earnings=4_777_000_000.0
                 earnings_label='EBIT'
                 debt=3_134_000_000.0
-                shares=259_708_000.0
                 fx=fx_rate('SEK',currency)
                 out['report_currency']='SEK'
                 fcff=None
@@ -6339,7 +6339,6 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 out['source']='https://financialfilings.com/filings/aak/interim-quarterly-report/2026/74641045/'
                 out['missing'].append('AAK: separat EBITA och normaliserad FCFF ej verifierade; rapporterad EBIT används i separat EV/EBIT-modell.')
             if allow_report_fallback and symbol=='BOL.ST' and currency=='SEK' and (pd.Timestamp.now()-pd.Timestamp('2026-09-30')).days<=180:
-                shares=283962452
                 debt=18335e6
                 fx=1.0
                 earnings=19656e6
@@ -6351,7 +6350,6 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 out['period']='2026-09-30'
                 out['report_currency']='SEK'
                 out['source']='https://investors.boliden.com/sites/boliden-ir/files/pr/202610291842-1.pdf'
-                out['pe_ttm']=price/50.25 if price and price>0 else None
                 out['missing'].append('Boliden: separat immateriell avskrivning och normaliserat FCFF behöver verifieras; DCF är preliminär')
             # Kontrollera enheter och kapitalstruktur för ALLA bolag, inte bara specialfallen.
             market_cap=val(info,'marketCap') or val(quick,'market_cap')
