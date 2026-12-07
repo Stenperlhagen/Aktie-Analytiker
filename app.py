@@ -2849,6 +2849,28 @@ def fenix_r12_cash_reference(record, period):
             'source':'https://attachment.news.eu.nasdaq.com/a9f9754f4f0661fde29b7b04edf895166',
             'note':'Fenix Outdoor R12 september 2026: operativt kassaflöde 64,0 MEUR minus kontanta bruttoinvesteringar i materiella och immateriella tillgångar 21,9 MEUR = 42,1 MEUR. Exklusive företagsförvärv och försäljningslikvider. Inte FCFF: kassaflödet inkluderar betald skatt och nettoränta, men inte amortering av leasingskulder. Normalisera leasing, koncernomfattning och rörelsekapital före DCF. Ingen EBITA härleds från kombinerade av- och nedskrivningar.'}
 
+def storytel_r12_cash_reference(record, period):
+    """Match consolidated cash after gross cash investment; not unlevered FCFF."""
+    # Storytel Q3 2026 pp. 17 and 20, SEK millions.
+    if str(period)[:10]!='2026-09-30' or str(record.get('currency') or '').upper()!='SEK':
+        return None
+    sales=bd_field(record,'revenues')
+    net_sales=bd_field(record,'net_Sales')
+    ebit=bd_field(record,'operating_Income')
+    ocf=bd_field(record,'cash_Flow_From_Operating_Activities')
+    # Other operating income 34.7 is separate from net sales; require the
+    # independently matched net-sales field if the broader income alias is used.
+    if ((sales is None and net_sales is None) or
+        (sales is not None and abs(sales-4326.8)>0.3 and
+         (net_sales is None or abs(net_sales-4326.8)>0.3 or abs(sales-4361.5)>0.3)) or
+        (net_sales is not None and abs(net_sales-4326.8)>0.3) or
+        ebit is None or abs(ebit-516.0)>0.3 or
+        ocf is None or abs(ocf-800.5)>0.3):
+        return None
+    return {'cash_reference':round(800.5-212.1-1.7,1)*1e6,
+            'source':'https://storage.mfn.se/24fa97ba-e467-4b73-a5bc-c0bb57e95970/report-interim-report-january-september-2026.pdf',
+            'note':'Storytel R12 september 2026: CFO 800,5 minus kontanta bruttoinvesteringar 213,8 = 586,7 Mkr före leasingamortering och förvärv. Inkluderar betald skatt och nettoränta; inte FCFF. Avstäm Overamstel, minoritetsintressen, intressebolag och leasing före värdering.'}
+
 def karnov_r12_cash_reference(record, period):
     """Match historical consolidated cash flow, not continuing-scope FCFF."""
     # Q3 2026 pp. 2, 5, 16: FY2025 + 9M2026 - 9M2025, SEK m.
@@ -5593,6 +5615,7 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
     nci=numeric(minority)
     if minority is not None and nci is None: return None  # Invalid supplied NCI is not zero.
     if symbol in ('HUSQ-B.ST','LIAB.ST','CYNCA.ST','ERIC-B.ST','BERG-B.ST','BEIA-B.ST','ANOD-B.ST','KNOW.ST','SCST.ST','SDIP-B.ST','ELUX-B.ST','RVRC.ST','DUNI.ST','ACAD.ST','HPOL-B.ST','MIPS.ST','ATT.ST','TROAX.ST','SOBI.ST','XANO-B.ST','ASKER.ST','NOLA-B.ST','SAAB-B.ST','MMGR-B.ST','AQ.ST','MYCR.ST','SALIX.ST','BHG.ST','ELAN-B.ST','EKTA-B.ST','CLAS-B.ST','NEWA-B.ST','BETS-B.ST','SOF-B.ST'): return None  # Acquisition, lease and/or NCI bridge not fully reconciled.
+    if symbol=='STORY-B.ST': return None  # Q3 2026: NCI, associates, leases and acquisition scope not reconciled.
     if symbol=='ENGCON-B.ST': return None  # Post-period financing and debt definition not reconciled for current EV.
     if symbol=='NCC-B.ST': return None  # IFRS 5 Industry divestment: continuing EBITA and full group EV are different scopes.
     if symbol=='SLEEP.ST': return None  # Reverse acquisition: pre-transaction EBITA and debt do not match current equity.
@@ -6304,6 +6327,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         fenix_cash=fenix_r12_cash_reference(rec,rdate)
                         if fenix_cash:
                             cash_reference=(fenix_cash['cash_reference'],fenix_cash['note'],(fenix_cash['source'],))
+                    if symbol=='STORY-B.ST' and rfcff is None:
+                        storytel_cash=storytel_r12_cash_reference(rec,rdate)
+                        if storytel_cash:
+                            cash_reference=(storytel_cash['cash_reference'],storytel_cash['note'],(storytel_cash['source'],))
                     if symbol=='NOLA-B.ST' and rfcff is None:
                         nolato_cash=nolato_r12_cash_reference(rec,rdate)
                         if nolato_cash:
@@ -6639,6 +6666,9 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
             if symbol=='STG.CO':
                 adjusted_debt=None  # Post-period disposal, financial debt and normalized FCFF bridge unresolved.
                 out['audit'].append('STG: avyttringen av BREAK och Moro efter Q3, leasing, nettoskuld och normaliserat kassaflöde måste avstämmas före riktkurs.')
+            if symbol=='STORY-B.ST':
+                adjusted_debt=None  # Q3 pp. 17–20: 105.8m NCI, 34.5m associates, 116.1m leases and acquisition scope unresolved.
+                out['audit'].append('Storytel: Q3 2026 rapporterad nettokassa exkluderar leasing. Avstäm minoritetsintressen, intressebolag, Overamstel och återköp innan EV/EBITA och DCF.')
             if symbol=='DUNI.ST':
                 adjusted_debt=None  # Duni: minority interests and new lease commitments not reconciled.
             if symbol=='SCST.ST':
