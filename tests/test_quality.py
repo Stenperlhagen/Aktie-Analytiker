@@ -2835,7 +2835,10 @@ class QualityTests(unittest.TestCase):
                 "operating_Income":345,"cash_Flow_From_Operating_Activities":341}
         end="2026-09-30"
         result=calc("ENGCON-B.ST",record,end)
-        self.assertAlmostEqual(result["fcff"],253146000.0,delta=0.01)
+        # Same fiscal R12, now including reported right-of-use additions.
+        self.assertAlmostEqual(result["fcff"],(341+9*(1-0.206)-(63+88-52))*1e6,delta=0.01)
+        self.assertEqual(len(result["sources"]),2)
+        self.assertIn("99 Mkr",result["fcff_note"])
         self.assertNotIn("value",result)
         self.assertEqual(result["fcff_tax_rate"],0.206)
         for key,value in (("currency","EUR"),("revenues",1889),
@@ -2843,7 +2846,10 @@ class QualityTests(unittest.TestCase):
                           ("cash_Flow_From_Operating_Activities",95)):
             self.assertIsNone(calc("ENGCON-B.ST",dict(record,**{key:value}),end))
         self.assertIsNone(calc("ENGCON-B.ST",record,"2025-12-31"))
-        self.assertIn("adjusted_debt=None  # Engcon historical FCFF excludes new right-of-use investment.",SOURCE)
+        market_ev=load_function("verified_market_ev_ebita",ns)
+        self.assertIsNone(market_ev("ENGCON-B.ST",10000e6,1,88e6,345e6))
+        self.assertIn("if symbol=='ENGCON-B.ST':\n                adjusted_debt=None  # Engcon post-period financing",SOURCE)
+        self.assertIn("Nya låneavtal om 37 Mkr den 22 oktober är inte automatiskt en ökning av nettoskulden.",SOURCE)
 
     def test_hm_fiscal_r12_official_cash_flow_and_lease_guard(self):
         ns={"math":math,"pd":pd,"re":re}
