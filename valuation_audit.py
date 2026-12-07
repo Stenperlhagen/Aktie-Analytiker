@@ -699,12 +699,18 @@ def tests():
     assert 'VOLV-A.ST' not in ALL_COMPANIES.values() and 'VOLV-B.ST' in ALL_COMPANIES.values()
     reported={'currency':'SEK','operating_Income':100,'net_Debt':50,'free_Cash_Flow':20}
     # Use the same verified capitalization and enterprise-value gate as the app.
-    assert reported_operating_metrics(reported,'SEK','SEK',950e6,info,'VOLO-TEST.ST')=={
+    verified_bridge={**info,'_operating_ev_bridge_status':'available'}
+    assert reported_operating_metrics(reported,'SEK','SEK',950e6,verified_bridge,'VOLO-TEST.ST')=={
         'ebit':100e6,'net_debt':50e6,'free_cash_flow':20e6,'ev_ebit':10.0,
     }
-    assert reported_operating_metrics(reported,'USD','SEK',950e6,info,'VOLO-TEST.ST')=={}
-    assert reported_operating_metrics({**reported,'operating_Income':-100},'SEK','SEK',950e6,info,'VOLO-TEST.ST')['ev_ebit'] is None
-    for context,symbol in (({**info,'_cap_verified':False},'VOLO-TEST.ST'),(info,'CLAS-B.ST'),(info,'OEM-B.ST')):
+    assert reported_operating_metrics(reported,'USD','SEK',950e6,verified_bridge,'VOLO-TEST.ST')=={}
+    assert reported_operating_metrics({**reported,'operating_Income':-100},'SEK','SEK',950e6,verified_bridge,'VOLO-TEST.ST')['ev_ebit'] is None
+    for context,symbol in ((info,'VOLO-TEST.ST'),
+                           ({**info,'_operating_ev_bridge_status':'unavailable'},'VOLO-TEST.ST'),
+                           ({**info,'_operating_ev_bridge_status':'not-assessed'},'VOLO-TEST.ST'),
+                           ({**verified_bridge,'_cap_verified':False},'VOLO-TEST.ST'),
+                           ({**verified_bridge,'_capital_structure_verified':False},'VOLO-TEST.ST'),
+                           (verified_bridge,'CLAS-B.ST'),(verified_bridge,'OEM-B.ST')):
         gated=reported_operating_metrics(reported,'SEK','SEK',950e6,context,symbol)
         assert gated['ev_ebit'] is None
         assert gated['ebit']==100e6 and gated['free_cash_flow']==20e6
