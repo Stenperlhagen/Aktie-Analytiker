@@ -5608,7 +5608,8 @@ def verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minorit
 
 def overview_verified_market_ev_ebita(info, symbol, market_cap, report_fx, debt, ebita, minority=None):
     """Every overview path must use the same capitalization and EV bridge gate as the audit."""
-    if not info.get('_cap_verified'): return None
+    if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
+        return None
     return verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minority)
 
 def overview_operating_basis(valuation):
