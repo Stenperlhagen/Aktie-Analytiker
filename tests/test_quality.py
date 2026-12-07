@@ -95,7 +95,7 @@ class QualityTests(unittest.TestCase):
         code=compile(ast.Module(body=[guard],type_ignores=[]),"app.py","exec")
         def run(conflict):
             out={"models":{"EV/EBITA":100,"DCF":200},"target":150,
-                 "reverse_growth":0.1,"unreviewed_target":150,"missing":[]}
+                 "reverse_growth":0.1,"unreviewed_target":150,"missing":[],"pe_ttm":12.5}
             scope={"info":{"_price_cross_source_conflict":conflict},"out":out,"target":150}
             exec(code,scope)
             return scope
@@ -106,6 +106,8 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(result["out"]["models"],{})
         self.assertNotIn("reverse_growth",result["out"])
         self.assertNotIn("unreviewed_target",result["out"])
+        self.assertIsNone(result["out"]["pe_ttm"])
+        self.assertEqual(run(False)["out"]["pe_ttm"],12.5)
         self.assertIn("kurspotential spärrade",result["out"]["missing"][0])
         self.assertIn("info['_price_cross_source_conflict']=bool(",SOURCE)
 
@@ -3066,6 +3068,8 @@ class QualityTests(unittest.TestCase):
                 self.assertIsNone(overview(dict(info,**{key:invalid}),"AAK.ST",10000e6,1,2500e6,1000e6))
         self.assertAlmostEqual(overview(info,"AAK.ST",10000e6,1,2500e6,1000e6),12.5)
         self.assertAlmostEqual(overview(info,"AAK.ST",10000e6,2,2500e6,1000e6),7.5)
+        self.assertIsNone(overview(dict(info,_price_cross_source_conflict=True),"AAK.ST",10000e6,1,2500e6,1000e6))
+        self.assertAlmostEqual(overview(dict(info,_price_cross_source_conflict=False),"AAK.ST",10000e6,1,2500e6,1000e6),12.5)
         # A verified quoted equity value is not proof of a reconciled enterprise-value bridge.
         for symbol in ("AAK.ST","HEM.ST","HM-B.ST"):
             blocked=dict(info,_operating_ev_bridge_status="unavailable")
