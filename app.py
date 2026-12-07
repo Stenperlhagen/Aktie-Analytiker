@@ -5617,6 +5617,9 @@ def overview_verified_market_ev_ebita(info, symbol, market_cap, report_fx, debt,
     """Every overview path must use the same capitalization and EV bridge gate as the audit."""
     if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
         return None
+    # An explicitly rejected operating bridge must not be bypassed by an overview fallback.
+    if info.get('_operating_ev_bridge_status')=='unavailable':
+        return None
     return verified_market_ev_ebita(symbol, market_cap, report_fx, debt, ebita, minority)
 
 def overview_operating_basis(valuation):
@@ -7388,6 +7391,8 @@ if valuation_result.get('target') is None:
     except Exception as exc:
         valuation_result.setdefault('missing',[]).append('Direkt värdering: '+type(exc).__name__+': '+str(exc)[:250])
 # Use exactly the same valuation snapshot in overview and valuation tabs.
+# Copy the page-local info so all subsequent ratio fallbacks honor the model's explicit bridge rejection.
+info=dict(info,_operating_ev_bridge_status=valuation_result.get('operating_ev_bridge_status'))
 ebita_block_reason=overview_ebita_block_reason(ticker,valuation_result)
 valuation_inputs,valuation_operating_period=overview_operating_basis(valuation_result)
 valuation_earnings=valuation_inputs.get('EBITA')
