@@ -3059,6 +3059,13 @@ class QualityTests(unittest.TestCase):
                 self.assertIsNone(overview(dict(info,**{key:invalid}),"AAK.ST",10000e6,1,2500e6,1000e6))
         self.assertAlmostEqual(overview(info,"AAK.ST",10000e6,1,2500e6,1000e6),12.5)
         self.assertAlmostEqual(overview(info,"AAK.ST",10000e6,2,2500e6,1000e6),7.5)
+        # A verified quoted equity value is not proof of a reconciled enterprise-value bridge.
+        for symbol in ("AAK.ST","HEM.ST","HM-B.ST"):
+            blocked=dict(info,_operating_ev_bridge_status="unavailable")
+            self.assertIsNone(overview(blocked,symbol,10000e6,1,2500e6,1000e6))
+            self.assertIsNone(overview(blocked,symbol,10000e6,1,2500e6,1000e6,100e6))
+        self.assertAlmostEqual(overview(dict(info,_operating_ev_bridge_status="available"),"AAK.ST",10000e6,1,2500e6,1000e6),12.5)
+        self.assertIn("info=dict(info,_operating_ev_bridge_status=valuation_result.get(\'operating_ev_bridge_status\'))",SOURCE)
         for symbol in ("SDIP-B.ST","ELUX-B.ST","RVRC.ST","DUNI.ST","SCST.ST","OEM-B.ST"):
             self.assertIsNone(overview(info,symbol,10000e6,1,2500e6,1000e6))
         self.assertAlmostEqual(overview(info,"OEM-B.ST",10000e6,1,2500e6,1000e6,100e6),12.6)
