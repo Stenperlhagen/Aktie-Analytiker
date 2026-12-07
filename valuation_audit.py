@@ -121,6 +121,27 @@ def selected_price_diagnostic(info, valuation, history, snapshot, registry_match
         return 'fallback-order-conflict' if fresh else 'avanza-cross-check-unavailable'
     return 'unknown-price-source'
 
+def divergent_quote_date_diagnostic(history, snapshot):
+    """Distinguish different trading dates without disclosing licensed quotes.
+    This is diagnostic only: a newer quote does not clear the divergence gate.
+    """
+    stamp=numeric(snapshot.get('quote_timestamp'))
+    if stamp is None or history.empty or not isinstance(history.index,pd.DatetimeIndex):
+        return 'date-unavailable'
+    try:
+        # The active universe uses Stockholm/Copenhagen local trading dates.
+        from zoneinfo import ZoneInfo
+        local=ZoneInfo('Europe/Stockholm')
+        quote_date=dt.datetime.fromtimestamp(stamp/1000,dt.timezone.utc).astimezone(local).date()
+        primary=history.index[-1]
+        if primary.tzinfo is not None:
+            primary=primary.tz_convert(local)
+        close_date=primary.date()
+        return ('same-trading-date' if quote_date==close_date else
+                'avanza-newer-date' if quote_date>close_date else 'avanza-older-date')
+    except (ValueError,TypeError,OverflowError,OSError):
+        return 'date-unavailable'
+
 def operating_gap_diagnostics(record, valuation, today):
     """Report only fixed availability/consistency labels, not licensed values."""
     inputs=valuation.get('operating_inputs',valuation.get('inputs',{}))
@@ -286,6 +307,11 @@ def tests():
     assert selected_price_diagnostic(i,{**v,'currency':'EUR'},h,quote,True,now)=='unverified-listing-or-currency'
     assert selected_price_diagnostic(i,v,h,quote,False,now)=='unverified-listing-or-currency'
     assert selected_price_diagnostic(i,v,h,{**quote,'price':110},True,now)=='cross-source-price-divergence'
+    assert divergent_quote_date_diagnostic(h,quote)=='same-trading-date'
+    assert divergent_quote_date_diagnostic(h,{**quote,'quote_timestamp':(now+dt.timedelta(days=1)).timestamp()*1000})=='avanza-newer-date'
+    assert divergent_quote_date_diagnostic(h,{**quote,'quote_timestamp':(now-dt.timedelta(days=1)).timestamp()*1000})=='avanza-older-date'
+    assert divergent_quote_date_diagnostic(h,{})=='date-unavailable'
+    assert divergent_quote_date_diagnostic(pd.DataFrame(),quote)=='date-unavailable'
     assert selected_price_diagnostic(i,v,h,{**quote,'quote_status':'stale_timestamp'},True,now)=='avanza-cross-check-unavailable'
     assert selected_price_diagnostic({**i,'_price_source':'Börsdata Pro+ (stängning 2026-12-03)'},v,h,quote,True,now)=='unverified-primary-close'
     assert selected_price_diagnostic({**i,'_price_source':'Avanza (reserv)'},v,h,quote,True,now)=='avanza-verified'
@@ -1417,6 +1443,7 @@ if __name__=='__main__':
             fresh=bool(avanza.get('verified') and avanza.get('quote_status')=='fresh' and numeric(avanza.get('price')) is not None and avanza['price']>0 and quote_age is not None and 0<=quote_age<=7*86400 and avanza.get('currency')==v.get('currency'))
             price_diagnostic=selected_price_diagnostic(info,v,hist,avanza,registry_match,dt.datetime.now(dt.timezone.utc))
             if price_diagnostic=='cross-source-price-divergence':
+                print(symbol,'divergent quote trading-date diagnostic',divergent_quote_date_diagnostic(hist,avanza),flush=True)
                 assert info.get('_price_cross_source_conflict') is True, 'Live divergence was not passed to the valuation engine'
                 assert v.get('target') is None and v.get('upside') is None and v.get('buy_limit') is None, 'Divergent price leaked into actionable valuation'
             nav_only=v.get('nav_reference') is not None and not v.get('models')
@@ -1435,7 +1462,7 @@ if __name__=='__main__':
             preferred=numeric(info.get('_preferred_cap'))
             # EV must include the verified market value of preferred capital.
             # The report currency conversion applies to both equity components.
-            multiple=verified_market_ev_ebita(symbol,info.get('marketCap'),fx,debt,earnings,inputs.get('Minoritetsintresse (bokfört värde)')) if applicable and info.get('_cap_verified') else None
+            multiple=overview_verified_market_ev_ebita(info,symbol,info.get('marketCap'),fx,debt,earnings,inputs.get('Minoritetsintresse (bokfört värde)')) if applicable else None
             r12_evidence=v.get('r12_ebita_evidence') or {}
             rows[-1].update({'r12_ebita_matched':bool(r12_evidence),'r12_ebita_source':r12_evidence.get('source'),
                              'model_period':v.get('operating_period',v.get('period')),
