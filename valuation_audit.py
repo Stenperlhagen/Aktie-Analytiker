@@ -174,6 +174,7 @@ def operating_gap_diagnostics(record, valuation, today):
             'model_fcff_status':('missing' if numeric(inputs.get('FCFF')) is None else 'nonpositive' if numeric(inputs.get('FCFF'))<=0 else 'positive'),
             'r12_integrity_rejected':bool(valuation.get('r12_integrity_block')),
             'model_debt_present':numeric(inputs.get('Nettoskuld')) is not None,
+            'operating_ev_bridge_status':valuation.get('operating_ev_bridge_status') if valuation.get('operating_ev_bridge_status') in ('available','unavailable') else 'not-assessed',
             'model_fx_present':numeric(inputs.get('Valutakurs')) is not None,
             'model_shares_present':numeric(inputs.get('Antal aktier')) is not None,
             'historical_cash_only':valuation.get('reported_fcf_reference') is not None,
@@ -284,6 +285,10 @@ def tests():
     assert 'ebita' not in diagnostic['primary_fields_missing'] and 'net_Debt' not in diagnostic['primary_fields_missing']
     assert 'amortization_Of_Intangibles' in diagnostic['primary_fields_missing']
     assert diagnostic['model_debt_present'] and diagnostic['matched_ebita_evidence']
+    assert diagnostic['operating_ev_bridge_status']=='not-assessed'
+    assert operating_gap_diagnostics(record,{**model,'operating_ev_bridge_status':'available'},today)['operating_ev_bridge_status']=='available'
+    blocked=operating_gap_diagnostics(record,{**model,'operating_ev_bridge_status':'unavailable'},today)
+    assert blocked['model_debt_present'] and blocked['operating_ev_bridge_status']=='unavailable'
     assert diagnostic['dcf_model_present'] and not diagnostic['ev_model_present']
     assert diagnostic['model_fcff_status']=='missing' and not diagnostic['model_ebita_present']
     conflicted={**model,'r12_ebita_conflict':True,'operating_inputs':{'FCFF':0}}
@@ -1472,6 +1477,9 @@ if __name__=='__main__':
         if rows[-1].get('dual_model_status')=='Ofullständig huvudmodell':
             records=borsapi_r12_records(symbol,borsapi_key())
             gap=operating_gap_diagnostics(records[0] if records else {},v,dt.date.today())
+            if gap['operating_ev_bridge_status']=='unavailable':
+                assert not {'EV/EBITA','EV/EBIT','DCF'} & set(v.get('models',{})), 'Unreconciled EV bridge leaked into model'
+                assert v.get('reverse_growth') is None, 'Unreconciled EV bridge leaked into reverse DCF'
             rows[-1]['operating_gap_diagnostic']=str(gap)
             print(symbol,'operating model gap',gap,flush=True)
         print(symbol,'target present',bool(rows[-1].get('finite_positive_target')),rows[-1].get('ebita_status'),rows[-1].get('fcff_status'),rows[-1].get('dual_model_status'),'matched R12 EBITA',bool(rows[-1].get('r12_ebita_matched')),flush=True)
