@@ -5660,6 +5660,24 @@ def overview_r12_leverage(record, report_currency, today=None):
     result=debt/earnings
     return (result,dates[0].date().isoformat()) if math.isfinite(result) else None
 
+def overview_ncc_issuer_reference(symbol, info, today=None):
+    """Independent issuer-only IFRS 5 reference; never a model or a provider replacement."""
+    if symbol!='NCC-B.ST' or info.get('financialCurrency')!='SEK':
+        return None
+    snapshot=info.get('_avanza_snapshot') or {}
+    if snapshot.get('verified') is not True or snapshot.get('currency')!='SEK':
+        return None
+    period='2026-09-30'
+    # Do not publish a quarter before the report itself was available.
+    now=pd.to_datetime(today if today is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if pd.isna(now) or now.normalize()<pd.Timestamp('2026-11-03',tz='UTC'):
+        return None
+    if not overview_current_report('SEK','SEK',period,today):
+        return None
+    return {'value':(-395+137)*1e6,'currency':'SEK','period':period,
+            'source':'https://www.ncc.com/siteassets/ir/interim-reports/interim-reports-2026/ncc-interim-report-q3-2026.pdf',
+            'scope':'Kvarvarande verksamhet (IFRS 5)'}
+
 def overview_matched_r12_ebita(valuation, report_currency, period, today=None):
     """Only show R12 EBITA already reconciled by the shared valuation engine."""
     evidence=valuation.get('r12_ebita_evidence') or {}
@@ -7537,6 +7555,13 @@ if ebita_block_reason:
     ebita=ev_ebita=None
     report_fallback=None
     st.caption('EBITA och EV/EBITA spärrade: '+ebita_block_reason)
+    # A separately labelled issuer-only reference does not populate the blocked
+    # EBITA, EV/EBITA, FCFF or any valuation input.
+    issuer_reference=overview_ncc_issuer_reference(ticker,info)
+    if issuer_reference:
+        st.markdown('**Separat bolagsrapportsreferens (ej modellunderlag):** EBITA R12 '+issuer_reference['period']+
+                    ' = '+show(issuer_reference['value']/1e6,' Mkr',0)+' · '+issuer_reference['scope']+
+                    '. EBIT −395 Mkr + immateriell amortering 137 Mkr. Börsdata är inte avstämt mot denna definition. [NCC Q3 2026, s. 2 och 26]('+issuer_reference['source']+').')
 st.caption('Börsvärde: '+str(info.get('_cap_source') or 'Ej verifierat')+' · Kapitalisering enligt kontrollerat underlag.')
 av_snapshot=info.get('_avanza_snapshot',{})
 if av_snapshot:
@@ -7547,7 +7572,7 @@ st.caption('Börsdata R12 prioriteras för jämförbara uppgifter; årsbaserade 
 if report_fallback:
     st.caption('Rapporterad EBITA R12, SEK, '+report_fallback[0]+' – [Delårsrapport]('+report_fallback[1]+')')
 
-if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and ebita is None: st.caption('EBITA saknas: separat rapporterad EBITA eller immateriell avskrivning har inte hittats.')
+if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and ebita is None and not ebita_block_reason: st.caption('EBITA saknas: separat rapporterad EBITA eller immateriell avskrivning har inte hittats.')
 elif valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and ev_ebita is None: st.caption('EV/EBITA saknas: positiv EBITA, jämförbar nettoskuld, börsvärde eller valuta saknas.')
 
 # Only label a ratio R12 when its actual input period is known.
