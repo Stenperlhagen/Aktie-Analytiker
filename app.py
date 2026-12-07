@@ -5718,6 +5718,34 @@ def overview_xano_issuer_cfo(symbol, info, provider_period=None, provider_cfo=No
             'source':'https://mb.cision.com/Main/48/4416538/4346037.pdf'}
 
 
+def overview_fenix_issuer_cfo(symbol, info, provider_period=None, provider_cfo=None, today=None):
+    """Fenix consolidated CFO in EUR, not FCFF; listing currency is SEK."""
+    if symbol!='FOI-B.ST' or info.get('financialCurrency')!='EUR':
+        return None
+    snapshot=info.get('_avanza_snapshot') or {}
+    if (snapshot.get('verified') is not True or snapshot.get('isin')!='CH0242214887'
+        or snapshot.get('id')!='488741' or snapshot.get('ticker')!='FOI B'
+        or snapshot.get('market')!='XSTO' or snapshot.get('currency')!='SEK'):
+        return None
+    period='2026-09-30'
+    now=pd.to_datetime(today if today is not None else pd.Timestamp.now(),errors='coerce',utc=True)
+    if pd.isna(now) or now.normalize()<pd.Timestamp('2026-10-28',tz='UTC'):
+        return None
+    if not overview_current_report('EUR','EUR',period,today):
+        return None
+    # Q3 2026 p. 11: full year 2025 + Jan-Sep 2026 - Jan-Sep 2025.
+    expected=57.8+12.0-5.8
+    if provider_period is not None:
+        p=pd.to_datetime(provider_period,errors='coerce',utc=True)
+        if pd.isna(p) or p.normalize()>pd.Timestamp(period,tz='UTC'):
+            return None
+        amount=numeric(provider_cfo)
+        if p.normalize()==pd.Timestamp(period,tz='UTC') and amount is not None and abs(amount-expected)<=0.3:
+            return None
+    return {'value':round(expected,1)*1e6,'period':period,'currency':'EUR',
+            'source':'https://attachment.news.eu.nasdaq.com/a9f9754f4f0661fde29b7b04edf895166'}
+
+
 def overview_matched_r12_ebita(valuation, report_currency, period, today=None):
     """Only show R12 EBITA already reconciled by the shared valuation engine."""
     evidence=valuation.get('r12_ebita_evidence') or {}
@@ -7525,6 +7553,15 @@ if xano_cfo_reference:
     opcf=xano_cfo_reference['value']
     opcf_period='R12 '+xano_cfo_reference['period']+' · bolagsrapport'
     st.caption('XANO: operativt kassaflöde 201 Mkr enligt konsoliderad R12-kassaflödesrapport. Börsdata saknas eller är ej avstämt för detta mått. Inte FCFF. [Delårsrapport Q3 2026, s. 9]('+xano_cfo_reference['source']+').')
+# The verified listing is SEK but the issuer reports in EUR. The money
+# metric converts for display only; no EUR/SEK mixing inside the model.
+fenix_cfo_reference=overview_fenix_issuer_cfo(
+    ticker,info,bd_overview_period,
+    bd_field(bd_overview[0],'cash_Flow_From_Operating_Activities') if bd_overview_period and bd_currency==report_ccy else None)
+if fenix_cfo_reference:
+    opcf=fenix_cfo_reference['value']
+    opcf_period='R12 '+fenix_cfo_reference['period']+' · bolagsrapport'
+    st.caption('Fenix Outdoor: operativt kassaflöde 64,0 MEUR enligt konsoliderad R12-kassaflödesrapport (57,8 + 12,0 − 5,8). Börsdata saknas eller är ej avstämt för detta mått. Inte FCFF. [Delårsrapport Q3 2026, s. 11]('+fenix_cfo_reference['source']+').')
 # Shared matched-year fallback for every operating company; never substitute EBIT for EBITA.
 if valuation_result.get('category') in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag') and report_ccy:
     latest_income=matched_current_annual_period((fin,),report_ccy)
@@ -8027,7 +8064,7 @@ if overview_category in ('Fastigheter','Försäkring','Forskningsbolag','Läkeme
 if overview_category in ('Rörelsedrivande bolag','Etablerade läkemedelsbolag'):
     if bd_overview and bd_overview_period:
         reported=reported_operating_metrics(bd_overview[0],report_ccy,quote_ccy,market_cap,info,ticker)
-        if xano_cfo_reference and bd_overview_period==xano_cfo_reference['period']:
+        if any(ref and bd_overview_period==ref['period'] for ref in (xano_cfo_reference,fenix_cfo_reference)):
             # The provider CFO anchor was not reconciled; do not present its FCF as comparable.
             reported.pop('free_cash_flow',None)
         actual_ebit=reported.get('ebit')
