@@ -3874,6 +3874,20 @@ class QualityTests(unittest.TestCase):
                           ("net_Sales",54139),("operating_Income",553),
                           ("operating_Income",973)):
             self.assertIsNone(calc("NCC-B.ST",dict(record,**{key:value}),end))
+        group=dict(record,revenues=54139,net_Sales=54139,operating_Income=553,
+                   cash_Flow_From_Operating_Activities=2395)
+        restated=calc("NCC-B.ST",group,end)
+        self.assertEqual(restated["value"],-258e6)
+        self.assertEqual(restated["restated_sales"],41613e6)
+        self.assertEqual(restated["restated_ebit"],-395e6)
+        self.assertNotIn("fcff",restated)
+        self.assertNotIn("net_debt",restated)
+        for key,value in (("cash_Flow_From_Operating_Activities",None),
+                          ("cash_Flow_From_Operating_Activities",2400),
+                          ("net_Sales",41613),("operating_Income",1921),
+                          ("operating_Income",-395),("currency","EUR")):
+            self.assertIsNone(calc("NCC-B.ST",dict(group,**{key:value}),end))
+        self.assertIsNone(calc("NCC-B.ST",group,"2026-06-30"))
         self.assertIsNone(calc("NCC-B.ST",record,"2026-06-30"))
         self.assertIsNone(ev("NCC-B.ST",20e9,1,1552e6,1000e6))
         self.assertIn("Neither primary nor reserve flow components may be mixed with continuing EBIT.",SOURCE)
