@@ -3857,6 +3857,28 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(len(run(sales=None)),1)
         self.assertEqual(len(run(r12=False)),0)
 
+    def test_ncc_issuer_reference_is_scoped_dated_and_not_model_evidence(self):
+        ns={"pd":pd}
+        load_function("overview_current_report",ns)
+        ref=load_function("overview_ncc_issuer_reference",ns)
+        info={"financialCurrency":"SEK","_avanza_snapshot":{"verified":True,"currency":"SEK"}}
+        result=ref("NCC-B.ST",info,"2026-12-07")
+        self.assertEqual(result["value"],-258e6)
+        self.assertEqual(result["period"],"2026-09-30")
+        self.assertEqual(result["currency"],"SEK")
+        self.assertIn("IFRS 5",result["scope"])
+        self.assertIn("ncc-interim-report-q3-2026.pdf",result["source"])
+        self.assertEqual(set(result),{"value","period","currency","scope","source"})
+        for date in ("2026-11-02","2027-04-01","bad"):
+            self.assertIsNone(ref("NCC-B.ST",info,date))
+        self.assertIsNone(ref("NCC-A.ST",info,"2026-12-07"))
+        self.assertIsNone(ref("NCC-B.ST",dict(info,financialCurrency="EUR"),"2026-12-07"))
+        for snapshot in ({},{"verified":1,"currency":"SEK"},{"verified":True,"currency":"EUR"}):
+            self.assertIsNone(ref("NCC-B.ST",dict(info,_avanza_snapshot=snapshot),"2026-12-07"))
+        self.assertIn("Separat bolagsrapportsreferens (ej modellunderlag)",SOURCE)
+        engine=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=="valuation_engine")
+        self.assertNotIn("overview_ncc_issuer_reference",ast.unparse(engine))
+
     def test_ncc_ifrs5_ebita_requires_continuing_scope(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
