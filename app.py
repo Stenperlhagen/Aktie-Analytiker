@@ -6763,10 +6763,10 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
     if out.get('audit'):
         out['missing'].extend(out['audit'])
         if target is not None: out['unreviewed_target']=target
-    if info.get('_capital_structure_verified') is False:
+    if info.get('_capital_structure_verified') is not True:
         out.setdefault('audit',[]).append('Aktuell aktiestock eller övriga aktieslag ej verifierade; börsvärde från KPI 50 räcker inte för riktkurs.')
         out['missing'].append(out['audit'][-1])
-    if not info.get('_cap_verified') or info.get('_capital_structure_verified') is False:
+    if info.get('_cap_verified') is not True or info.get('_capital_structure_verified') is not True:
         out['target']=None
         target=None
         out['models']={}
