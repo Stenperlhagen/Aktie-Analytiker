@@ -1474,14 +1474,20 @@ if __name__=='__main__':
                              'ebita':earnings,'ev_ebita':multiple,'ebita_status':'Ej tillämpligt' if not applicable else 'Saknas EBITA' if earnings is None else 'Saknas jämförbar EV/EBITA' if multiple is None else 'Underlag finns',
                              'fcff_status':'Ej tillämpligt' if not applicable else 'Saknas FCFF' if numeric(inputs.get('FCFF')) is None else 'FCFF <= 0' if inputs['FCFF']<=0 else 'Underlag finns',
                              'dual_model_status':'Ej tillämpligt' if not applicable else 'Underlag finns' if {'EV/EBITA','DCF'}<=set(v.get('models',{})) and v.get('target') is not None else 'Ofullständig huvudmodell'})
-        if rows[-1].get('dual_model_status')=='Ofullständig huvudmodell':
+        if rows[-1].get('dual_model_status') in ('Underlag finns','Ofullständig huvudmodell'):
+            # Include every applicable company, not only failed models, in the
+            # bridge denominator. The endpoint already validates/sorts periods.
             records=borsapi_r12_records(symbol,borsapi_key())
             gap=operating_gap_diagnostics(records[0] if records else {},v,dt.date.today())
+            rows[-1]['operating_ev_bridge_status']=gap['operating_ev_bridge_status']
             if gap['operating_ev_bridge_status']=='unavailable':
                 assert not {'EV/EBITA','EV/EBIT','DCF'} & set(v.get('models',{})), 'Unreconciled EV bridge leaked into model'
                 assert v.get('reverse_growth') is None, 'Unreconciled EV bridge leaked into reverse DCF'
-            rows[-1]['operating_gap_diagnostic']=str(gap)
-            print(symbol,'operating model gap',gap,flush=True)
+            if rows[-1]['dual_model_status']=='Underlag finns':
+                assert gap['operating_ev_bridge_status']=='available', 'Complete operating model has no assessed EV bridge'
+            else:
+                rows[-1]['operating_gap_diagnostic']=str(gap)
+                print(symbol,'operating model gap',gap,flush=True)
         print(symbol,'target present',bool(rows[-1].get('finite_positive_target')),rows[-1].get('ebita_status'),rows[-1].get('fcff_status'),rows[-1].get('dual_model_status'),'matched R12 EBITA',bool(rows[-1].get('r12_ebita_matched')),flush=True)
         pd.DataFrame(rows).to_csv('valuation-audit.csv',index=False)
     print('Total:',len(rows),'With target:',sum(r.get('target') is not None for r in rows))
@@ -1489,6 +1495,10 @@ if __name__=='__main__':
     print('EBITA coverage:',pd.Series([r.get('ebita_status','Fel') for r in rows]).value_counts().to_dict(),flush=True)
     print('FCFF coverage:',pd.Series([r.get('fcff_status','Fel') for r in rows]).value_counts().to_dict(),flush=True)
     print('Dual model coverage:',pd.Series([r.get('dual_model_status','Fel') for r in rows]).value_counts().to_dict(),flush=True)
+    applicable_rows=[r for r in rows if r.get('dual_model_status') in ('Underlag finns','Ofullständig huvudmodell')]
+    print('Operating EV bridge coverage:',pd.Series([r.get('operating_ev_bridge_status','not-assessed') for r in applicable_rows]).value_counts().to_dict(),flush=True)
+    bridge_priority=[r['ticker'] for r in applicable_rows if r.get('operating_ev_bridge_status')=='unavailable' and r.get('r12_ebita_matched') and r.get('fcff_status')=='Underlag finns']
+    print('Matched EBITA and positive FCFF but unavailable EV bridge tickers:',','.join(sorted(bridge_priority)) or 'none',flush=True)
     print('Verified historical cash references (not FCFF):',sum(bool(r.get('historical_cash_reference_verified')) for r in rows),flush=True)
     print('Matched R12 EBITA evidence (separate from model):',sum(bool(r.get('r12_ebita_matched')) for r in rows),flush=True)
     print('Live Avanza identity coverage:',sum(bool(r.get('avanza_identity_verified')) for r in rows),'of',len(rows),flush=True)
