@@ -819,12 +819,12 @@ class QualityTests(unittest.TestCase):
         ns["fx_rate"]=lambda src,dst: 2 if (src,dst)==("EUR","SEK") else 1
         metrics=load_function("reported_operating_metrics",ns)
         record={"currency":"EUR","operating_Income":100,"net_Debt":30,"free_Cash_Flow":50}
-        for symbol,info in (("AAK.ST",{}),("BETS-B.ST",{"_cap_verified":True}),("OEM-B.ST",{"_cap_verified":True})):
+        for symbol,info in (("AAK.ST",{}),("AAK.ST",{"_cap_verified":True}),("BETS-B.ST",{"_cap_verified":True,"_capital_structure_verified":True}),("OEM-B.ST",{"_cap_verified":True,"_capital_structure_verified":True})):
             result=metrics(record,"EUR","SEK",400e6,info,symbol)
             self.assertIsNone(result["ev_ebit"])
             self.assertEqual(result["ebit"],100e6)
             self.assertEqual(result["free_cash_flow"],50e6)
-        info={"_cap_verified":True}
+        info={"_cap_verified":True,"_capital_structure_verified":True}
         self.assertAlmostEqual(metrics(record,"EUR","SEK",400e6,info,"AAK.ST")["ev_ebit"],2.3)
         self.assertEqual(metrics(record,"SEK","SEK",400e6,info,"AAK.ST"),{})
 
@@ -2956,7 +2956,7 @@ class QualityTests(unittest.TestCase):
         market_ev=load_function("verified_market_ev_ebita",ns)
         overview=load_function("overview_verified_market_ev_ebita",ns)
         self.assertIsNone(market_ev("SHOT.ST",10000e6,1,2500e6,1000e6))
-        self.assertIsNone(overview({"_cap_verified":True},"SHOT.ST",10000e6,1,2500e6,1000e6))
+        self.assertIsNone(overview({"_cap_verified":True,"_capital_structure_verified":True},"SHOT.ST",10000e6,1,2500e6,1000e6))
         self.assertIsNone(market_ev("SHOT.ST",10000e6,1,2500e6,1000e6,80e6))
         self.assertIn("adjusted_debt=None  # Dalata post-period acquisition and IFRS 16 bridge not reconciled.",SOURCE)
         self.assertIn("Scandic: Dalata förvärvades 2 november 2026 för 500 MEUR.",SOURCE)
@@ -2979,9 +2979,11 @@ class QualityTests(unittest.TestCase):
         load_function("numeric",ns)
         load_function("verified_market_ev_ebita",ns)
         overview=load_function("overview_verified_market_ev_ebita",ns)
-        for info in ({},{"_cap_verified":False}):
-            self.assertIsNone(overview(info,"AAK.ST",10000e6,1,2500e6,1000e6))
-        info={"_cap_verified":True}
+        info={"_cap_verified":True,"_capital_structure_verified":True}
+        self.assertIsNone(overview({},"AAK.ST",10000e6,1,2500e6,1000e6))
+        for key in info:
+            for invalid in (None,False,1,"true"):
+                self.assertIsNone(overview(dict(info,**{key:invalid}),"AAK.ST",10000e6,1,2500e6,1000e6))
         self.assertAlmostEqual(overview(info,"AAK.ST",10000e6,1,2500e6,1000e6),12.5)
         self.assertAlmostEqual(overview(info,"AAK.ST",10000e6,2,2500e6,1000e6),7.5)
         for symbol in ("SDIP-B.ST","ELUX-B.ST","RVRC.ST","DUNI.ST","SCST.ST","OEM-B.ST"):
