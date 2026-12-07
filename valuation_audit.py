@@ -17,7 +17,7 @@ from functools import lru_cache
 
 # Load exact production definitions without executing Streamlit UI.
 tree=ast.parse(pathlib.Path('app.py').read_text(encoding='utf-8'))
-names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','primary_model_tax_fcff','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','bd_alias_conflict','primary_ebita_components_conflict','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','comparable_yahoo_balance_periods','nordea_annual_common_equity','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','garo_r12_cash_reference','xano_r12_cash_reference','yubico_r12_cash_reference','nibe_r12_cash_reference','systemair_r12_cash_reference','fenix_r12_cash_reference','karnov_r12_cash_reference','nolato_r12_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','overview_current_report','overview_xano_issuer_cfo','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','matched_current_annual_period','reverse_dcf_market_ev','finite_dcf_enterprise','valuation_engine'}
+names={'emission_adjustment','investment_score','show','roic_company_data','GROUPS','CAT','ADDITIONAL_COMPANIES','ALL_COMPANIES','INVESTMENT_TICKERS','BANK_TICKERS','INSURANCE_TICKERS','PROPERTY_TICKERS','VOLATI_Q3_2026','REPORTED_NAV','current_reported_nav','VALUATION_PROFILES','PROFILE_TICKERS','PROFILE_BY_SYMBOL','RESEARCH_TICKERS','HYBRID_PHARMA_TICKERS','ESTABLISHED_PHARMA_TICKERS','KNOWN_GROUP_BY_TICKER','ADDITIONAL_GROUP_FALLBACK','numeric','primary_model_tax_fcff','val','fx_rate','ecb_exchange_rates','borsapi_instruments','borsapi_instrument','borsapi_instrument_events','borsapi_reports','borsapi_history','borsapi_annual_frames','borsapi_r12_records','borsapi_r12_response','matched_primary_quarter_components','borsapi_quarter_components','verified_r12_periods','request_borsdata','borsapi_market_cap_map','bd_field','bd_alias_conflict','primary_ebita_components_conflict','yahoo_isin_reverse_match','yahoo_identity_matches','matched_yahoo_quote','yahoo_annual_statements','yahoo_r12_bridge','matched_yahoo_r12','comparable_yahoo_periods','comparable_yahoo_balance_periods','nordea_annual_common_equity','fill_matching_statement_periods','abb_r12_ebita','cynca_continuing_cash_reference','garo_r12_cash_reference','xano_r12_cash_reference','yubico_r12_cash_reference','nibe_r12_cash_reference','systemair_r12_cash_reference','fenix_r12_cash_reference','karnov_r12_cash_reference','nolato_r12_cash_reference','official_r12_fcff','reported_operating_metrics','overview_verified_market_ev_ebita','overview_current_report','overview_xano_issuer_cfo','overview_fenix_issuer_cfo','trailing_dividend_yield','report_ebita_extract','avanza_market_snapshot','verified_capitalization','fetch','operating_valuation_profile','comparable_ev_ebita','verified_market_ev_ebita','valuation_category','matched_annual_bank_roe','matched_annual_common_profit','matched_current_annual_period','reverse_dcf_market_ev','finite_dcf_enterprise','valuation_engine'}
 nodes=[]
 for node in tree.body:
     if isinstance(node,ast.FunctionDef) and node.name in names:
@@ -1429,6 +1429,36 @@ if __name__=='__main__':
                 if issuer_cfo:
                     assert issuer_cfo['value']==201e6 and issuer_cfo['period']=='2026-09-30', 'Invalid issuer CFO amount or period'
                     assert issuer_cfo['currency']=='SEK' and issuer_cfo['source'], 'Issuer CFO provenance missing'
+                print(symbol,'overview issuer CFO audit',{'identity_verified':identity_ok,
+                      'primary_matches_public_filing':primary_matches,
+                      'issuer_fallback_selected':bool(issuer_cfo),
+                      'separate_from_model_historical_fcf':True},flush=True)
+            if symbol=='FOI-B.ST':
+                # The UI's standalone issuer CFO is deliberately not the model's
+                # historical FCF reference. Exercise the exact overview helper
+                # with the actual authenticated primary record and Avanza snapshot.
+                overview_records=[] if v.get('r12_integrity_block') else records
+                overview_period=None
+                overview_cfo=None
+                if overview_records:
+                    latest=overview_records[0]
+                    p=str(latest.get('report_End_Date') or latest.get('reportEndDate'))[:10]
+                    if overview_current_report(info.get('financialCurrency'),str(latest.get('currency') or '').upper(),p):
+                        overview_period=p
+                        overview_cfo=bd_field(latest,'cash_Flow_From_Operating_Activities')
+                issuer_cfo=overview_fenix_issuer_cfo(symbol,info,overview_period,overview_cfo)
+                snapshot=info.get('_avanza_snapshot') or {}
+                identity_ok=avanza_registry_identity_matches(registry[symbol],snapshot)
+                reference_current=overview_current_report(info.get('financialCurrency'),'EUR','2026-09-30')
+                primary_matches=(overview_period=='2026-09-30' and overview_cfo is not None
+                                 and abs(overview_cfo-64.0)<=0.3)
+                fallback_expected=(identity_ok and reference_current and
+                                   (overview_period is None or overview_period<='2026-09-30')
+                                   and not primary_matches)
+                assert bool(issuer_cfo)==fallback_expected, 'Fenix overview CFO fallback selection mismatch'
+                if issuer_cfo:
+                    assert issuer_cfo['value']==64e6 and issuer_cfo['period']=='2026-09-30', 'Invalid issuer CFO amount or period'
+                    assert issuer_cfo['currency']=='EUR' and issuer_cfo['source'], 'Issuer CFO provenance missing'
                 print(symbol,'overview issuer CFO audit',{'identity_verified':identity_ok,
                       'primary_matches_public_filing':primary_matches,
                       'issuer_fallback_selected':bool(issuer_cfo),
