@@ -6612,6 +6612,8 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 # Consolidated EBITA and FCFF include NCI; without an independently
                 # matched NCI amount, do not attribute 100% of enterprise value to common shares.
                 adjusted_debt=adjusted_debt+minority if adjusted_debt is not None and minority is not None and r12_used else None
+            # Reported net debt is not necessarily a reconciled EV-to-equity bridge.
+            out['operating_ev_bridge_status']='available' if numeric(adjusted_debt) is not None else 'unavailable'
             multiple_value=comparable_ev_ebita(earnings,adjusted_debt,shares,effective_multiple,fx)
             if multiple_value is not None: out['models']['EV/EBIT' if use_ebit else 'EV/EBITA']=multiple_value
             else: out['missing'].append('EV/EBITA: jämförbar EBITA, nettoskuld, aktier eller valuta')
@@ -6622,6 +6624,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                 forecast_ev=ev(g/100)
                 dcf=numeric((forecast_ev-adjusted_debt)*fx/shares) if forecast_ev is not None and adjusted_debt is not None else None
                 if dcf is not None and dcf>0: out['models']['DCF']=dcf
+                elif out['operating_ev_bridge_status']=='unavailable': out['missing'].append('DCF: avstämd EV-till-aktievärdesbrygga saknas; rapporterad nettoskuld räcker inte')
                 else: out['missing'].append('DCF: giltigt positivt modellvärde och WACC över terminaltillväxt krävs')
                 market_ev=reverse_dcf_market_ev(info,fx,adjusted_debt)
                 if market_ev is not None:
