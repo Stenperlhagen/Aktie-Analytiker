@@ -1416,6 +1416,9 @@ if __name__=='__main__':
             quote_age=dt.datetime.now(dt.timezone.utc).timestamp()-stamp/1000 if stamp is not None else None
             fresh=bool(avanza.get('verified') and avanza.get('quote_status')=='fresh' and numeric(avanza.get('price')) is not None and avanza['price']>0 and quote_age is not None and 0<=quote_age<=7*86400 and avanza.get('currency')==v.get('currency'))
             price_diagnostic=selected_price_diagnostic(info,v,hist,avanza,registry_match,dt.datetime.now(dt.timezone.utc))
+            if price_diagnostic=='cross-source-price-divergence':
+                assert info.get('_price_cross_source_conflict') is True, 'Live divergence was not passed to the valuation engine'
+                assert v.get('target') is None and v.get('upside') is None and v.get('buy_limit') is None, 'Divergent price leaked into actionable valuation'
             nav_only=v.get('nav_reference') is not None and not v.get('models')
             if nav_only:
                 assert v.get('target') is None and v.get('upside') is None and v.get('buy_limit') is None, 'NAV reference leaked into target or upside'
