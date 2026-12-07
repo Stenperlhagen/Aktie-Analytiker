@@ -3644,15 +3644,26 @@ def abb_r12_ebita(symbol, record, period):
         sales=bd_field(record,'revenues')
         net_sales=bd_field(record,'net_Sales')
         ebit=bd_field(record,'operating_Income')
-        if ((sales is None and net_sales is None) or
-            (sales is not None and abs(sales-41613)>1.0) or
-            (net_sales is not None and abs(net_sales-41613)>1.0) or
-            ebit is None or abs(ebit-(-395))>1.0):
+        def matches_scope(expected_sales, expected_ebit):
+            return ((sales is not None or net_sales is not None) and
+                    (sales is None or abs(sales-expected_sales)<=1.0) and
+                    (net_sales is None or abs(net_sales-expected_sales)<=1.0) and
+                    ebit is not None and abs(ebit-expected_ebit)<=1.0)
+        continuing=matches_scope(41613,-395)
+        # Match the supplementary full-group scope only with all published
+        # anchors. Never use its cash flows/debt for continuing earnings.
+        cfo=bd_field(record,'cash_Flow_From_Operating_Activities')
+        full_group=(matches_scope(54139,553) and cfo is not None and abs(cfo-2395)<=1.0)
+        if not (continuing or full_group):
             return None
-        return {'value':(-395+137)*1e6,'ebita_tolerance':1e6,
+        result={'value':(-395+137)*1e6,'ebita_tolerance':1e6,
                 'verified_net_sales':41613e6,
                 'sources':('https://www.ncc.com/siteassets/ir/interim-reports/interim-reports-2026/ncc-interim-report-q3-2026.pdf',),
                 'ebita_note':'NCC R12 kvarvarande verksamhet: EBIT -395 Mkr plus immateriell amortering 137 Mkr = EBITA -258 Mkr (not 2); separat nedskrivning 1 Mkr återläggs inte. Industry redovisas som avvecklad enligt IFRS 5. Koncernens kompletterande resultat och kassaflöde inkluderar Industry och får inte blandas med detta EBITA.'}
+        if full_group:
+            result.update(restated_sales=41613e6,restated_ebit=-395e6)
+            result['ebita_note']+=' Börsdatas koncerntotaler är avstämda mot rapportens kompletterande uppgifter (s. 2); EBITA avser enbart kvarvarande verksamhet.'
+        return result
     if symbol=='NELLY.ST':
         # Nelly Q3 2026 and year-end 2025, original consolidated SEK m.
         # R12 = Q4 2025 + Jan-Sep 2026; only intangible amortisation.
@@ -6240,7 +6251,7 @@ def valuation_engine(symbol,info,fin,cash,balance,quick,hist,use_roic=True):
                         r12_sales=rsales
                         r12_used=True
                         out['period']=str(rdate.date())
-                        out['source']='Volati Q3 2026 · IFRS 5 omräknad kvarvarande verksamhet R12' if restated_scope else 'Börsdata Pro+ R12 · matchad valuta och period'
+                        out['source']=(('NCC' if symbol=='NCC-B.ST' else 'Volati')+' Q3 2026 · IFRS 5 omräknad kvarvarande verksamhet R12') if restated_scope else 'Börsdata Pro+ R12 · matchad valuta och period'
                         if quarter_components: out['source']+=' + Börsdata Pro+ (avstämda fyra kvartal)'
                         if yahoo_fcff_used or (yahoo_ebita_used and rebita is not None):
                             out['source']+=' + Yahoo Finance (avstämd R12)'
@@ -7505,7 +7516,7 @@ if not ebita_block_reason and r12_evidence:
     rate=fx_rate(quote_ccy,report_ccy) if quote_ccy else None
     ev_ebita=overview_verified_market_ev_ebita(info,ticker,market_cap,1/rate if rate and rate>0 else None,matched_debt,ebita,r12_evidence.get('minority_book_value'))
     ev_ebita_source=r12_evidence['source']+' R12 '+bd_overview_period
-    st.caption('EBITA R12 '+bd_overview_period+' · '+r12_evidence['source']+' · separat från eventuell årsbaserad värdering.')
+    st.caption('EBITA R12 '+bd_overview_period+' · '+r12_evidence['source']+(' · enbart kvarvarande verksamhet (IFRS 5)' if ticker=='NCC-B.ST' else '')+' · separat från eventuell årsbaserad värdering.')
     if r12_evidence.get('sources'):
         st.markdown(' · '.join(f'[Källrapport {i}]({url})' for i,url in enumerate(r12_evidence['sources'],1)))
 # OEM's consolidated earnings include minority-owned subsidiaries; never
