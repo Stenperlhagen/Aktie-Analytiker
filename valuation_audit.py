@@ -1467,7 +1467,8 @@ if __name__=='__main__':
             preferred=numeric(info.get('_preferred_cap'))
             # EV must include the verified market value of preferred capital.
             # The report currency conversion applies to both equity components.
-            multiple=overview_verified_market_ev_ebita(info,symbol,info.get('marketCap'),fx,debt,earnings,inputs.get('Minoritetsintresse (bokfört värde)')) if applicable else None
+            overview_info=dict(info,_operating_ev_bridge_status=v.get('operating_ev_bridge_status'))
+            multiple=overview_verified_market_ev_ebita(overview_info,symbol,info.get('marketCap'),fx,debt,earnings,inputs.get('Minoritetsintresse (bokfört värde)')) if applicable else None
             r12_evidence=v.get('r12_ebita_evidence') or {}
             rows[-1].update({'r12_ebita_matched':bool(r12_evidence),'r12_ebita_source':r12_evidence.get('source'),
                              'model_period':v.get('operating_period',v.get('period')),
