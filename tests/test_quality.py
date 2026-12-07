@@ -3844,6 +3844,27 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(calc(record,"2026-04-30"))
         self.assertIn("if symbol=='SYSR.ST' and rfcff is None:",SOURCE)
 
+    def test_storytel_historical_cash_and_enterprise_bridge(self):
+        ns={"math":math,"pd":pd,"re":re}
+        for name in ("numeric","bd_field","storytel_r12_cash_reference","verified_market_ev_ebita"):
+            load_function(name,ns)
+        calc=ns["storytel_r12_cash_reference"]
+        record={"currency":"SEK","revenues":4326.8,"net_Sales":4326.8,
+                "operating_Income":516.0,"cash_Flow_From_Operating_Activities":800.5}
+        end="2026-09-30"
+        result=calc(record,end)
+        self.assertAlmostEqual(result["cash_reference"],586.7e6,places=3)
+        self.assertNotIn("fcff",result)
+        self.assertEqual(calc(dict(record,revenues=4361.5),end),result)
+        self.assertIsNone(calc(dict(record,revenues=4361.5,net_Sales=None),end))
+        for key,value in (("currency","EUR"),("revenues",4400),("net_Sales",4361.5),
+                          ("operating_Income",840.4),("cash_Flow_From_Operating_Activities",767.8)):
+            self.assertIsNone(calc(dict(record,**{key:value}),end))
+        self.assertIsNone(calc(record,"2026-06-30"))
+        self.assertIsNone(ns["verified_market_ev_ebita"]("STORY-B.ST",1e9,1,-131.7e6,516e6))
+        self.assertIn("if symbol=='STORY-B.ST' and rfcff is None:",SOURCE)
+        self.assertIn("adjusted_debt=None  # Q3 pp. 17–20: 105.8m NCI",SOURCE)
+
     def test_fenix_r12_cash_reference_is_eur_and_not_fcff(self):
         ns={"math":math,"pd":pd,"re":re}
         load_function("numeric",ns)
